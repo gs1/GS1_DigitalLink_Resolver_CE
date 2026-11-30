@@ -2,6 +2,15 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### Static analysis of the code (session 76)
+- **Added: the development tests analyse the Python code with Bandit and the shell scripts with ShellCheck**
+  ([ADR 0065](../adr/0065-static-analysis.md), the sixth residual of finding F-015; code `1c937cf`), on every push and
+  before it; any finding fails them, and a finding accepted in the code says which check it silences and why.
+- **Fixed on the way:** an installer check (`A && B || C`) and the domain script's site names (a prefix used as a
+  pattern) written as intended; four internal checks of the portal that `python -O` would have removed are explicit
+  errors. Nothing changes in what the software does.
+- **Operators:** nothing to do (`git pull` and `docker compose up -d --build` as usual). Nothing for `.env`.
+
 ### The engine's source and the development tests' tools checked by hash (session 76)
 - **Changed: the portal's image checks the GS1 Barcode Syntax Engine's source before building it**
   ([ADR 0033](../adr/0033-supply-chain.md) §2.11, the fourth residual of finding F-015; code `ddd67a4`). The release's

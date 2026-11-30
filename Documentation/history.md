@@ -2012,3 +2012,9 @@ GS1 Barcode Syntax Engine now checks the release's source files against a digest
 the same check serving the tarball of the image and the CI and the clone of the cloud sessions; the tests' npm packages
 come from lock files with their SHA-512, Docker Compose is checked against its SHA-256 and the cloud sessions' nginx
 is built from its release's commit. `test_supply_chain` gained 22 checks; 11 mutations, all caught.
+
+Then the sixth residual of F-015 (`1c937cf`; [ADR 0065](adr/0065-static-analysis.md)): static analysis. Bandit over the
+Python code and ShellCheck over the shell scripts now run in a development test program, from the tests' lock, and
+fail on any finding. Their first run found a SHA-1 used as a grouping key, four `assert`s, `A && B || C` in the
+installer and a prefix used unquoted in a pattern, fixed, and a set of intended constructs and false alarms (the
+refused example passwords among them), each accepted in the code with its reason. 7 mutations, all caught.
