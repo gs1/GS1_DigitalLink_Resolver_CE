@@ -727,7 +727,11 @@ record; the **Default** column marks the target that opens first.
    identifier, an address without `https://`, an unknown language, two default targets…). A record with a
    **warning** on safety-critical links or a near-duplicate batch value (section 4, *Warnings on safety-critical
    links*) is marked ⚠ in its row with the reason, and the number of such records is shown above the table; it is
-   imported all the same. Nothing has been written yet.
+   imported all the same. Nothing has been written yet. If a record's default target differs from the one the
+   identifier's other records share, the reason names the first ten of them and how many more there are.
+   The portal checks one spreadsheet of an organisation at a time, and a few in the whole installation: if
+   another editor's preview is under way, the dialog waits a few seconds and may say *Other imports are being
+   checked at the moment. Try again in a few seconds.* — choose the file again.
 4. **Import records (n)** writes the valid records; records with errors are skipped. Correct the
    spreadsheet and import it again to include them.
 
@@ -1405,6 +1409,7 @@ the tenant API (`GET /portal/api/v1/stats`, API keys with the scope *Read statis
 | *Your session has ended. Please sign in again.* | Sign in; unsaved changes in the form are lost. |
 | *Too many unsuccessful attempts. Try again in N minute(s).* | Wait, or ask an administrator to reset your password. |
 | *Once unpacked, the file holds more than 32 MB, the limit for an import.* | The spreadsheet holds far more than its rows need (often a very large cell, image or hidden sheet): save only the import's columns in a new file, or split it. |
+| *Other imports are being checked at the moment. Try again in a few seconds.* | Another editor of your organisation, or several of other organisations, are previewing a spreadsheet: choose the file again in a few seconds. |
 | *Too many requests from your address. Wait a moment and try again.* | Wait a few seconds; if it happens often for everyone in your office, tell the operator (the limit per address can be raised). |
 | *If there is an account with this user name or e-mail address, a message … has been sent.* | Check your mailbox and its spam folder; nothing arrives if the account has no address: ask an administrator. |
 | *This link is no longer valid…* | Ask for a new one (**Forgotten your password?**, or the administrator for an invitation); only the newest link works, once. |

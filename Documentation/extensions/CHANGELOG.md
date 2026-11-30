@@ -2,6 +2,26 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### Spreadsheet import previews: fast whatever the file, and one at a time per organisation (session 76)
+- **Fixed: the preview of a spreadsheet with many records of one identifier took minutes** ([ADR 0064](../adr/0064-import-preview-in-turn.md),
+  the first and third residuals of finding F-014; code `d29c9ed`). The warnings on safety-critical links compared
+  every record with every other record of its identifier: 5,000 batches of one product took a minute and a half (the
+  browser was told the server did not answer after one minute), and a file whose records all had another default
+  target than the identifier's stored records could exhaust the portal's memory. Each identifier's records are now read
+  once; such a preview takes about a second. The Resolution tab's count of batch records lacking a safety link is
+  computed the same way.
+- **Changed: the message *This identifier has other records (…)* names the first ten** and then *and N more* (new
+  text in twelve languages; drafts except pt-BR and en-GB). The editor's panel of the identifier's other records still
+  lists them all.
+- **Added: previews take their turn.** One preview at a time per organisation, and two at once in the installation;
+  a preview that waits more than ten seconds is told *Other imports are being checked at the moment. Try again in a
+  few seconds.* (new text in twelve languages). Nothing changes for one editor importing.
+- **New setting `PORTAL_IMPORT_PREVIEWS`**: previews at once in the installation, **2** when empty or absent; 0 for no
+  limit. Raise it only if the portal runs more processes (`PORTAL_SERVICE_PROCESSES`).
+- **Operators:** `git pull`, then `docker compose up -d --build`. Nothing needs to be added to `.env`
+  (`grep -q '^PORTAL_IMPORT_PREVIEWS=' .env || printf 'PORTAL_IMPORT_PREVIEWS=4\n' >> .env` for another number);
+  no stored data changes.
+
 ### Limits of the host's nginx (session 75)
 - **Added: the host's nginx limits each client address for every site it serves** ([ADR 0063](../adr/0063-host-nginx-limits.md),
   the fourth residual of finding F-013; code `af7558f`): 200 connections at once and 200 requests a second (bursts of 400),

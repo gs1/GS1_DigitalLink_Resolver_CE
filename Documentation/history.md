@@ -1993,3 +1993,16 @@ Then the fourth residual of F-013 (`af7558f`; [ADR 0063](adr/0063-host-nginx-lim
 TLS in front of the installation's proxy, now limits each client address's connections and requests, and the time a
 slow client may take, for every site it serves, from one file the installer writes into its `conf.d`. A real nginx
 accepts it and answers 429 over the rate. 5 mutations, all caught. The session ended here at about 55 % of its context.
+
+## Session 76 — the import's preview in turn, and fast whatever the file
+
+The first and third residuals of F-014 (`d29c9ed`; [ADR 0064](adr/0064-import-preview-in-turn.md)). Measuring the rest of
+the import's preview, which ADR 0032 had left unmeasured, showed it quadratic in the records of one identifier: the
+warnings on safety-critical links compared every record with every other record of its identifier, so 5,000 batches
+of one product took a minute and a half, and a file whose records all conflicted with the identifier's stored default
+target produced an answer of millions of entries. Each identifier's records are now read once and looked up by
+qualifier set (`safety.KeyRecords`), the conflict's message names ten records and how many more, and the Resolution
+tab's count uses the same index: such previews take about a second. The preview, which stays in the request, now
+takes its turn: one per organisation at a time, two in the installation (`PORTAL_IMPORT_PREVIEWS`), *Other imports
+are being checked* after ten seconds. `test_safety_warnings` compares the new warnings with the earlier reading on
+random keys; `test_jobs` covers the turns. 12 mutations, all caught.
