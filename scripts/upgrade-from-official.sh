@@ -69,7 +69,7 @@ git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "this folder is not a
 if grep -q 'portal-service' docker-compose.yml; then
   die "this folder already runs the GS1 Digital Link Resolver Suite: update it with 'git pull' and 'sudo scripts/install.sh'."
 fi
-grep -q 'database-service' docker-compose.yml && grep -q 'resolver-database-volume' docker-compose.yml \
+{ grep -q 'database-service' docker-compose.yml && grep -q 'resolver-database-volume' docker-compose.yml; } \
   || die "docker-compose.yml is not the official GS1 Resolver CE v3's (database-service, resolver-database-volume)."
 changed="$(git status --porcelain --untracked-files=no)"
 if [[ -n $changed ]]; then
@@ -180,7 +180,7 @@ say ".env: the database's user and password kept$([[ -n $session_token ]] && ech
 step "6. The installer (scripts/install.sh)"
 say "It asks for the domain, HTTPS, the operator and the portal's first user; the answers of an existing .env are"
 say "offered as defaults. With your own reverse proxy in front, choose the HTTPS mode 'external'."
-# shellcheck disable=SC2086
+# shellcheck disable=SC2086  # INSTALL_ARGS split on purpose: empty for the interactive installer
 bash scripts/install.sh $INSTALL_ARGS
 
 # ------------------------------------------------------------------------------------------------ 7. compare

@@ -334,7 +334,8 @@ def count_of(doc: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     moment = doc["t"]
     bucket = moment.replace(minute=moment.minute - moment.minute % BUCKET_MINUTES, second=0, microsecond=0)
     group = {name: doc[name] for name in COUNT_FIELDS if doc.get(name) is not None}
-    key = hashlib.sha1(json.dumps([bucket.isoformat(), group], sort_keys=True).encode()).hexdigest()
+    # a grouping key, not a protection: SHA-1 only names the bucket's document
+    key = hashlib.sha1(json.dumps([bucket.isoformat(), group], sort_keys=True).encode(), usedforsecurity=False).hexdigest()
     return key, {"b": bucket, **group, "expiresAt": bucket + (doc["expiresAt"] - moment)}
 
 

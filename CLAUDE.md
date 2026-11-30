@@ -93,7 +93,9 @@ python3 -m pytest dev-tests -k requestlog                                       
 - Prove a new check can fail (mutation checks); restore every mutated file and compare checksums.
 - After a visual change, `python3 dev-tests/docs/screenshots.py` regenerates the guide's images; commit only
   those whose content changed.
-- No linter is configured: `python3 -m py_compile` for Python, `node --check` for JavaScript.
+- Static analysis: `dev-tests/install/test_static_analysis.py` (Bandit, ShellCheck; ADR 0065) fails on any finding;
+  fix it, or accept it in the code as `# nosec B<nnn>  # <reason>` / `# shellcheck disable=SC<nnnn>  # <reason>`.
+  No style linter: `python3 -m py_compile` for Python, `node --check` for JavaScript.
 
 ## Working with the maintainer
 

@@ -22,7 +22,7 @@ check() { if eval "$2"; then echo "PASS $1"; PASS=$((PASS+1)); else echo "FAIL $
 
 # ------------------------------------------------------------------------------ sandbox
 new_sandbox() {
-  SB=$(mktemp -d /tmp/install-test.XXXXXX); LAST_SB=$SB
+  SB=$(mktemp -d /tmp/install-test.XXXXXX)
   mkdir -p "$SB/repo" "$SB/bin" "$SB/state" "$SB/nginx/sites-available" "$SB/nginx/sites-enabled"
   (cd "$REPO" && git ls-files -co --exclude-standard -z | xargs -0 cp --parents -t "$SB/repo" 2>/dev/null)
   cp -r "$REPO/scripts" "$SB/repo/"            # includes files not yet committed
@@ -111,8 +111,7 @@ EOF
 }
 
 run_installer() {   # extra environment as arguments; answers (if any) on stdin
-  # INSTALLER_ARGS is split on purpose: " " means "no arguments" (interactive mode).
-  # shellcheck disable=SC2086
+  # shellcheck disable=SC2086  # INSTALLER_ARGS is split on purpose: " " means "no arguments" (interactive mode)
   env -i PATH="$SB/bin:/usr/sbin:/usr/bin:/sbin:/bin" HOME=/root TERM=dumb \
     INSTALL_LOG_FILE="$SB/state/install.log" INSTALL_NGINX_AVAILABLE="$SB/nginx/sites-available" \
     INSTALL_NGINX_ENABLED="$SB/nginx/sites-enabled" INSTALL_CRON_FILE="$SB/state/cron" \
@@ -188,6 +187,7 @@ printf 'server {\n    listen 443 ssl http2;\n    listen [::]:443 ssl http2;\n   
 echo "PORTAL_SESSION_IDLE_MINUTES='20'" >> "$SB/repo/.env"
 sed -i "s/^WEB_SERVICE_REPLICAS=.*/WEB_SERVICE_REPLICAS='2'/" "$SB/repo/.env"
 : > "$SB/state/calls"
+# shellcheck disable=SC2016  # a password with a literal $1, kept as written
 run_installer FQDN=id.example.org CERTBOT_EMAIL=ops@example.org PORTAL_WORKER_REPLICAS=3 PORTAL_TIME_ZONE=America/Sao_Paulo \
   PORTAL_MAIL_HOST=smtp.example.org \
   PORTAL_MAIL_USERNAME=portal@example.org PORTAL_MAIL_PASSWORD='relay pass phrase $1' \

@@ -13,7 +13,7 @@ import ipaddress
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404  # _git() only: fixed arguments, no shell
 import sys
 from functools import lru_cache
 from urllib.parse import urlsplit
@@ -64,7 +64,8 @@ def public_address(url: str | None) -> str | None:
 
 def _git(*args: str, cwd: str = HERE) -> str | None:
     try:
-        done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=5, check=False)
+        # git found on PATH with the module's own fixed arguments, no shell, a time limit
+        done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=5, check=False)  # nosec B603 B607  # as above
     except (OSError, subprocess.SubprocessError):
         return None
     return done.stdout.strip() if done.returncode == 0 and done.stdout.strip() else None

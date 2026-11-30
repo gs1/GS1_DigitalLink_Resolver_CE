@@ -362,7 +362,7 @@ def _decode_tdt_scheme(scheme: dict, bits: str) -> DecodedEpc:
     for literal, token in _grammar_tokens(target['grammar']):
         if literal:
             uri += token
-        elif token == 'uriStem':
+        elif token == 'uriStem':  # nosec B105  # a part of an EPC URI, not a password
             continue
         elif token in values:
             uri += values[token]

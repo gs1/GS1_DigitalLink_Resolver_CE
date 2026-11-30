@@ -128,7 +128,7 @@ class Locator:
         if self._reader is not None:
             try:
                 self._reader.close()
-            except Exception:                 # noqa: BLE001
+            except Exception:                 # noqa: BLE001  # nosec B110  # closing a reader being replaced
                 pass
         self._reader, self._opened = None, None
 

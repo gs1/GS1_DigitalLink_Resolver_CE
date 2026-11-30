@@ -39,6 +39,7 @@ print(d["chromium"], d["chromium-headless-shell"])')
 [[ -n ${PW_HEADLESS:-} ]] || { echo "Playwright's browsers.json not read" >&2; exit 1; }
 pw_alias() {  # <folder name> <wanted revision> <executable the pinned release starts> <its name in newer builds>
   local wanted="$PW_PATH/$1-$2" newest exe
+  # shellcheck disable=SC2012  # Playwright's folder names (<browser>-<build number>), sorted by version
   newest=$(ls -d "$PW_BROWSERS/$1"-[0-9]* 2>/dev/null | sort -V | tail -1 || true)
   [[ -n $newest ]] || { echo "no $1 build in $PW_BROWSERS" >&2; exit 1; }
   exe=$(find "$newest" -maxdepth 2 -type f \( -name "$3" -o -name "$4" \) | head -1 || true)

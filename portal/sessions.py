@@ -49,7 +49,8 @@ def _end(created, seen, idle_seconds: float, max_seconds: float):
 
 def open_record(user: str, via: str, idle_seconds: float, max_seconds: float) -> str:
     """A new session of the user; returns its id, for the cookie (only its digest is stored)."""
-    assert via in VIAS
+    if via not in VIAS:
+        raise ValueError(f"sign-in method {via!r} unknown")
     sid = secrets.token_urlsafe(32)
     now = store.now()
     _col().insert_one({"_id": digest(sid), "user": user, "via": via, "created": now, "seen": now,

@@ -68,7 +68,7 @@ if [ "$BACKUP_ENCRYPTION" = off ]; then
   echo "$(date -Is) WARNING: BACKUP_ENCRYPTION=off: the archives are written unencrypted (ADR 0044)"
 else
   [ "$BACKUP_ENCRYPTION" = age ] || fail "BACKUP_ENCRYPTION must be age or off, not $BACKUP_ENCRYPTION"
-  command -v age >/dev/null 2>&1 && command -v age-keygen >/dev/null 2>&1 \
+  { command -v age >/dev/null 2>&1 && command -v age-keygen >/dev/null 2>&1; } \
     || fail "age is not installed (sudo apt-get install age): nothing was written"
   RECIPIENTS=()
   for recipient in ${BACKUP_RECIPIENTS//,/ }; do RECIPIENTS+=(-r "$recipient"); done

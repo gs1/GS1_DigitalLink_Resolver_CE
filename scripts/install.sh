@@ -205,7 +205,7 @@ valid_bind_address() {
   [[ $1 == 0.0.0.0 || $1 == 127.0.0.1 || $1 =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || { warn "Enter an IPv4 address such as 127.0.0.1 or 0.0.0.0."; return 1; }
 }
 valid_replicas() {
-  [[ $1 =~ ^[1-9][0-9]?$ ]] && (( $1 <= MAX_REPLICAS )) || { warn "Enter a number of replicas from 1 to $MAX_REPLICAS."; return 1; }
+  { [[ $1 =~ ^[1-9][0-9]?$ ]] && (( $1 <= MAX_REPLICAS )); } || { warn "Enter a number of replicas from 1 to $MAX_REPLICAS."; return 1; }
 }
 valid_yes_no() { [[ $1 == yes || $1 == no ]] || { warn "Answer yes or no."; return 1; }; }
 valid_time_zone() { [[ $1 =~ ^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+){0,2}$ ]]; }
@@ -227,7 +227,7 @@ valid_mail_host() {
 valid_mail_security() {
   [[ $1 == starttls || $1 == tls || $1 == none ]] || { warn "Choose starttls (port 587) or tls (port 465)."; return 1; }
 }
-valid_port() { [[ $1 =~ ^[1-9][0-9]{0,4}$ ]] && (( $1 <= 65535 )) || { warn "Enter a port number such as 587."; return 1; }; }
+valid_port() { { [[ $1 =~ ^[1-9][0-9]{0,4}$ ]] && (( $1 <= 65535 )); } || { warn "Enter a port number such as 587."; return 1; }; }
 valid_mail_from() {
   local re='^([^<>]*<)?[^@[:space:]<>]+@[^@[:space:]<>]+\.[^@[:space:]<>]+>?$'
   [[ $1 =~ $re ]] || { warn "Enter an address, or a name and an address: Resolver <noreply@example.org>."; return 1; }
@@ -335,6 +335,7 @@ write_env() {
     local key header=0 managed
     # One space between the names: a name at the end of a line of MANAGED_KEYS is followed by a line break, and
     # was copied again below with its old value (the last line of .env wins).
+    # shellcheck disable=SC2086  # split on purpose: MANAGED_KEYS is a list of names, one per word
     managed=" $(printf '%s ' $MANAGED_KEYS)"
     for key in "${EXISTING_ORDER[@]}"; do
       [[ $managed == *" $key "* ]] && continue
@@ -477,7 +478,7 @@ portal_host() {
   local origin=${PORTAL_ORIGIN-} host
   origin=${origin%/}
   [[ -n $origin ]] || return 0
-  [[ $origin =~ ^[Hh][Tt][Tt][Pp][Ss]://([^/:]+)$ ]] && host=${BASH_REMATCH[1],,} && valid_fqdn "$host" >/dev/null 2>&1 \
+  { [[ $origin =~ ^[Hh][Tt][Tt][Pp][Ss]://([^/:]+)$ ]] && host=${BASH_REMATCH[1],,} && valid_fqdn "$host" >/dev/null 2>&1; } \
     || die "PORTAL_ORIGIN: invalid value '$PORTAL_ORIGIN' (https:// and a host name, e.g. https://portal.example.org; empty: the portal on $FQDN)."
   [[ $host == "${FQDN,,}" ]] || printf '%s' "$host"
 }
@@ -1046,14 +1047,14 @@ final_checks() {
     *) warn "$base$CHECK_CODE → ${code:-no answer}: a scan does not reach the resolver (see: docker compose logs web-service)" ;;
   esac
   # on the portal's own name when it has one (ADR 0057); behind an external proxy, through the port with that name
-  local portal=$base host=()
+  local portal_url=$base host_header=()
   if [[ -n ${PORTAL_HOST-} ]]; then
-    if [[ $TLS_MODE == external ]]; then host=(-H "Host: $PORTAL_HOST"); else portal="https://$PORTAL_HOST"; fi
+    if [[ $TLS_MODE == external ]]; then host_header=(-H "Host: $PORTAL_HOST"); else portal_url="https://$PORTAL_HOST"; fi
   fi
-  if curl -fsS --max-time 10 "${host[@]}" "$portal/portal/healthz" 2>/dev/null | grep -q '"resolver":"ok"'; then
-    ok "$portal/portal/ answers and reaches the data entry API"
+  if curl -fsS --max-time 10 "${host_header[@]}" "$portal_url/portal/healthz" 2>/dev/null | grep -q '"resolver":"ok"'; then
+    ok "$portal_url/portal/ answers and reaches the data entry API"
   else
-    warn "$portal/portal/healthz did not answer as expected"
+    warn "$portal_url/portal/healthz did not answer as expected"
   fi
 }
 

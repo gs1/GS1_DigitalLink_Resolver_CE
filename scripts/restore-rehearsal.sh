@@ -30,6 +30,7 @@ setting() {
 
 archive="${1:-}"
 if [[ -z $archive ]]; then
+  # shellcheck disable=SC2012  # the newest by time; the names are the backup script's own (resolver-<date>…)
   archive="$(ls -1t "$BACKUP_DIR"/resolver-*.archive.gz "$BACKUP_DIR"/resolver-*.archive.gz.age 2>/dev/null | head -n 1 || true)"
   [[ -n $archive ]] || { echo "ERROR: no archive in $BACKUP_DIR (run scripts/resolver-backup.sh first)"; exit 1; }
 fi

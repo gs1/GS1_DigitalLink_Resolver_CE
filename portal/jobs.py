@@ -86,7 +86,8 @@ def _later(seconds: float):
 # --------------------------------------------------------------------------- web process side
 def create(job_type: str, user: str, state: str, total: int, **fields) -> str:
     """A new job; returns its token. state is "prepared" (an import preview) or "queued"."""
-    assert job_type in TYPES and state in ("prepared", "queued")
+    if job_type not in TYPES or state not in ("prepared", "queued"):
+        raise ValueError(f"job type {job_type!r} or state {state!r} unknown")
     token = uuid.uuid4().hex
     now = store.now()
     doc = {"_id": token, "type": job_type, "user": user, "state": state, "created": now, "attempts": 0,
@@ -130,7 +131,8 @@ def cancel(token: str, user: str, job_type: str) -> dict | None:
     """Asks to stop a job of the user: a queued job is cancelled at once, a running one is marked and stopped by its
     worker after the item in hand. Returns the job as it then is (a finished or failed job is left as it was), or None
     when the user has no such job."""
-    assert job_type in CANCELLABLE
+    if job_type not in CANCELLABLE:
+        raise ValueError(f"jobs of type {job_type!r} cannot be stopped")
     for _ in range(2):          # a running job handed back to the queue meanwhile is cancelled in the queue
         now = store.now()
         mine = {"_id": token, "user": user, "type": job_type, "expiresAt": {"$gt": now}}

@@ -16,3 +16,5 @@ pyyaml                 # reads the workflows and the composition (test_supply_ch
 packaging              # compares locked versions with the .in files' specifiers (test_supply_chain.py)
 zxing-cpp>=2.2,<4      # reads the labels' Data Matrix back (test_datamatrix.py)
 mmdb-writer>=0.2.7,<0.3   # writes the GeoIP database test_request_log.py looks addresses up in
+bandit==1.9.4          # static analysis of the Python code (test_static_analysis.py, ADR 0065)
+shellcheck-py==0.11.0.1   # ShellCheck 0.11.0 for the shell scripts, as a wheel with its hash (test_static_analysis.py)

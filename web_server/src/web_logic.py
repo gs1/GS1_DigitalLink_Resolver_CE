@@ -4,7 +4,7 @@ import logging
 import math
 import os
 import re
-import subprocess
+import subprocess  # nosec B404  # the toolkit's scripts only: an argument list, no shell
 import threading
 from typing import Any
 from urllib.parse import quote, unquote
@@ -91,7 +91,7 @@ def _run_toolkit(script: str, *args: str) -> tuple[int, bytes, bytes]:
     if not _toolkit_slots.acquire(timeout=TOOLKIT_WAIT):
         raise ToolkitBusy(f'no free Node.js slot within {TOOLKIT_WAIT} s')
     try:
-        process = subprocess.Popen([NODE_PATH, os.path.join(TOOLKIT_DIR, script), *args],
+        process = subprocess.Popen([NODE_PATH, os.path.join(TOOLKIT_DIR, script), *args],  # nosec B603  # fixed program and script, no shell
                                    stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE)
         try:

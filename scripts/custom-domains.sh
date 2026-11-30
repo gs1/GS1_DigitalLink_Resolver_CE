@@ -68,6 +68,7 @@ db.domains.find({verified: true, mode: "direct"}, {_id: 1}).sort({_id: 1}).forEa
 domains() { portal_js "$DOMAINS_JS"; }
 
 # What happened to a domain, for its card in the portal:  record <domain> <state> <attempts> <next> <error> <until>
+# shellcheck disable=SC2016  # JavaScript for node, not expanded by the shell
 RECORD_JS='const e = process.env; const at = s => Number(s) ? new Date(Number(s) * 1000) : null;
 db.domain_hosts.updateOne({_id: e.D_NAME}, {$set: {state: e.D_STATE, checkedAt: new Date(), attempts: Number(e.D_ATTEMPTS),
   nextAttemptAt: at(e.D_NEXT), error: e.D_ERROR || null, certificateUntil: at(e.D_UNTIL)}}, {upsert: true});'
@@ -178,7 +179,7 @@ migrate_sites() {
   saved="$(mktemp -d)"
   for site in "$NGINX_AVAILABLE/$SITE_PREFIX"*; do
     [[ -f $site ]] || continue
-    name="${site##*/$SITE_PREFIX}"
+    name="${site##*/"$SITE_PREFIX"}"
     cp -p "$site" "$saved/$name"
     status=0
     add_rule "$site" || status=$?
@@ -238,7 +239,7 @@ list() {
   local site name
   for site in "$NGINX_AVAILABLE/$SITE_PREFIX"*; do
     [[ -f $site ]] || continue
-    name="${site##*/$SITE_PREFIX}"
+    name="${site##*/"$SITE_PREFIX"}"
     domains | cut -f1 | grep -qx "$name" || echo "$name: site of a domain no longer verified ($site; remove it by hand)"
   done
 }

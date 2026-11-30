@@ -213,7 +213,7 @@
     "no key: 401 api.keyMissing with a Bearer challenge",
     "a wrong key is refused (rk_nothing…)",
     "a wrong key is refused (Basic abc…)",
-    "a wrong key is refused (rk_c7000aaa7cd…)",
+    "a wrong key is refused (rk_11b0020fa77…)",
     "a wrong key is refused (rk_00000000000…)",
     "who am I: the key, its organisation, the limit",
     "GET /portal/api/v1 (no slash) goes to the same place",
@@ -1151,11 +1151,11 @@
   "docs": {
    "area": "The documents",
    "checks": [
-    "features.md: every table has a Checks column (285 features)",
+    "features.md: every table has a Checks column (287 features)",
     "…every feature cites at least one check",
-    "…each reference names a program of the inventory (676 references)",
+    "…each reference names a program of the inventory (685 references)",
     "…and words found in one of its checks",
-    "every test program is in the inventory (87)",
+    "every test program is in the inventory (88)",
     "…and the inventory holds no program that no longer exists",
     "…its page lists every program with its count",
     "…and gathers every search and filter, the search by EPC included",
@@ -1164,8 +1164,8 @@
     "dev-tests/README.md: a line for every program",
     "the API reference is what portal/openapi.json gives (gen_api_reference.py --check)",
     "the documentation index names every manual",
-    "…and every decision record (64)",
-    "every relative link of the documents leads to a file (81 documents)"
+    "…and every decision record (65)",
+    "every relative link of the documents leads to a file (82 documents)"
    ],
    "count": 15,
    "ciOnly": false
@@ -2454,7 +2454,7 @@
     "nginx starts while a service name has no address yet",
     "…and answers that service's paths with an error meanwhile (502)",
     "…while the other services answer",
-    "the service is found once its name has an address, without restarting nginx (1.9 s)",
+    "the service is found once its name has an address, without restarting nginx (2.1 s)",
     "GET / → 200 text/html",
     "GET / serves the home page, not the resolver",
     "GET / carries the Content Security Policy",
@@ -4015,7 +4015,7 @@
     "internal address refused: https://[::ffff:10.0.0.1]/",
     "internal address refused: https://100.64.0.1/",
     "internal address refused: https://0.0.0.0/",
-    "http:// address reported without a request (insecureAddress): http://127.0.0.1:37371/ok",
+    "http:// address reported without a request (insecureAddress): http://127.0.0.1:44111/ok",
     "http:// address reported without a request (insecureAddress): http://example.org/",
     "an address with user information is invalid, not requested",
     "nothing reached the local server without ALLOW_PRIVATE",
@@ -6416,7 +6416,7 @@
     "a missing library is reported once and answers None (the caller then starts Node.js)",
     "a repeated check is answered from the cache",
     "eight threads checking at once get every answer right",
-    "an uncached check takes well under a millisecond (0.002 ms; Node.js: tens of ms)",
+    "an uncached check takes well under a millisecond (0.003 ms; Node.js: tens of ms)",
     "one-segment path that cannot be a compressed GS1 Digital Link (wp-login.php): 400, no Node.js process",
     "one-segment path that cannot be a compressed GS1 Digital Link (a%20b): 400, no Node.js process",
     "one-segment path that cannot be a compressed GS1 Digital Link (config.bak): 400, no Node.js process",
@@ -6984,6 +6984,26 @@
    "count": 23,
    "ciOnly": false
   },
+  "static_analysis": {
+   "area": "Data store, installation and operation",
+   "checks": [
+    "Bandit's scope: the services', the portal's, its tools' and the supply chain's Python files (90), not the test programs",
+    "ShellCheck's scope: every shell script the repository tracks (13)",
+    "Bandit is the release of the tests' lock (1.9.4)",
+    "ShellCheck is the release of the tests' lock (shellcheck-py 0.11.0.1)",
+    "Bandit: no finding of any severity in the Python code, and every file read",
+    "…Bandit read the code (20104 lines)",
+    "ShellCheck: no finding down to the 'info' level in the shell scripts",
+    "every '# nosec' names the checks it silences and says why ('# nosec B<nnn>  # <reason>')",
+    "every '# shellcheck disable=' names the checks and says why ('# shellcheck disable=SC<nnnn>  # <reason>')",
+    "…accepted Bandit findings few and reviewed (23 lines, at most 30)",
+    "the check can fail: Bandit reports a shell command built from text (B602, high)",
+    "…and ShellCheck an unquoted argument (SC2086)",
+    "…and a bare '# nosec' or a directive without a reason is told apart from an explained one"
+   ],
+   "count": 13,
+   "ciOnly": false
+  },
   "store": {
    "area": "Data store, installation and operation",
    "checks": [
@@ -7337,7 +7357,7 @@
     "data_entry_server/src/requirements.in: every direct dependency locked in data_entry_server/src/requirements.txt",
     "data_entry_server/src/requirements.txt: every locked version allowed by data_entry_server/src/requirements.in",
     "dev-tests/requirements.txt: written by dev-tests/lock-dependencies.sh",
-    "dev-tests/requirements.txt: every line a pinned package with SHA-256 hashes (59 packages)",
+    "dev-tests/requirements.txt: every line a pinned package with SHA-256 hashes (65 packages)",
     "dev-tests/requirements.in: every direct dependency locked in dev-tests/requirements.txt",
     "dev-tests/requirements.txt: every locked version allowed by dev-tests/requirements.in",
     ".github/supply-chain/requirements.txt: written by dev-tests/lock-dependencies.sh",

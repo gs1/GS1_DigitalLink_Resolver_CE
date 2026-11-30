@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (21 November 2026); step 1 and step 2 delivered the same day; amended on 27 November 2026 (section 2.10: Debian's security updates in the three Python images) and on 30 November 2026 (section 2.11: the engine's source and the tests' own tools by hash) |
+| Status | **Accepted** (21 November 2026); step 1 and step 2 delivered the same day; amended on 27 November 2026 (section 2.10: Debian's security updates in the three Python images) and on 30 November 2026 (section 2.11: the engine's source and the tests' own tools by hash); its residual *no static analysis* answered by [ADR 0065](0065-static-analysis.md) |
 | Backlog item | 10.1, phase 1 of the security assessment ([ADR 0020](0020-security-assessment.md)); threat T-I5 and gap G-18 of the [threat model](../threat-model.md) |
 | Decided by | the owner of the branch's standing instruction (take the recommended option and carry on): lock files with hashes resolved together, images by tag and digest, actions by commit, Node.js from the official image, Dependabot for the updates; scanning and the SBOM in a second step, with pip-audit, npm audit and Trivy fetched by hash, and a reviewed list of accepted vulnerabilities that expire |
 

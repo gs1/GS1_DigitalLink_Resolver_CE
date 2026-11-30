@@ -4,7 +4,7 @@ import logging
 import os
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404  # the toolkit's script only: an argument list, no shell
 from typing import Any
 
 import data_entry_db
@@ -32,7 +32,7 @@ def _call_gs1_toolkit(ai_data_string: str) -> bool:
     toolkit_path = "/app/gs1-digitallink-toolkit/callGS1encoder.js"
 
     try:
-        process = subprocess.Popen([node_path, toolkit_path, ai_data_string],
+        process = subprocess.Popen([node_path, toolkit_path, ai_data_string],  # nosec B603  # fixed program and script, no shell
                                    stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE)
 
@@ -196,7 +196,7 @@ def _engine_accepts(element_string: str) -> tuple[bool | None, str]:
             _toolkit_missing_noted = True
         return None, ""
     try:
-        run = subprocess.run([node, TOOLKIT, element_string], capture_output=True, timeout=10,
+        run = subprocess.run([node, TOOLKIT, element_string], capture_output=True, timeout=10,  # nosec B603  # as above
                              cwd=os.path.dirname(TOOLKIT))
     except subprocess.TimeoutExpired:
         logger.error("GS1 Barcode Syntax Engine: no answer for %s", element_string)
