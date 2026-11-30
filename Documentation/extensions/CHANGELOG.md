@@ -2,6 +2,18 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### The engine's source and the development tests' tools checked by hash (session 76)
+- **Changed: the portal's image checks the GS1 Barcode Syntax Engine's source before building it**
+  ([ADR 0033](../adr/0033-supply-chain.md) §2.11, the fourth residual of finding F-015; code `ddd67a4`). The release's
+  tarball, fetched from GitHub by its tag, must hold exactly the files whose digest is written in
+  `portal/tools/build-syntax-engine.sh` for that release; otherwise the build stops and says so. A future engine
+  release needs its digest added there (the build prints the value).
+- **Changed (development and CI only):** the tests' npm packages (`gs1encoder`, `epc-tds`, `ajv-dist`) are installed from
+  lock files with their SHA-512 (`dev-tests/node/`, `npm ci`), Docker Compose is checked against its SHA-256, and the
+  cloud sessions' nginx is built only from its release's commit. Nothing reaches an installation.
+- **Operators:** nothing to do beyond the usual `git pull` and `docker compose up -d --build`; the portal's build now
+  checks the engine's source on the way. Nothing for `.env`.
+
 ### Spreadsheet import previews: fast whatever the file, and one at a time per organisation (session 76)
 - **Fixed: the preview of a spreadsheet with many records of one identifier took minutes** ([ADR 0064](../adr/0064-import-preview-in-turn.md),
   the first and third residuals of finding F-014; code `d29c9ed`). The warnings on safety-critical links compared

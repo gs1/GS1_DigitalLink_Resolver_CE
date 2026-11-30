@@ -2006,3 +2006,9 @@ tab's count uses the same index: such previews take about a second. The preview,
 takes its turn: one per organisation at a time, two in the installation (`PORTAL_IMPORT_PREVIEWS`), *Other imports
 are being checked* after ten seconds. `test_safety_warnings` compares the new warnings with the earlier reading on
 random keys; `test_jobs` covers the turns. 12 mutations, all caught.
+
+Then the fourth residual of F-015 (`ddd67a4`; [ADR 0033](adr/0033-supply-chain.md) §2.11): the portal's build of the
+GS1 Barcode Syntax Engine now checks the release's source files against a digest written per release before building,
+the same check serving the tarball of the image and the CI and the clone of the cloud sessions; the tests' npm packages
+come from lock files with their SHA-512, Docker Compose is checked against its SHA-256 and the cloud sessions' nginx
+is built from its release's commit. `test_supply_chain` gained 22 checks; 11 mutations, all caught.
