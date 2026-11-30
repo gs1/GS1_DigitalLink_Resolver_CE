@@ -14,6 +14,7 @@ the front end renders them in the user's language from static/i18n.js.
 import base64
 import csv
 import io
+import itertools
 import json
 import logging
 import math
@@ -21,7 +22,7 @@ import os
 import re
 import secrets
 import time
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 from urllib.parse import urlsplit
@@ -698,6 +699,19 @@ def find_entry(entries: list[dict], qualifiers: list) -> dict | None:
         if gs1.qualifiers_match(entry.get("qualifiers"), qualifiers):
             return entry
     return None
+
+
+# The other records a message names (default.sharedMismatch): the first ones, then how many more (F-014, ADR 0064 §3)
+SHOWN_ENTRIES = 10
+
+
+def describe_entries(entries, total: int | None = None) -> list[dict]:
+    """The first SHOWN_ENTRIES of entries described (describe_entry()), then {"kind": "more", "value": the number
+    of the others} when there are more; total is the number of entries when entries holds only the first ones."""
+    entries = list(entries)
+    total = len(entries) if total is None else total
+    shown = [describe_entry(e) for e in entries[:SHOWN_ENTRIES]]
+    return shown + ([{"kind": "more", "value": total - len(shown)}] if total > len(shown) else [])
 
 
 def describe_entry(entry: dict) -> dict:
@@ -1781,8 +1795,7 @@ def store_record(anchor: str, pairs: list, doc: dict, precondition=None, saved: 
     if others and doc["defaultLinktype"] == gs1.LANDING_TYPE and current_default != gs1.LANDING_TYPE:
         turn_to_explicit_defaults(anchor, others, current_default)
     elif others and doc["defaultLinktype"] != current_default:
-        raise ValidationError("default.sharedMismatch", linkType=current_default,
-                              entries=[describe_entry(e) for e in others])
+        raise ValidationError("default.sharedMismatch", linkType=current_default, entries=describe_entries(others))
 
     # Case 1: new key, or new batch/lot on an existing GTIN → POST /new (upsert appends the entry)
     if target is None:
@@ -2128,6 +2141,12 @@ def _row_of(record: dict, position) -> int:
         return record["rows"][0]
 
 
+def _qualifier_set(qualifiers) -> tuple:
+    """A record's qualifier set in a form that can be looked up: the (AI, value) pairs in any order, as
+    gs1.qualifiers_match() compares them."""
+    return tuple(sorted((k, v) for item in qualifiers or [] for k, v in item.items()))
+
+
 def _same_record(target: dict, doc: dict) -> bool:
     """Whether an imported record equals the one on the resolver (description, default and targets), so the
     preview can show it as unchanged.
@@ -2141,17 +2160,75 @@ def _same_record(target: dict, doc: dict) -> bool:
             and links(target.get("links") or []) == links(doc["links"]))
 
 
+# How many import previews the installation runs at once, every replica together, and how long a preview waits for its
+# turn (F-014, ADR 0064): a preview reads up to 5 000 rows in the web process, so a burst of them would take the
+# portal's processes from everyone else. Each organisation has one preview at a time; a slot older than
+# PREVIEW_HOLD seconds belongs to a process that died.
+PREVIEW_SLOTS = 2
+PREVIEW_WAIT = 10
+PREVIEW_HOLD = 120
+
+
+def preview_slots() -> int:
+    """PORTAL_IMPORT_PREVIEWS, the import previews the installation runs at once; 0 for no limit; PREVIEW_SLOTS when
+    empty, absent or not a whole number."""
+    try:
+        value = int(os.environ.get("PORTAL_IMPORT_PREVIEWS", "").strip() or PREVIEW_SLOTS)
+    except ValueError:
+        value = -1
+    if value < 0:
+        log.warning("PORTAL_IMPORT_PREVIEWS is not a whole number; %d previews at once apply", PREVIEW_SLOTS)
+        return PREVIEW_SLOTS
+    return value
+
+
+@contextmanager
+def preview_turn():
+    """Waits for the organisation's turn and one of the installation's slots for an import preview (locks shared by
+    every replica, store.lock()); import.busy after PREVIEW_WAIT seconds without one."""
+    slots = preview_slots()
+    deadline = time.monotonic() + PREVIEW_WAIT
+    with ExitStack() as held:
+        try:
+            held.enter_context(store.lock(f"import-preview:{g.tenant or '-'}", hold_seconds=PREVIEW_HOLD,
+                                          wait_seconds=PREVIEW_WAIT))
+        except store.LockTimeout:
+            raise ValidationError("import.busy") from None
+        while slots:
+            for slot in range(slots):
+                try:
+                    held.enter_context(store.lock(f"import-preview-slot:{slot}", hold_seconds=PREVIEW_HOLD,
+                                                  wait_seconds=0))
+                    break
+                except store.LockTimeout:
+                    continue
+            else:
+                if time.monotonic() > deadline:
+                    raise ValidationError("import.busy")
+                time.sleep(0.1)
+                continue
+            break
+        yield
+
+
 @app.post("/portal/api/import/preview")
 @require_login
 @role_required("editor")
 def import_preview():
     """Reads a spreadsheet, validates every record with the editor's rules and compares it with the
-    resolver. Nothing is written; the valid records are kept for /import/apply as a prepared job (jobs.py)."""
+    resolver. Nothing is written; the valid records are kept for /import/apply as a prepared job (jobs.py). One
+    preview at a time per organisation, a few at once in the installation (preview_turn())."""
     data = request.get_json(silent=True) or {}
     try:
         content = base64.b64decode(data.get("content") or "", validate=True)
     except ValueError as exc:
         raise ValidationError("import.unreadable") from exc
+    with preview_turn():
+        return _import_preview(data, content)
+
+
+def _import_preview(data: dict, content: bytes):
+    """The preview of import_preview(), in its turn."""
     labels = data.get("labels") or {}
     rows = sheet.read_table(data.get("filename") or "", content)
     parsed, errors = sheet.parse_rows(rows, labels.get("aliases") or {}, labels.get("yes") or [], labels.get("no") or [])
@@ -2240,22 +2317,32 @@ def import_preview():
     explicit |= {c[2] for c in candidates if c[4]["defaultLinktype"] == gs1.LANDING_TYPE}
     # The key's records as they will be after the import (the file's records over the stored ones), for the warnings
     # of ADR 0022, section 2.5
-    after: dict[str, list[dict]] = {}
+    # Each record of a key is looked up by its qualifier set, and each key's records are read once for the warnings
+    # (F-014, ADR 0064): a file of 5 000 records of one key took a minute and a half when every record went through
+    # every other record of its key.
+    after: dict[str, dict[tuple, dict]] = {}
+    stored: dict[str, dict[tuple, dict]] = {}
     for anchor, lines in existing.items():
-        after[anchor] = list(lines)
+        for line in lines:
+            after.setdefault(anchor, {})[_qualifier_set(line.get("qualifiers"))] = line
+            stored.setdefault(anchor, {}).setdefault(_qualifier_set(line.get("qualifiers")), line)
     for _, _, anchor, _, doc, _ in candidates:
-        lines = after.setdefault(anchor, [])
-        lines[:] = [e for e in lines if not gs1.qualifiers_match(e.get("qualifiers"), doc.get("qualifiers", []))] + [doc]
-    strict_keys = {}
+        lines, key = after.setdefault(anchor, {}), _qualifier_set(doc.get("qualifiers", []))
+        lines.pop(key, None)                    # the file's record replaces the stored one, after the others
+        lines[key] = doc
+    strict_keys, key_records = {}, {}
     for item, record, anchor, pairs, doc, informative in candidates:
         if anchor not in strict_keys:
             strict_keys[anchor] = strict_for(anchor)
-        found = safety.check(pairs, informative, doc["links"], after.get(anchor, []), strict_keys[anchor])
+            key_records[anchor] = safety.KeyRecords(after.get(anchor, {}).values())
+        found = safety.check(pairs, informative, doc["links"], key_records[anchor], strict_keys[anchor])
         if found:
             item["warnings"] = found
         entries = existing.get(anchor, [])
-        target = find_entry(entries, doc.get("qualifiers", []))
-        others = [e for e in entries if e is not target]
+        target = stored.get(anchor, {}).get(_qualifier_set(doc.get("qualifiers", [])))
+        # the key's other records: the first ones (the first holds the key's default link) and how many
+        others = list(itertools.islice((e for e in entries if e is not target), SHOWN_ENTRIES))
+        others_total = len(entries) - (target is not None)
         if anchor in explicit and doc["defaultLinktype"] != gs1.LANDING_TYPE:
             doc["links"] = doc["links"] + gs1.explicit_default_links(doc["links"], doc["defaultLinktype"])
             doc["defaultLinktype"] = gs1.LANDING_TYPE
@@ -2269,7 +2356,7 @@ def import_preview():
         elif others and others[0].get("defaultLinktype") != doc["defaultLinktype"]:
             errors.append({"row": record["rows"][0], "code": "default.sharedMismatch",
                            "params": {"linkType": others[0].get("defaultLinktype"),
-                                      "entries": [describe_entry(e) for e in others]}})
+                                      "entries": describe_entries(others, others_total)}})
             item["action"] = "error"
         elif target is None:
             item["action"] = "create"

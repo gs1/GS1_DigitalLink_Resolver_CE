@@ -103,21 +103,61 @@ def _specificity(pairs) -> tuple[bool, int]:
     return any(q in _UNITS for q, _ in pairs), len(pairs)
 
 
+class KeyRecords:
+    """The records of one key, read once for many calls of check() (an import's preview checks every record of a
+    file against the same key's records; the Resolution tab every batch and serial record): their qualifiers in path
+    order, indexed by qualifier set and by folded batch or serial value, so that each call looks up what it needs
+    instead of going through every record of the key (F-014, ADR 0064). check() with a list builds one for itself."""
+
+    def __init__(self, entries):
+        # (qualifier pairs, the set of them, record) by position; templates such as {lotnumber} left out as check() does
+        self.records = []
+        self.by_set: dict[frozenset, list[int]] = {}
+        self.by_fold: dict[tuple[str, str], list[tuple[int, str]]] = {}
+        self.qualified = []                       # positions of the records naming a batch, serial number or TPX
+        for entry in entries or []:
+            pairs = gs1.pairs_from(entry.get("qualifiers"))
+            if _template(pairs):
+                continue
+            index, key = len(self.records), frozenset(pairs)
+            self.records.append((pairs, key, entry))
+            self.by_set.setdefault(key, []).append(index)
+            if any(q in STRICT_QUALIFIERS for q, _ in pairs):
+                self.qualified.append(index)
+            for q, v in pairs + gs1.pairs_from(entry.get("informativeQualifiers")):
+                if q in STRICT_QUALIFIERS:
+                    self.by_fold.setdefault((q, fold(v)), []).append((index, v))
+
+    def broader(self, requested: set, own: frozenset) -> list[int]:
+        """The positions, in the key's order, of the records whose qualifiers a request carrying requested holds,
+        other than the record's own set (own)."""
+        found = []
+        if len(requested) <= 12:                  # the subsets of what a request carries: a few qualifiers
+            items = sorted(requested)
+            for mask in range(1 << len(items)):
+                key = frozenset(items[i] for i in range(len(items)) if mask >> i & 1)
+                if key != own:
+                    found.extend(self.by_set.get(key, ()))
+        else:
+            found = [i for i, (_, key, _) in enumerate(self.records) if key != own and key <= requested]
+        return sorted(found)
+
+
 def check(pairs, informative, links, entries, strict: bool) -> list[dict]:
     """The warnings for a record of a key: its qualifiers and informative ones (lists of (AI, value)), the links it
-    will hold, the key's records as the data entry API returns them (the record itself among them or not) and whether
-    the strict mode is on for the key's organisation."""
+    will hold, the key's records as the data entry API returns them (the record itself among them or not; a list, or a
+    KeyRecords made from it) and whether the strict mode is on for the key's organisation."""
     pairs, informative = [tuple(p) for p in pairs], [tuple(p) for p in informative or []]
     own = set(pairs)
-    others = [(gs1.pairs_from(e.get("qualifiers")), e) for e in entries or []]
-    others = [(p, e) for p, e in others if set(p) != own and not _template(p)]
+    key_records = entries if isinstance(entries, KeyRecords) else KeyRecords(entries)
+    records, own_key = key_records.records, frozenset(own)
     warnings = []
     held = set(safety_types(links))
     requested = own | set(informative)
 
     if pairs:
         # Section 2.5.9: a request for this record walks up to the records whose qualifiers it carries
-        broader = sorted(((p, e) for p, e in others if set(p) <= requested),
+        broader = sorted(((records[i][0], records[i][2]) for i in key_records.broader(requested, own_key)),
                          key=lambda item: _specificity(item[0]), reverse=True)
         answered, by_level = set(held), []
         for p, entry in broader:
@@ -132,7 +172,7 @@ def check(pairs, informative, links, entries, strict: bool) -> list[dict]:
                                             "strict": bool(withheld)}})
         warnings.extend(by_level)
     elif held:
-        qualified = [p for p, _ in others if any(q in STRICT_QUALIFIERS for q, _ in p)]
+        qualified = [records[i][0] for i in key_records.qualified]
         if qualified:
             warnings.append({"code": "warning.productLevel",
                              "params": {"types": sorted(held, key=SAFETY_TYPES.index), "count": len(qualified),
@@ -144,12 +184,10 @@ def check(pairs, informative, links, entries, strict: bool) -> list[dict]:
     for ai, value in pairs + informative:
         if ai not in STRICT_QUALIFIERS or str(value).startswith("{"):
             continue
-        for p, entry in others:
-            for q, v in p + gs1.pairs_from(entry.get("informativeQualifiers")):
-                if q == ai and v != value and fold(v) == fold(value) and (ai, v) not in seen:
-                    seen.add((ai, v))
-                    warnings.append({"code": "warning.nearDuplicate",
-                                     "params": {"ai": ai, "value": value, "existing": v}})
+        for index, v in key_records.by_fold.get((ai, fold(value)), ()):
+            if records[index][1] != own_key and v != value and (ai, v) not in seen:
+                seen.add((ai, v))
+                warnings.append({"code": "warning.nearDuplicate", "params": {"ai": ai, "value": value, "existing": v}})
     return warnings
 
 
@@ -162,12 +200,13 @@ def lacking(lines) -> list[dict]:
         by_key.setdefault(line.get("anchor") or "", []).append(line)
     found = []
     for anchor, entries in sorted(by_key.items()):
+        key_records = KeyRecords(entries)         # read once for every record of the key (ADR 0064)
         for entry in entries:
             pairs = gs1.pairs_from(entry.get("qualifiers"))
             informative = gs1.pairs_from(entry.get("informativeQualifiers"))
             if not any(q in STRICT_QUALIFIERS for q, _ in pairs) or _template(pairs):
                 continue
-            types = [t for w in check(pairs, informative, entry.get("links"), entries, False)
+            types = [t for w in check(pairs, informative, entry.get("links"), key_records, False)
                      if w["code"] == "warning.walkUp" for t in w["params"]["types"]]
             if types:
                 found.append({"anchor": anchor, "qualifiers": [list(p) for p in pairs], "types": types})

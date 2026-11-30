@@ -1382,6 +1382,7 @@ const I18N = (() => {
       "import.linksStopped": "Verificação de endereços interrompida.",
       "import.tooBig": "O arquivo passa de {max} KB, o limite para esse formato. Divida a planilha em partes menores.",
       "import.unpackedTooBig": "Descompactado, o arquivo passa de {max} MB, o limite de uma importação. Divida a planilha em partes menores.",
+      "import.busy": "Outras importações estão sendo verificadas neste momento. Tente de novo em alguns segundos.",
       "import.format": "Formato não reconhecido. Use uma planilha do Excel (.xlsx) ou um arquivo CSV ou texto (.csv, .txt).",
       "import.unreadable": "Não foi possível ler o arquivo. Salve-o de novo como .xlsx ou CSV e tente outra vez.",
       "import.empty": "A planilha está vazia.",
@@ -1708,6 +1709,7 @@ const I18N = (() => {
       "open.changed": "Você mudou o código. Clique em Abrir cadastro para ver os destinos dele.",
       "entry.product": "Produto (todos os lotes)",
       "entry.other": "Outro cadastro {value}",
+      "entry.more": "e mais {value}",
 
       "step2.title": "Descrição",
       "description.label": "Como este item é chamado (produto, local, documento…)",
@@ -3789,6 +3791,7 @@ const I18N = (() => {
       "import.linksStopped": "Address check stopped.",
       "import.tooBig": "The file is larger than {max} KB, the limit for its format. Split the spreadsheet into smaller parts.",
       "import.unpackedTooBig": "Once unpacked, the file holds more than {max} MB, the limit for an import. Split the spreadsheet into smaller parts.",
+      "import.busy": "Other imports are being checked at the moment. Try again in a few seconds.",
       "import.format": "Format not recognised. Use an Excel spreadsheet (.xlsx) or a CSV or text file (.csv, .txt).",
       "import.unreadable": "The file could not be read. Save it again as .xlsx or CSV and retry.",
       "import.empty": "The spreadsheet is empty.",
@@ -4115,6 +4118,7 @@ const I18N = (() => {
       "open.changed": "You changed the code. Select Open record to see its targets.",
       "entry.product": "Product (all batches)",
       "entry.other": "Other record {value}",
+      "entry.more": "and {value} more",
 
       "step2.title": "Description",
       "description.label": "What this item is called (product, place, document…)",
@@ -4768,6 +4772,7 @@ const I18N = (() => {
       out.entries = out.entries.map(e => t("entry." + e.kind, {
         value: e.kind === "qualified"
           ? e.qualifiers.map(([q, v]) => t(`qual.${q}.item`, { value: v })).join(" · ")
+          : e.kind === "more" ? new Intl.NumberFormat(locale).format(e.value)   // the records not named
           : e.value ?? "",
       })).join(", ");
     }

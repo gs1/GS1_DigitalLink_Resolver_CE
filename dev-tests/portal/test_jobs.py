@@ -425,6 +425,128 @@ status = web.get(f"/portal/api/import/status?token={p['token']}").get_json()
 check("an unexpected error: status failed with job.failed", status["state"] == "failed" and status["error"] == "job.failed",
       status)
 
+# ------------------------------------------------------------------ an import's preview in its turn (F-014, ADR 0064)
+def lock_ids():
+    return sorted(d["_id"] for d in store.col("settings").find({"_id": {"$regex": "^lock:import-preview"}}))
+
+
+def hold(name, seconds_ago=0):
+    store.col("settings").insert_one({"_id": f"lock:{name}", "owner": "someone else",
+                                      "since": store.now() - timedelta(seconds=seconds_ago)})
+
+
+portal.PREVIEW_WAIT = 0.3
+os.environ.pop("PORTAL_IMPORT_PREVIEWS", None)
+answers = {}
+for value, expected in (("", 2), ("many", 2), ("-1", 2), ("3", 3), ("0", 0)):
+    os.environ["PORTAL_IMPORT_PREVIEWS"] = value
+    answers[value] = portal.preview_slots() == expected
+os.environ.pop("PORTAL_IMPORT_PREVIEWS", None)
+check("PORTAL_IMPORT_PREVIEWS: 2 previews at once when empty or not a whole number (or negative), 0 for no limit",
+      all(answers.values()) and portal.preview_slots() == 2, answers)
+
+before = store.col("jobs").count_documents({})
+hold("import-preview:-")
+r = web.post("/portal/api/import/preview", json={"filename": "x.csv", "labels": {},
+                                                 "content": base64.b64encode(sheet(400, 2).encode()).decode()})
+check("a preview while another of the organisation is under way: 422 import.busy after the wait, no job prepared, "
+      "the other's turn left alone", r.status_code == 422 and r.get_json().get("code") == "import.busy"
+      and store.col("jobs").count_documents({}) == before and lock_ids() == ["lock:import-preview:-"], (r.get_json(), lock_ids()))
+store.col("settings").delete_many({"_id": {"$regex": "^lock:import-preview"}})
+
+hold("import-preview-slot:0")
+hold("import-preview-slot:1")
+r = web.post("/portal/api/import/preview", json={"filename": "x.csv", "labels": {},
+                                                 "content": base64.b64encode(sheet(400, 2).encode()).decode()})
+check("…while the installation's two slots are taken (other organisations): import.busy, no job, its "
+      "organisation's turn given back", r.status_code == 422 and r.get_json().get("code") == "import.busy"
+      and store.col("jobs").count_documents({}) == before
+      and lock_ids() == ["lock:import-preview-slot:0", "lock:import-preview-slot:1"], (r.get_json(), lock_ids()))
+os.environ["PORTAL_IMPORT_PREVIEWS"] = "0"
+p = preview(sheet(400, 2))
+check("…PORTAL_IMPORT_PREVIEWS=0: no slot needed, the preview runs", p.get("counts", {}).get("create") == 2, p)
+os.environ["PORTAL_IMPORT_PREVIEWS"] = "3"
+p = preview(sheet(400, 2))
+check("…three slots: the third one is taken and given back", p.get("counts", {}).get("create") == 2
+      and lock_ids() == ["lock:import-preview-slot:0", "lock:import-preview-slot:1"], (p, lock_ids()))
+os.environ.pop("PORTAL_IMPORT_PREVIEWS", None)
+store.col("settings").delete_one({"_id": "lock:import-preview-slot:1"})
+p = preview(sheet(400, 2))
+check("…one slot free: the preview runs in it and gives back the slot and the organisation's turn",
+      p.get("counts", {}).get("create") == 2 and lock_ids() == ["lock:import-preview-slot:0"], (p, lock_ids()))
+store.col("settings").delete_many({"_id": {"$regex": "^lock:import-preview"}})
+hold("import-preview-slot:0", seconds_ago=portal.PREVIEW_HOLD + 1)
+hold("import-preview-slot:1", seconds_ago=portal.PREVIEW_HOLD + 1)
+hold("import-preview:-", seconds_ago=portal.PREVIEW_HOLD + 1)
+p = preview(sheet(400, 2))
+check("…turns older than PREVIEW_HOLD (a process that died) are broken: the preview runs",
+      p.get("counts", {}).get("create") == 2 and lock_ids() == ["lock:import-preview-slot:1"], (p, lock_ids()))
+store.col("settings").delete_many({"_id": {"$regex": "^lock:import-preview"}})
+r = web.post("/portal/api/import/preview", json={"filename": "x.csv", "labels": {},
+                                                 "content": base64.b64encode((HEADER + "01;1;;x\n" * 5001).encode()).decode()})
+check("…a preview that fails (too many rows) gives back its turn and slot",
+      r.get_json().get("code") == "import.tooManyRows" and lock_ids() == [], (r.get_json(), lock_ids()))
+
+real_read, portal.PREVIEW_WAIT = portal.sheet.read_table, 0.2
+
+
+during = []
+
+
+def slow_read(*args):
+    during.append(lock_ids())
+    time.sleep(0.8)
+    return real_read(*args)
+
+
+portal.sheet.read_table = slow_read
+second = portal.app.test_client()
+second.post("/portal/api/login", json={"username": "maria", "password": "a-long-test-password"})
+results = []
+body = {"filename": "x.csv", "labels": {}, "content": base64.b64encode(sheet(410, 2).encode()).decode()}
+try:
+    first_thread = threading.Thread(target=lambda: results.append(web.post("/portal/api/import/preview", json=body)))
+    first_thread.start()
+    time.sleep(0.3)
+    results.append(second.post("/portal/api/import/preview", json=body))
+    first_thread.join(10)
+finally:
+    portal.sheet.read_table = real_read
+codes = sorted((x.status_code, (x.get_json() or {}).get("code")) for x in results)
+check("two previews of one organisation at once: the first runs, the second is told import.busy",
+      codes == [(200, None), (422, "import.busy")] and lock_ids() == [], (codes, lock_ids()))
+check("…the first holds its organisation's turn and a slot while it reads the file",
+      during == [["lock:import-preview-slot:0", "lock:import-preview:-"]], during)
+portal.PREVIEW_WAIT = 10
+
+# The other records a default conflict names: the first ten, then how many more (ADR 0064 §3)
+crowded = gtin(950)
+mock_data_entry.DB[f"01_{crowded}"] = {"default": "gs1:epil", "entries": [
+    {"qualifiers": [{"10": f"C{n}"}], "itemDescription": "x", "informative": [],
+     "links": [{"linktype": "gs1:epil", "href": f"https://example.org/c/{n}", "hreflang": ["en"], "title": ""}]}
+    for n in range(15)]}
+p = preview(HEADER + f"01;{crowded};10/NEW;New;gs1:pip;https://example.org/new;en\n")
+entries = next((e["params"]["entries"] for e in p.get("errors", []) if e["code"] == "default.sharedMismatch"), [])
+check("a record of a key of 15 records whose default differs: the error names ten of them and 'and 5 more'",
+      len(entries) == 11 and entries[0].get("path") == "/10/C0"
+      and entries[-1] == {"kind": "more", "value": 5}, entries)
+p = preview(HEADER + f"01;{crowded};10/C3;Changed;gs1:pip;https://example.org/c3;en\n")
+entries = next((e["params"]["entries"] for e in p.get("errors", []) if e["code"] == "default.sharedMismatch"), [])
+check("…a record of the key itself: the other 14, ten named and 'and 4 more', itself not among them",
+      len(entries) == 11 and entries[-1] == {"kind": "more", "value": 4}
+      and "/10/C3" not in [e.get("path") for e in entries], entries)
+r = web.post("/portal/api/record", json={"key": "01", "value": crowded, "qualifiers": {"10": "ED"}, "description": "x",
+                                         "defaultLinkType": "gs1:pip",
+                                         "links": [{"linkType": "gs1:pip", "url": "https://example.org/ed", "hreflang": ["en"]}]})
+entries = (r.get_json() or {}).get("params", {}).get("entries", [])
+check("…the editor's save says the same: ten named and 'and 5 more'",
+      r.status_code == 422 and r.get_json().get("code") == "default.sharedMismatch" and len(entries) == 11
+      and entries[-1] == {"kind": "more", "value": 5}, (r.status_code, r.get_json()))
+check("describe_entries(): ten or fewer named in full, no 'more'",
+      portal.describe_entries([{"qualifiers": []}] * 10) == [{"kind": "product"}] * 10
+      and portal.describe_entries([]) == [])
+del mock_data_entry.DB[f"01_{crowded}"]
+
 # ------------------------------------------------------------------ the account read again before each record (F-024)
 # Documentation/adr/0041-queued-import-account.md: a queued import writes only while its account is still the one that
 # prepared it, enabled, of an enabled organisation and an editor; its role, organisation and prefixes as they are now.
