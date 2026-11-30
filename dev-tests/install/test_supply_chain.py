@@ -40,6 +40,7 @@ import importlib.util
 import io
 import json
 import re
+import subprocess
 import sys
 import tempfile
 from contextlib import redirect_stdout
@@ -332,6 +333,100 @@ def npm_checks() -> None:
           "web_logic.py runs the toolkit's scripts where the image puts them (/app/gs1-digitallink-toolkit)")
 
 
+# ------------------------------------------------------------------------- the tests' own tools by hash (§2.11)
+
+TEST_TOOLS = {"se": "gs1encoder", "et": "epc-tds", "ajv": "ajv-dist"}
+SETUP_FILES = (".github/actions/dev-tests-setup/action.yml", ".claude/hooks/session-start.sh")
+ENGINE_SCRIPT = "portal/tools/build-syntax-engine.sh"
+
+
+def tool_checks() -> None:
+    release = engine_release()
+    toolkit_lock = json.loads(text(f"{TOOLKITS[0]}/package-lock.json"))["packages"]["node_modules/gs1encoder"]
+    for folder, name in TEST_TOOLS.items():
+        base = f"dev-tests/node/{folder}"
+        package, lock = json.loads(text(f"{base}/package.json")), json.loads(text(f"{base}/package-lock.json"))
+        deps = package.get("dependencies") or {}
+        check(list(deps) == [name] and re.fullmatch(r"\d+\.\d+\.\d+", deps[name]) and package.get("private") is True
+              and not package.get("devDependencies"),
+              f"{base}/package.json: {name} alone, at an exact version, private", deps)
+        entries = {k: v for k, v in (lock.get("packages") or {}).items() if k}
+        bad = [k for k, v in entries.items()
+               if not re.match(r"^sha512-[A-Za-z0-9+/]{86}==$", v.get("integrity", ""))
+               or not str(v.get("resolved", "")).startswith("https://registry.npmjs.org/")]
+        check(lock.get("lockfileVersion", 0) >= 2 and entries and not bad
+              and entries.get(f"node_modules/{name}", {}).get("version") == deps.get(name)
+              and (lock.get("packages") or {}).get("", {}).get("dependencies") == deps,
+              f"{base}/package-lock.json: {name} {deps.get(name)} from the npm registry with a SHA-512 integrity, "
+              "in step with package.json", bad)
+    se = json.loads(text("dev-tests/node/se/package-lock.json"))["packages"].get("node_modules/gs1encoder", {})
+    check(se.get("version") == release and se.get("integrity") == toolkit_lock.get("integrity"),
+          f"dev-tests/node/se: gs1encoder at docker-compose.yml's release ({release}), with the integrity the images' "
+          "toolkits lock", se)
+    check(json.loads(text("dev-tests/node/se/package.json")).get("type") == "module",
+          "dev-tests/node/se/package.json: an ES module folder, as gs1encoder needs")
+    compose = []
+    for path in SETUP_FILES:
+        body = re.sub(r"\\\n", " ", text(path))
+        code = "\n".join(l for l in body.splitlines() if not l.lstrip().startswith("#"))
+        npm = re.findall(r"\bnpm\s+(?:install|i|add|ci)\b[^\n]*", code)
+        check(npm and all(re.match(r"npm\s+ci\b", l) and "--ignore-scripts" in l for l in npm)
+              and not re.search(r"\bnpm\s+init\b", code),
+              f"{path}: the npm test tools only as 'npm ci --ignore-scripts', no npm init", npm)
+        check("dev-tests/node/" in code and "package-lock.json" in code,
+              f"{path}: the npm test tools from the lock files of dev-tests/node/")
+        sums = re.findall(r"COMPOSE_SHA256=\"?([0-9a-f]{64})\"?", code)
+        version = re.findall(r"COMPOSE_VERSION=\"?(v[\d.]+)\"?", code)
+        check(len(sums) == 1 and re.search(r'echo "\$COMPOSE_SHA256  \$DEV_TOOLS/bin/docker-compose" \| sha256sum -c', code)
+              and code.index("sha256sum -c") > code.index("docker-compose-linux-x86_64")
+              and code.index("sha256sum -c") < code.index('chmod +x "$DEV_TOOLS/bin/docker-compose"'),
+              f"{path}: Docker Compose checked against its SHA-256 before it is made executable", sums)
+        compose.append((tuple(version), tuple(sums)))
+    check(len(set(compose)) == 1, "the CI and the cloud hook download the same Docker Compose with the same SHA-256",
+          compose)
+    hook = text(".claude/hooks/session-start.sh")
+    clone = hook.index("https://github.com/gs1/gs1-syntax-engine")
+    check(re.search(r'bash portal/tools/build-syntax-engine.sh --check "\$src" "\$GS1ENCODER_VERSION"', hook)
+          and clone < hook.index("--check", clone) < hook.index("make -s", clone),
+          "the cloud hook checks the engine's clone against the release's digest before building it")
+    check(re.search(r'NGINX_COMMIT=[0-9a-f]{40}\b', hook) and '"$NGINX_COMMIT" ]]' in hook,
+          "the cloud hook builds nginx only from the release tag's pinned commit")
+
+    script = text(ENGINE_SCRIPT)
+    entry = re.search(rf"^\s+{re.escape(release)}\) echo ([0-9a-f]{{64}}) ;;", script, re.M)
+    check(entry, f"{ENGINE_SCRIPT}: a digest for docker-compose.yml's release {release}")
+    check(script.index('tar -xz -C "$WORK"') < script.index('check_source "$WORK/gs1-syntax-engine-${RELEASE}" "$RELEASE"')
+          < script.index('make -s -C "$SRC/c-lib"'),
+          f"{ENGINE_SCRIPT}: the downloaded release checked before anything is built")
+    with tempfile.TemporaryDirectory() as tmp:
+        tree = Path(tmp, "tree")
+        (tree / "src").mkdir(parents=True)
+        (tree / "src" / "a.c").write_text("int a;\n")
+        (tree / "LICENSE").write_text("licence\n")
+        (tree / ".git").mkdir()
+        (tree / ".git" / "HEAD").write_text("x\n")
+        run = lambda *args, script_path=REPO / ENGINE_SCRIPT: subprocess.run(  # noqa: E731
+            ["bash", str(script_path), *args], capture_output=True, text=True, timeout=60)
+        unknown = run("--check", str(tree), "0.0.0-none")
+        wrong = run("--check", str(tree), release)
+        found = re.search(r"source files give ([0-9a-f]{64})", unknown.stderr)
+        check(unknown.returncode == 1 and found, "--check: a release without a digest refused, with the digest its files "
+              "give", unknown.stderr)
+        check(wrong.returncode == 1 and "does not match its digest" in wrong.stderr,
+              f"--check: other files under release {release}'s name refused", wrong.stderr)
+        if found and entry:
+            copy = Path(tmp, "build-syntax-engine.sh")
+            copy.write_text(script.replace(entry.group(1), found.group(1)))
+            same = run("--check", str(tree), release, script_path=copy)
+            (tree / ".git" / "HEAD").write_text("changed\n")
+            git_changed = run("--check", str(tree), release, script_path=copy)
+            (tree / "src" / "a.c").write_text("int b;\n")
+            changed = run("--check", str(tree), release, script_path=copy)
+            check(same.returncode == 0 and git_changed.returncode == 0 and changed.returncode == 1,
+                  "--check: the files that gave the digest accepted (.git ignored), one byte changed refused",
+                  (same.stderr, git_changed.stderr, changed.stderr))
+
+
 # ----------------------------------------------------------------------------------------------- updates and policy
 
 def policy_checks() -> None:
@@ -490,7 +585,7 @@ def audit_checks() -> None:
 
 
 def main() -> int:
-    for section in (image_checks, security_update_checks, action_checks, download_checks, lock_checks, npm_checks, policy_checks,
+    for section in (image_checks, security_update_checks, action_checks, download_checks, lock_checks, npm_checks, tool_checks, policy_checks,
                     workflow_checks, accepted_checks, audit_checks):
         try:
             section()

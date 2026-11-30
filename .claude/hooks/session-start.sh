@@ -14,12 +14,12 @@ cd "$CLAUDE_PROJECT_DIR"
 DEV_TOOLS="$HOME/.cache/dev-tests"
 GS1ENCODER_VERSION=$(sed -n 's/^x-gs1-syntax-engine: *&gs1-syntax-engine *"\([^"]*\)".*/\1/p' docker-compose.yml)
 [[ -n $GS1ENCODER_VERSION ]] || { echo "x-gs1-syntax-engine not found in docker-compose.yml" >&2; exit 1; }
-EPC_TDS_VERSION=1.4.1
-AJV_DIST_VERSION=8.17.1
 GS1_TESTSUITE_COMMIT=32597c108ac1ecb9e90ce0081bb3a16e5a61e616
 GS1_WEBVOC_COMMIT=f8f407bf717233c871dca2f62f4e45b0940e8cad   # GS1 Web Vocabulary 1.16, the link types' source
 COMPOSE_VERSION=v2.29.7
+COMPOSE_SHA256=383ce6698cd5d5bbf958d2c8489ed75094e34a77d340404d9f32c4ae9e12baf0   # as GitHub's release lists it
 NGINX_VERSION=1.30.7
+NGINX_COMMIT=2df4366ef5e380dd7d30f2ff5261ef6bc47252c8   # the commit of the tag release-1.30.7
 mkdir -p "$DEV_TOOLS/bin"
 
 # Python packages: the three services and the test tools at the versions and file hashes of the development tests'
@@ -60,18 +60,18 @@ else
   done
 fi
 
-# npm packages: the resolver's engine, the EPC library and the JSON schema validator of GS1's suite
-npm_package() {  # <folder> <package@version> [module]
-  local dir="$DEV_TOOLS/$1"
-  [[ -f "$dir/.installed-$2" ]] && return 0
+# npm packages: the resolver's engine, the EPC library and the JSON schema validator of GS1's suite, from the lock files
+# of dev-tests/node/ as in the CI (npm ci checks each package's sha512 integrity; no install script runs)
+npm_package() {  # <folder under dev-tests/node>
+  local dir="$DEV_TOOLS/$1" lock="dev-tests/node/$1/package-lock.json"
+  cmp -s "$lock" "$dir/package-lock.json" && [[ -d "$dir/node_modules" ]] && return 0
   rm -rf "$dir" && mkdir -p "$dir"
-  (cd "$dir" && npm init -y >/dev/null && { [[ ${3:-} == module ]] && npm pkg set type=module || true; } \
-    && npm install -q --no-fund --no-audit "$2" >/dev/null)
-  touch "$dir/.installed-$2"
+  cp "dev-tests/node/$1/package.json" "$lock" "$dir/"
+  (cd "$dir" && npm ci -q --ignore-scripts --no-fund --no-audit >/dev/null)
 }
-npm_package se "gs1encoder@$GS1ENCODER_VERSION" module
-npm_package et "epc-tds@$EPC_TDS_VERSION"
-npm_package ajv "ajv-dist@$AJV_DIST_VERSION"
+npm_package se
+npm_package et
+npm_package ajv
 
 # The portal's build of the GS1 Barcode Syntax Engine: the same files as portal/tools/build-syntax-engine.sh,
 # from a git clone, because the session's proxy refuses the release tarball that script downloads
@@ -79,6 +79,7 @@ if [[ "$(cat "$DEV_TOOLS/gs1se/RELEASE" 2>/dev/null)" != "$GS1ENCODER_VERSION" ]
   rm -rf "$DEV_TOOLS/gs1se"
   src=$(mktemp -d)
   git -c advice.detachedHead=false clone -q --depth 1 --branch "$GS1ENCODER_VERSION" https://github.com/gs1/gs1-syntax-engine "$src"
+  bash portal/tools/build-syntax-engine.sh --check "$src" "$GS1ENCODER_VERSION"   # the release's digest
   S="$src/src"
   make -s -C "$S/c-lib" libshared >/dev/null
   mkdir -p "$DEV_TOOLS/gs1se/source"
@@ -108,6 +109,7 @@ fi
 if [[ ! -x "$DEV_TOOLS/bin/docker-compose" ]]; then
   curl -fsSL -o "$DEV_TOOLS/bin/docker-compose" \
     "https://github.com/docker/compose/releases/download/$COMPOSE_VERSION/docker-compose-linux-x86_64"
+  echo "$COMPOSE_SHA256  $DEV_TOOLS/bin/docker-compose" | sha256sum -c --quiet
   chmod +x "$DEV_TOOLS/bin/docker-compose"
 fi
 
@@ -123,6 +125,7 @@ if ! "$DEV_TOOLS/nginx/sbin/nginx" -V 2>&1 | grep -q "nginx/$NGINX_VERSION" \
     || ! "$DEV_TOOLS/nginx/sbin/nginx" -V 2>&1 | grep -q -- "--with-http_realip_module"; then
   src=$(mktemp -d)
   git clone -q --depth 1 --branch "release-$NGINX_VERSION" https://github.com/nginx/nginx.git "$src"
+  [[ $(git -C "$src" rev-parse HEAD) == "$NGINX_COMMIT" ]] || { echo "nginx release-$NGINX_VERSION is not $NGINX_COMMIT" >&2; exit 1; }
   (cd "$src" && ./auto/configure --prefix="$DEV_TOOLS/nginx" --with-http_ssl_module --with-http_realip_module >/dev/null \
     && make -j"$(nproc)" >/dev/null && make install >/dev/null)
   rm -rf "$src"

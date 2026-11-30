@@ -1,0 +1,9 @@
+{
+  "name": "dev-tests-gs1encoder",
+  "private": true,
+  "description": "The resolver's GS1 Barcode Syntax Engine for the development tests, at the release of x-gs1-syntax-engine in docker-compose.yml",
+  "type": "module",
+  "dependencies": {
+    "gs1encoder": "1.4.1"
+  }
+}

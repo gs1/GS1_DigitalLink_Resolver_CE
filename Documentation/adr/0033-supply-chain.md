@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (21 November 2026); step 1 and step 2 delivered the same day; amended on 27 November 2026 (section 2.10: Debian's security updates in the three Python images) |
+| Status | **Accepted** (21 November 2026); step 1 and step 2 delivered the same day; amended on 27 November 2026 (section 2.10: Debian's security updates in the three Python images) and on 30 November 2026 (section 2.11: the engine's source and the tests' own tools by hash) |
 | Backlog item | 10.1, phase 1 of the security assessment ([ADR 0020](0020-security-assessment.md)); threat T-I5 and gap G-18 of the [threat model](../threat-model.md) |
 | Decided by | the owner of the branch's standing instruction (take the recommended option and carry on): lock files with hashes resolved together, images by tag and digest, actions by commit, Node.js from the official image, Dependabot for the updates; scanning and the SBOM in a second step, with pip-audit, npm audit and Trivy fetched by hash, and a reviewed list of accepted vulnerabilities that expire |
 
@@ -131,6 +131,27 @@ resolver's direct dependencies pinned, and read-only permissions for the CI.
    Dependabot (the workflow red for weeks, for every change of a Dockerfile or lock). `test_supply_chain.py` fails
    when a final image loses its distribution's security updates, keeps the package lists or takes them after its
    own files.
+11. **The engine's source and the tests' own tools by hash (30 November 2026;** the fourth residual of step 2, finding
+   F-015**).** The portal's build of the GS1 Barcode Syntax Engine fetched the release's tarball by tag; the tests'
+   npm packages were installed by version; Docker Compose by version; the cloud hook's nginx from a branch name.
+   - *The engine.* `portal/tools/build-syntax-engine.sh` holds, per release, the SHA-256 of the release's source files
+     (each file's `sha256sum` line, in byte order of the paths, `.git` and symbolic links left out, hashed once
+     more), and checks the unpacked tarball against it before anything is built; a release without a digest, or a
+     file that differs, stops the build (the portal's image, the CI). The digest of 1.4.1 was computed from a clone of
+     the tag at commit `ec595ff6` (the repository has no `.gitattributes`, so its archive holds the same files); the
+     CI's build from the tarball confirms it. `--check <folder> <release>` checks a tree fetched otherwise: the cloud
+     hook, whose network refuses the tarball, checks its clone with it. A digest of the files rather than of the
+     tarball: GitHub's archives are generated, and the same digest serves the tarball and a clone.
+   - *The tests' npm packages.* `gs1encoder`, `epc-tds` and `ajv-dist` have a `package.json` (exact version) and a
+     `package-lock.json` each in `dev-tests/node/`; the CI and the hook install them with `npm ci --ignore-scripts`,
+     which refuses a package whose SHA-512 differs from the lock's integrity. `gs1encoder` stays at the release of
+     `docker-compose.yml`, with the integrity the images' toolkits lock. The versions change on purpose (the EPC
+     library and the validator are compared with), so Dependabot does not watch these folders.
+   - *Downloads.* Docker Compose is checked against its SHA-256 (`COMPOSE_SHA256`, as GitHub's release lists it)
+     before it is made executable; the hook builds nginx only from the release tag's commit (`NGINX_COMMIT`).
+     GS1's repositories were already fetched at fixed commits, and nginx.org's package comes from its signed
+     repository.
+   `test_supply_chain.py` fails when one of these loses its hash or its check (232 → 254).
 
 ## 3. Options considered
 
@@ -161,9 +182,9 @@ resolver's direct dependencies pinned, and read-only permissions for the CI.
 - A new Python dependency means editing a `.in` file and running `dev-tests/lock-dependencies.sh` (needs uv and PyPI);
   the check above fails otherwise. A new engine release also means its `package-lock.json` in both toolkits
   (`npm install --package-lock-only --save-exact gs1encoder@<release>`); the image build refuses a mismatch.
-- The test tools' npm packages (`epc-tds`, `ajv-dist`, the CI's `gs1encoder`) and the CI's downloads (Docker Compose,
-  nginx.org's package, GS1's repositories at fixed commits) are pinned by version or commit but not by hash; they never
-  reach an image.
+- The test tools' npm packages and Docker Compose are pinned by hash (section 2.11); nginx.org's package and the
+  distributions' packages (apt, apk) come from signed repositories, by version or unpinned. A new engine release needs
+  its digest in `build-syntax-engine.sh` (the build says the value its files give) and its `dev-tests/node/se` lock.
 - A vulnerability published overnight turns the weekly run of the supply-chain workflow red without any change in the
   repository: the answer is an update (Dependabot's proposal or `lock-dependencies.sh --upgrade-package`), or, as a
   last resort, an entry in `accepted.yaml`. The development tests stay green meanwhile.
@@ -187,3 +208,6 @@ Step 2 (21 November 2026): `.github/workflows/supply-chain.yml`; `.github/supply
 Amendment (27 November 2026, section 2.10): the final stage of `web_server/Dockerfile`, `data_entry_server/Dockerfile`
 and `portal/Dockerfile` takes Debian's security updates; checks added to `dev-tests/install/test_supply_chain.py`
 (223 → 232).
+Amendment (30 November 2026, section 2.11): `portal/tools/build-syntax-engine.sh` (`digest_for()`, `check_source()`,
+`--check`); `dev-tests/node/` (three locks); the composite action and the cloud hook (`npm ci`, `COMPOSE_SHA256`,
+`NGINX_COMMIT`); checks added to `dev-tests/install/test_supply_chain.py` (232 → 254). 11 mutations, all caught.
