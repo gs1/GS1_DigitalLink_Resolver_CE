@@ -2113,3 +2113,16 @@ re-encrypted: doing so after a suspected leak would decrypt them all on the serv
 age, makes the key when there is none and encrypts its backup, the way back decrypting it. 14 mutations, all caught
 (one first survived: the script's umask already made the `.previous` file mode 600; a file copied back with
 another mode is now tested).
+
+## Session 80 — the portal on the installation's own name
+
+F-027's residual (1) (`c489203`; [ADR 0045](adr/0045-organisation-domains-resolver-only.md) §2.6): the rule that keeps
+the portal off an organisation's domain lives in the sites `custom-domains.sh` writes on the host, so any other name
+reaching the server — a site written by hand, the host's default site, a name pointed at the server by someone else —
+still served the portal's sign-in page. ADR 0057 had already closed this for a portal with a name of its own; with one
+address for the portal and the resolver, the installation's proxy now does the same: the portal's pages answer on the
+resolver's name and are redirected there from any other. With the owner away, the recommended option was taken. Kept
+on every name: the tenant API, the public files the home page reads and the health check; kept on the server's own
+addresses (`localhost`, IP addresses), which the installer's checks, the tests and an operator behind a firewall use;
+and nothing changes when the resolver's name is itself `localhost` or an address, where a redirect would lead nowhere.
+9 mutations, all caught.

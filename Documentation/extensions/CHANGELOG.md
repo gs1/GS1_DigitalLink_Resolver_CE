@@ -2,6 +2,20 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### The portal answers on the installation's own name only (session 80)
+- **Changed: the installation's proxy keeps the portal's pages on the resolver's name**
+  ([ADR 0045](../adr/0045-organisation-domains-resolver-only.md) §2.6, residual of finding F-027; code `c489203`): with one
+  address for the portal and the resolver, a portal page opened under any other name that reaches the server — a site
+  written by hand, the server's default site, a name someone else points at it — is now redirected (302) to the same
+  page on the resolver's name (`RESOLVER_PUBLIC_URL`, else `FQDN`) instead of being served there. The tenant API
+  (`/portal/api/v1`), the logo and colours the home page reads and `/portal/healthz` still answer on every name, and
+  so does the portal on the server's own addresses (`localhost`, an IP address). Nothing changes when the resolver's
+  name is `localhost` or an address (a development set-up), or when the portal has a name of its own (ADR 0057, which
+  already did this).
+- **Operators:** `git pull` and `docker compose up -d --build` (the proxy). The proxy's log says
+  `portal: on <name> (one origin with the resolver, …)`. If people reach the portal under another name of the server,
+  they are now sent to the installation's name: make sure that name works for them.
+
 ### Backups: written in clear alerted, the key rotated, the pre-upgrade backup encrypted (session 79)
 - **Added: the monitoring alerts on a backup written unencrypted** ([ADR 0044](../adr/0044-encrypted-backups-and-sealed-secrets.md)
   §2.3, residuals of finding F-026; code `38272d5`): with `BACKUP_ENCRYPTION=off`, the server administrators receive
