@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased (branch gs1br/develop)
+
+### A kept site over HTTP/1.1 only (session 82)
+- **Changed: the installer turns HTTP/2 off in a Let's Encrypt site it keeps**
+  ([ADR 0042](../adr/0042-host-nginx.md) §2.5, residual of finding F-030; code `d80947a`): a site written before 3.2.0,
+  or changed by hand, went on serving HTTP/2 — where nginx's most serious flaws of November 2026 lie — until the
+  operator applied the `sed` command the installer printed. Now the installer takes `http2` out of the site's `listen`
+  lines and removes an `http2 on;` line itself; comments and every other line stay as they are. nginx tests the change,
+  and a site it refuses is put back as it was, with a warning.
+- **Operators:** `git pull`, then `sudo scripts/install.sh`. Browsers and apps then reach the resolver over HTTP/1.1
+  with keep-alive, as on the installations made since 3.2.0.
+
 ## 3.3.0 — 1 December 2026
 
 The residuals' release: everything below down to 3.2.1, from the operator's report of records outside the rules

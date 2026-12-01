@@ -2182,3 +2182,14 @@ green in every job; the tag `v3.3.0` and its GitHub release by the owner, on tha
 received the tag (`90d48f4`): the fork's own files kept deleted, the supply-chain and static-analysis tests no longer
 reading the cloud sessions' hook, which that branch does not have, and the backlog's and the developer guide's
 references to this fork's development branch adapted; every group but the database's passed on that tree.
+
+## Session 82 — the remaining residuals
+
+Backlog item 10.6 began: the residuals the private register still lists as not scheduled, one per delivery or
+recorded as accepted. With the owner away, the recommended option was taken for each.
+
+F-030's residual (3) (`d80947a`; [ADR 0042](adr/0042-host-nginx.md) §2.5): a Let's Encrypt site the installer keeps — written
+before 3.2.0, or changed by hand — went on serving HTTP/2 until the operator applied the command the installer
+printed. The installer now takes `http2` out of the site's `listen` lines and removes an `http2 on;` line itself, as it
+already did for the access log in session 79: nginx tests the change, and a refused site is put back byte for byte.
+Both changes now go through one function that never writes an empty site. 8 mutations, all caught.

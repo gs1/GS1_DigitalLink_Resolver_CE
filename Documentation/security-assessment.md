@@ -74,7 +74,7 @@ branch; the ADR says what was decided and why, and the [changelog](extensions/CH
 | F-027 | Only the resolver on an organisation's own domain, the home page included; the portal on the installation's own name only; stems that could not resolve removed | Domains | Low | [0045](adr/0045-organisation-domains-resolver-only.md) | `f6054b0`, `c489203`, `bd74c17`, `9ea7b19` | 3.2.0; the portal's one name, the stems and the home page: 3.3.0 |
 | F-028 | Organisations told when forwarding sends their codes elsewhere, including for a prefix they are given | Routing | Low | [0046](adr/0046-forwarding-tells-organisations.md), [0054](adr/0054-forwarding-tells-new-prefixes.md) | `3941d91` | 3.2.0 |
 | F-029 | The types of a request body's fields checked | Robustness | Info | [0040](adr/0040-request-bodies.md) | `eda6315` | 3.2.0 |
-| F-030 | The host's web server installed and kept up to date by the installer | Infrastructure | — | [0042](adr/0042-host-nginx.md) | `7c3bea5` | 3.2.0 |
+| F-030 | The host's web server installed and kept up to date by the installer; a site it keeps turned to HTTP/1.1 | Infrastructure | — | [0042](adr/0042-host-nginx.md) | `7c3bea5`, `d80947a` | 3.2.0; the kept site: unreleased |
 | F-031 | A failure of the records' database answered "try again", never "not registered" | Resolver | Low | [0051](adr/0051-records-unavailable.md) | `98c083b` | 3.2.0 |
 | F-032 | One time budget for a request's database reads | Availability | Low | [0052](adr/0052-database-time-budget.md) | `990b469` | 3.2.0 |
 | F-033 | Settings the resolver cannot read again expire, with an alert | Resolver | Low | [0053](adr/0053-settings-age.md) | `5df16ce` | 3.2.0 |
