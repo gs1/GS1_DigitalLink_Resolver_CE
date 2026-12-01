@@ -904,7 +904,10 @@ your organisation (Microsoft Entra ID, Google Workspace, Okta, Keycloak — any 
    through the provider. A domain shown as *accepted at the upgrade, without proof* was set up before this check
    existed: verify it too. Keep the record: the portal looks at it every day, and a DNS proof whose record is missing
    for 7 days is shown as *Lapsed* — it still signs people in, but another organisation that proves the domain takes
-   it over, and the administrators receive an alert. Publish the record again and select **Verify**.
+   it over, and the administrators receive an alert. Publish the record again and select **Verify**. An approval
+   without DNS (and a domain accepted at the upgrade) shows *Approved until* a date a year after it was given: publish
+   the record and select **Verify** to make it lasting; otherwise it lapses on that date in the same way, and a server
+   administrator can approve it again. (The operator can change these periods: see the README's settings.)
 4. Each user signs in with **Sign in with your organisation's account** and their work e-mail. Only people who already
    have a portal user with that e-mail get in, with the role and prefixes you gave them. The first sign-in ties the
    portal user to the person's account at the provider; see *Forget organisation account* under [Users](#users).

@@ -2,6 +2,23 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### Single sign-on approvals that lapse, and the domains' periods as settings (session 77)
+- **Changed: a server administrator's approval of a single sign-on domain no longer lasts for ever**
+  ([ADR 0035](../adr/0035-domain-claims-and-lapsed-proofs.md) §2.7, residuals of finding F-018; code `08d19b4`). The
+  daily look at the domains' DNS records now also looks behind approvals and behind domains accepted at the upgrade to
+  3.2.0: once their record is published they become DNS proofs; otherwise they lapse a year after they were given. A
+  lapsed approval still signs people in, but another organisation that proves the domain takes it over; its
+  administrators receive the new alert *the approval of … has lapsed*, and a server administrator can approve it again.
+  The Single sign-on screen shows until when each approval lasts.
+- **Added: three settings for the domains' periods** (§2.6): `PORTAL_DOMAIN_CLAIM_DAYS` (a claim's wait for its record,
+  7), `PORTAL_DOMAIN_LAPSE_DAYS` (a missing record before a domain or proof lapses, 7) and `PORTAL_SSO_APPROVAL_DAYS`
+  (365), each within bounds; empty keeps the defaults.
+- **Translators:** new texts `sso.approvalLapsed`, `sso.approvalUntil` and the message `alert-approval-lapsed`, drafts in
+  ten languages.
+- **Operators:** nothing to do (`git pull` and `docker compose up -d --build`); the three settings are optional
+  (`.env.example` shows them). Domains accepted at the upgrade lapse a year after that upgrade unless their DNS record
+  is published.
+
 ### Your sessions, and signing out of every other one (session 77)
 - **Added: the Options dialog lists the browsers where your account is signed in** ([ADR 0066](../adr/0066-list-of-sessions.md),
   the residual of finding F-016; code `f6ad0b2`): browser and system (*Safari on iOS*), how you signed in, when and the

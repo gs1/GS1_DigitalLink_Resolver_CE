@@ -2032,3 +2032,11 @@ the journal records `sessions-end` with the count. `test_session` gained 32 chec
 for the wrong reason: mongomock deletes an expired document when it is read, so the list's own expiry filter was never
 exercised; the check now asks the list an hour ahead.
 
+Then F-018's residuals (`08d19b4`; [ADR 0035](adr/0035-domain-claims-and-lapsed-proofs.md) §2.6–2.7): a server
+administrator's approval of a single sign-on domain, and a domain accepted at the upgrade to 3.2.0, rested on no record
+and kept any other organisation out of the domain for ever. The daily look now looks for their record too: found, they
+become DNS proofs; otherwise they lapse a year after they were given (`PORTAL_SSO_APPROVAL_DAYS`), with a message of
+their own to the administrators, until approved again; the Single sign-on screen shows until when each lasts. The
+periods of claims and lapses became settings (`PORTAL_DOMAIN_CLAIM_DAYS`, `PORTAL_DOMAIN_LAPSE_DAYS`). 10 mutations,
+all caught.
+
