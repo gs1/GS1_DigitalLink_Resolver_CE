@@ -2176,3 +2176,9 @@ The changelog's unreleased section, sessions 70 to 80, became **3.3.0** (1 Decem
 paragraph says what an update asks of operators (rebuilding the images without the cache, running the installer again,
 the report of records outside the rules) and what an integrator may notice. The assessment record's *Release* column
 gives 3.3.0 for every residual it had marked unreleased, and its count of checks follows the inventory.
+
+The owner authorised `master`: brought up to `gs1br/develop` (`02a4d997`) by fast-forward, its continuous integration
+green in every job; the tag `v3.3.0` and its GitHub release by the owner, on that commit. The `upstream` branch
+received the tag (`90d48f4`): the fork's own files kept deleted, the supply-chain and static-analysis tests no longer
+reading the cloud sessions' hook, which that branch does not have, and the backlog's and the developer guide's
+references to this fork's development branch adapted; every group but the database's passed on that tree.
