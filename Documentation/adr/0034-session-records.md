@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (21 November 2026) |
+| Status | **Accepted** (21 November 2026); §2.6 amended by [ADR 0066](0066-list-of-sessions.md) (1 December 2026: the list of one's sessions and *sign out of every other session*) |
 | Backlog item | 10.1, phase 1 of the security assessment ([ADR 0020](0020-security-assessment.md)); threat T-A3 and gap G-14 of the [threat model](../threat-model.md) |
 | Decided by | the owner of the branch's standing instruction (take the recommended option and carry on): a session record per sign-in in the portal's database, named by a random id in the signed cookie; ended at sign-out, by a password change or reset, by disabling or removing the account and by disabling its organisation; sessions opened before the change end once; no new screen |
 
@@ -72,7 +72,8 @@ Keeping such cookies until their limits would have left exactly the sessions tha
 ### 2.6 What is not done
 
 - No list of one's open sessions and no *sign out everywhere* button (G-14): a password change already ends every
-  other session; a screen of sessions is a later item.
+  other session; a screen of sessions is a later item. *Done since by [ADR 0066](0066-list-of-sessions.md): a section
+  of the Options dialog lists them and ends any other one, or all but this browser's.*
 - No shorter limits for administrators (G-14).
 - The fingerprint stays in the cookie: it is redundant with the records for the events above, and costs nothing.
 - If the portal's database cannot be read, nobody is signed in; this was already so (the account is read at every

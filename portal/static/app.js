@@ -5976,6 +5976,8 @@ function openOptions(mustChange = false) {
   $("#password-status").hidden = true;
   I18N.set($("#password-cancel"), "options.cancel");
   fillPreferences();
+  sessionsStatus(null, null);
+  loadSessions();
   $("#options-dialog").showModal();
   $("#current-password").focus();
 }
@@ -6050,12 +6052,104 @@ async function savePreferences(event) {
   }
 }
 
+/* ------------------------------------------------------------------ options: the user's sessions (ADR 0066) */
+const SESSION_BROWSERS = { edge: "Edge", opera: "Opera", samsung: "Samsung Internet", firefox: "Firefox", chrome: "Chrome",
+                           safari: "Safari" };
+const SESSION_SYSTEMS = { ios: "iOS", android: "Android", chromeos: "ChromeOS", windows: "Windows", macos: "macOS",
+                          linux: "Linux" };
+const SESSION_ICONS = {
+  desktop: "M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-6v2h3v2H7v-2h3v-2H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm1 2v8h14V7H5Z",
+  phone: "M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm0 3v13h10V5H7Zm4 14v1h2v-1h-2Z",
+};
+let SESSIONS = [];
+
+function sessionsStatus(kind, code, params) {
+  const el = $("#sessions-status");
+  el.hidden = !code;
+  el.className = "status" + (kind ? " is-" + kind : "");
+  if (code) I18N.set(el, code, params);
+}
+
+/** "Firefox on Windows": the browser and system the server read at sign-in, or the words for an unknown one. */
+function sessionDevice(row) {
+  const browser = SESSION_BROWSERS[row.browser], system = SESSION_SYSTEMS[row.system];
+  if (!browser && !system) return I18N.t("sessions.unknownDevice");
+  return I18N.t("sessions.device", { browser: browser || I18N.t("sessions.otherBrowser"),
+                                     system: system || I18N.t("sessions.otherSystem") });
+}
+
+function renderSessions() {
+  const list = $("#sessions-list");
+  list.replaceChildren(...SESSIONS.map(row => {
+    const li = el("li", row.current ? "is-current" : "");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "session-icon"); svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("width", "22"); svg.setAttribute("height", "22");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("fill", "currentColor");
+    path.setAttribute("d", SESSION_ICONS[["ios", "android"].includes(row.system) ? "phone" : "desktop"]);
+    svg.append(path);
+    const name = el("strong", "", sessionDevice(row));
+    if (row.current) name.append(" ", el("span", "badge badge-match", I18N.t("sessions.thisBrowser")));
+    const detail = el("small", "", I18N.t("sessions.detail", { via: I18N.t("sessions.via." + row.via),
+                                                             created: formatWhen(row.created), seen: formatWhen(row.seen) }));
+    const text = el("div", "session-text");
+    text.append(name, detail);
+    li.append(svg, text);
+    if (!row.current) {
+      const end = el("button", "btn btn-ghost", I18N.t("sessions.end"));
+      end.type = "button";
+      end.setAttribute("aria-label", I18N.t("sessions.endOne", { device: sessionDevice(row) }));
+      end.addEventListener("click", () => endSession(row, end));
+      li.append(end);
+    }
+    return li;
+  }));
+  const others = SESSIONS.filter(row => !row.current).length;
+  $("#sessions-none").hidden = SESSIONS.length === 0 || others > 0;
+  $("#sessions-end-others").disabled = others === 0;
+}
+
+async function loadSessions() {
+  try {
+    SESSIONS = (await api("GET", "sessions")).sessions || [];
+  } catch (e) {
+    SESSIONS = [];
+    sessionsStatus("error", e.code, e.params);
+  }
+  renderSessions();
+}
+
+async function endSession(row, button) {
+  button.disabled = true;
+  try {
+    const result = await api("DELETE", "sessions/" + encodeURIComponent(row.id));
+    sessionsStatus("ok", result.code);
+  } catch (e) {
+    sessionsStatus("error", e.code, e.params);
+  }
+  await loadSessions();
+}
+
+async function endOtherSessions() {
+  const button = $("#sessions-end-others");
+  button.disabled = true;
+  try {
+    const result = await api("POST", "sessions/end-others", {});
+    sessionsStatus("ok", result.code, { count: result.count });
+  } catch (e) {
+    sessionsStatus("error", e.code, e.params);
+  }
+  await loadSessions();
+}
+
 function setupOptions() {
   const dialog = $("#options-dialog");
   $("#options-close").addEventListener("click", () => dialog.close());
   $("#password-cancel").addEventListener("click", () => dialog.close());
   $("#password-form").addEventListener("submit", changePassword);
   $("#prefs-form").addEventListener("submit", savePreferences);
+  $("#sessions-end-others").addEventListener("click", endOtherSessions);
   dialog.addEventListener("click", e => { if (e.target === dialog) dialog.close(); });   // click on the backdrop
 }
 
@@ -6071,6 +6165,7 @@ document.addEventListener("localechange", () => {
   $("#locale").value = I18N.locale;
   document.querySelectorAll("#links .link-row").forEach(refreshRowHelp);
   renderPreview();   // refreshes the QR code's alternative text
+  if ($("#options-dialog").open) renderSessions();
 });
 
 /* ------------------------------------------------------------------ start-up */

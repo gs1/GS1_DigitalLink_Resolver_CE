@@ -88,7 +88,7 @@ def code(r):
 
 # --------------------------------------------------------------------------- every write route, from the app itself
 PLACES = {"username": "zed", "tenant_id": gamma["id"], "scope": gamma["id"], "prefix": "7895555", "name": "id.gamma.example",
-          "key_id": "k-unknown", "token": "unknown-token", "key": "01", "value": "07891234000019"}
+          "key_id": "k-unknown", "token": "unknown-token", "key": "01", "value": "07891234000019", "ref": "0123456789abcdef"}
 ROUTES = []
 for rule in portal.app.url_map.iter_rules():
     if not rule.rule.startswith("/portal/api/"):

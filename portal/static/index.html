@@ -615,6 +615,17 @@
         <button type="submit" class="btn btn-secondary" id="prefs-save" data-i18n="prefs.save"></button>
       </div>
     </form>
+    <!-- The user's open sessions, and signing out everywhere else (Documentation/adr/0066-list-of-sessions.md) -->
+    <section class="dialog-body sessions-form" id="sessions-form" aria-labelledby="sessions-title">
+      <h3 id="sessions-title" data-i18n="sessions.title"></h3>
+      <p class="field-msg" data-i18n="sessions.lede"></p>
+      <ul class="sessions-list" id="sessions-list"></ul>
+      <p class="field-msg" id="sessions-none" hidden data-i18n="sessions.none"></p>
+      <div id="sessions-status" class="status" role="status" aria-live="polite" hidden></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" id="sessions-end-others" data-i18n="sessions.endOthers"></button>
+      </div>
+    </section>
   </dialog>
 
   <!-- User administration (administrators) -->

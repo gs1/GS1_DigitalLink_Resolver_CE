@@ -216,6 +216,139 @@ check("removing an account ends its sessions", store.col("sessions").count_docum
 check("an administrator's own session survives what it did to others", admin.get("/portal/api/config").status_code == 200)
 
 
+# ---------------------------------------------------------------- the list of one's sessions (F-016's residual, ADR 0066)
+# The user sees their open sessions (browser and system read at sign-in, how, when) and ends any other one, or all of
+# them but this browser's; nobody else's session can be named, listed or ended.
+FIREFOX = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0"
+IPHONE = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "
+          "Version/18.1 Mobile/15E148 Safari/604.1")
+AGENTS = {
+    FIREFOX: ("firefox", "windows"), IPHONE: ("safari", "ios"),
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 "
+    "Edg/131.0.0.0": ("edge", "windows"),
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 "
+    "Safari/537.36": ("chrome", "macos"),
+    "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/26.0 "
+    "Chrome/122.0.0.0 Mobile Safari/537.36": ("samsung", "android"),
+    "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 "
+    "Safari/537.36 OPR/115.0.0.0": ("opera", "chromeos"),
+    "curl/8.5.0": ("other", "other"), "": ("other", "other"), None: ("other", "other"),
+}
+check("the browser and system are read from the User-Agent, most specific first",
+      all(sessions.agent(ua) == want for ua, want in AGENTS.items()),
+      {ua: sessions.agent(ua) for ua, want in AGENTS.items() if sessions.agent(ua) != want})
+check("…and nothing but a name from the short lists is kept", all(
+    set(sessions.agent(ua)) <= {n for n, _ in sessions.BROWSERS} | {n for n, _ in sessions.SYSTEMS} | {"other"}
+    for ua in ("<script>alert(1)</script> Firefox/1", "x" * 10000)))
+
+
+def client_with(agent, username="tester", password="a-long-test-password"):
+    client = portal.app.test_client()
+    client.post("/portal/api/login", json={"username": username, "password": password},
+                headers={**ORIGIN, "User-Agent": agent})
+    return client
+
+
+store.col("sessions").delete_many({"user": "tester"})
+laptop, phone = client_with(FIREFOX), client_with(IPHONE)
+record = store.col("sessions").find_one({"_id": sessions.digest(session_of(phone)["sid"])}) or {}
+check("a sign-in keeps the browser and system it was made with, not the User-Agent itself",
+      record.get("browser") == "safari" and record.get("system") == "ios" and IPHONE not in str(record), record)
+listed = laptop.get("/portal/api/sessions")
+rows = (listed.get_json() or {}).get("sessions", [])
+check("the list gives the user's open sessions, this browser's first and marked", listed.status_code == 200
+      and len(rows) == 2 and rows[0]["current"] and not rows[1]["current"]
+      and (rows[0]["browser"], rows[0]["system"], rows[1]["browser"], rows[1]["system"])
+      == ("firefox", "windows", "safari", "ios"), rows)
+check("…with how and when each was opened and last used, as ISO dates",
+      all(r["via"] == "password" and r["created"].endswith("Z") and r["seen"].endswith("Z") for r in rows), rows)
+check("…named by a part of the digest only: neither the cookie's id nor the whole digest",
+      all(len(r["id"]) == sessions.REF_LENGTH for r in rows) and session_of(phone)["sid"] not in listed.get_data(as_text=True)
+      and sessions.digest(session_of(phone)["sid"]) not in listed.get_data(as_text=True), rows)
+check("…exactly the fields the page shows", all(set(r) == {"id", "via", "browser", "system", "created", "seen", "current"}
+                                                for r in rows), rows)
+check("the list needs a session", portal.app.test_client().get("/portal/api/sessions").status_code == 401)
+users.create("neighbour", "a-long-neighbour-password", "editor", must_change=False)
+other_user = client_with(IPHONE, "neighbour", "a-long-neighbour-password")
+check("…and nobody else's", {r["id"] for r in laptop.get("/portal/api/sessions").get_json()["sessions"]}
+      == {d["_id"][:sessions.REF_LENGTH] for d in store.col("sessions").find({"user": "tester"})}
+      and len(other_user.get("/portal/api/sessions").get_json()["sessions"]) == 1)
+# mongomock deletes a document whose TTL date has passed when it is read: the record ends in half an hour, and the
+# list is asked an hour from now, as MongoDB's TTL monitor (about once a minute) may leave it there that long.
+store.col("sessions").insert_one({"_id": "f" * 64, "user": "tester", "via": "password", "created": store.now(),
+                                  "seen": store.now(), "expiresAt": store.now() + portal.timedelta(minutes=30)})
+real_now = store.now
+store.now = lambda: real_now() + portal.timedelta(hours=1)
+try:
+    later = sessions.list_user("tester")
+finally:
+    store.now = real_now
+check("an expired record is not listed (the TTL monitor may not have run yet)",
+      store.col("sessions").count_documents({"_id": "f" * 64}) == 1 and all(r["id"] != "f" * 16 for r in later), later)
+store.col("sessions").delete_one({"_id": "f" * 64})
+store.col("sessions").insert_one({"_id": "e" * 64, "user": "tester", "created": store.now(), "seen": store.now() -
+                                  portal.timedelta(hours=1), "expiresAt": store.now() + portal.timedelta(minutes=5)})
+old = [r for r in laptop.get("/portal/api/sessions").get_json()["sessions"] if r["id"] == "e" * sessions.REF_LENGTH]
+check("a record made before browsers were kept is listed as an unknown browser, by password, last",
+      old and old[0]["browser"] == old[0]["system"] == "other" and old[0]["via"] == "password"
+      and laptop.get("/portal/api/sessions").get_json()["sessions"][-1]["id"] == "e" * sessions.REF_LENGTH, old)
+store.col("sessions").delete_one({"_id": "e" * 64})
+
+phone_ref = rows[1]["id"]
+here_ref = rows[0]["id"]
+answer = laptop.delete(f"/portal/api/sessions/{here_ref}", headers=ORIGIN)
+check("this browser's own session is not ended from the list (signing out does that)", answer.status_code == 400
+      and answer.get_json().get("code") == "sessions.isCurrent" and laptop.get("/portal/api/config").status_code == 200,
+      answer.get_json())
+neighbour = client_with(FIREFOX, "neighbour", "a-long-neighbour-password")
+answer = neighbour.delete(f"/portal/api/sessions/{phone_ref}", headers=ORIGIN)
+check("another user cannot end someone's session, even knowing its name", answer.status_code == 404
+      and answer.get_json().get("code") == "sessions.unknown" and phone.get("/portal/api/config").status_code == 200,
+      answer.get_json())
+for bad in ("abc", "g" * sessions.REF_LENGTH, "." * sessions.REF_LENGTH, phone_ref.upper(), phone_ref + "0", "^", ".*"):
+    if laptop.delete(f"/portal/api/sessions/{bad}", headers=ORIGIN).status_code != 404:
+        check(f"a malformed name ends nothing ({bad!r})", False)
+check("malformed names, patterns included, end nothing", phone.get("/portal/api/config").status_code == 200
+      and store.col("sessions").count_documents({"user": "tester"}) == 2)
+FOREIGN = {"Origin": "https://attacker.example"}
+check("ending a session is refused from another site",
+      laptop.delete(f"/portal/api/sessions/{phone_ref}", headers=FOREIGN).status_code == 403
+      and phone.get("/portal/api/config").status_code == 200)
+thief = copy_of(phone)
+answer = laptop.delete(f"/portal/api/sessions/{phone_ref}", headers=ORIGIN)
+check("the user ends another of their sessions from the list", answer.status_code == 200
+      and answer.get_json().get("code") == "sessions.ended", answer.get_json())
+check("…and that browser, and every copy of its cookie, is signed out", phone.get("/portal/api/config").status_code == 401
+      and thief.get("/portal/api/config").status_code == 401)
+check("…while this browser stays signed in", laptop.get("/portal/api/config").status_code == 200)
+again = laptop.delete(f"/portal/api/sessions/{phone_ref}", headers=ORIGIN)
+check("a session already ended is answered as unknown", again.status_code == 404
+      and again.get_json().get("code") == "sessions.unknown", again.get_json())
+journal_col = store.col("journal")
+ended = journal_col.find_one({"action": "sessions-end", "user": "tester"}, sort=[("at", -1)]) or {}
+check("ending a session is in the journal, with how many, in the sessions' category",
+      ended.get("detail") == "1" and ended.get("category") == "session", ended)
+
+phone, tablet = client_with(IPHONE), client_with(FIREFOX)
+copies = [copy_of(phone), copy_of(tablet)]
+answer = laptop.post("/portal/api/sessions/end-others", json={}, headers=ORIGIN)
+check("signing out everywhere else ends every other session of the user", answer.status_code == 200
+      and answer.get_json().get("code") == "sessions.endedOthers" and answer.get_json().get("count") == 2
+      and answer.get_json().get("params") == {"count": 2}, answer.get_json())
+check("…every copy of their cookies included", all(c.get("/portal/api/config").status_code == 401
+                                                    for c in [phone, tablet, *copies]))
+check("…but not this browser's, nor anybody else's", laptop.get("/portal/api/config").status_code == 200
+      and neighbour.get("/portal/api/config").status_code == 200
+      and [r["current"] for r in laptop.get("/portal/api/sessions").get_json()["sessions"]] == [True])
+ended = journal_col.find_one({"action": "sessions-end", "user": "tester"}, sort=[("at", -1)]) or {}
+check("…and is in the journal with the count", ended.get("detail") == "2", ended)
+answer = laptop.post("/portal/api/sessions/end-others", json={}, headers=ORIGIN)
+check("with no other session, it ends none", answer.status_code == 200 and answer.get_json().get("count") == 0)
+check("signing out everywhere else needs a session and is refused from another site",
+      portal.app.test_client().post("/portal/api/sessions/end-others", json={}, headers=ORIGIN).status_code == 401
+      and laptop.post("/portal/api/sessions/end-others", json={}, headers=FOREIGN).status_code == 403)
+users.remove("neighbour")
+
 # ---------------------------------------------------------------- the client's address (finding F-004)
 # The installation's proxy sets X-Forwarded-For to the one client address it resolved through its trusted proxies
 # (frontend_proxy_server/nginx.conf); what a client wrote before it reaches the portal only when nginx is bypassed or
@@ -448,6 +581,46 @@ with sync_playwright() as p:
     page.wait_for_url("**/login?reason=expired", timeout=10000)
     check("absolute end: the page goes to the sign-in page", "reason=expired" in page.url, page.url)
     portal.SESSION_MAX_HOURS = 12
+
+    # The list of one's sessions in the Options dialog (ADR 0066): this browser marked, another ended from the list,
+    # then every other one at once.
+    store.col("sessions").delete_many({"user": "tester"})
+    phone_ctx = browser.new_context(locale="en-GB", user_agent=IPHONE)
+    phone_page = phone_ctx.new_page()
+    sign_in(phone_page)
+    sign_in(page)
+    page.click("#user-button"); page.click("#menu-options")
+    page.wait_for_selector("#sessions-list li:nth-child(2)")
+    items = page.locator("#sessions-list li")
+    first, second = items.nth(0).inner_text(), items.nth(1).inner_text()
+    check("Options: the user's sessions, this browser's first and marked",
+          items.count() == 2 and "This browser" in first and "This browser" not in second
+          and "Safari on iOS" in second and "Password · signed in" in second, (first, second))
+    check("…another one has its own sign-out button, named for screen readers; this browser's has none",
+          items.nth(0).locator("button").count() == 0
+          and items.nth(1).locator("button").get_attribute("aria-label") == "Sign out of Safari on iOS")
+    items.nth(1).locator("button").click()
+    page.wait_for_function("() => document.querySelectorAll('#sessions-list li').length === 1")
+    check("…ending it from the list leaves this browser alone, says so and offers nothing more to end",
+          page.inner_text("#sessions-status") == "Session ended." and page.is_visible("#sessions-none")
+          and page.is_disabled("#sessions-end-others"), page.inner_text("#sessions-status"))
+    status = phone_page.evaluate("fetch('api/config').then(r => r.status)")
+    check("…and the other browser is signed out", status == 401, status)
+    sign_in(phone_page)
+    page.click("#options-close"); page.click("#user-button"); page.click("#menu-options")
+    page.wait_for_selector("#sessions-list li:nth-child(2)")
+    page.click("#sessions-end-others")
+    page.wait_for_function("() => document.querySelectorAll('#sessions-list li').length === 1")
+    check("Sign out of every other session: says how many and leaves only this browser",
+          page.inner_text("#sessions-status") == "Sessions ended: 1. Only this browser is still signed in."
+          and phone_page.evaluate("fetch('api/config').then(r => r.status)") == 401, page.inner_text("#sessions-status"))
+    page.select_option("#locale", "pt-BR")
+    page.wait_for_timeout(300)
+    check("…in the page's language, at once", "Este navegador" in page.inner_text("#sessions-list")
+          and "Senha · entrou em" in page.inner_text("#sessions-list"), page.inner_text("#sessions-list"))
+    page.select_option("#locale", "en-GB")
+    page.click("#options-close")
+    phone_ctx.close()
 
     # Portuguese wording.
     pt = browser.new_context(locale="pt-BR").new_page()

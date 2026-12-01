@@ -1302,7 +1302,8 @@ def login():
 
 def new_session_id(username: str, via: str) -> str:
     """A new session record of the user (sessions.py); its id goes into the cookie."""
-    return sessions.open_record(username, via, SESSION_IDLE_MINUTES * 60, SESSION_MAX_HOURS * 3600)
+    return sessions.open_record(username, via, SESSION_IDLE_MINUTES * 60, SESSION_MAX_HOURS * 3600,
+                                request.headers.get("User-Agent"))
 
 
 def open_session(username: str, language, detail: str, via: str) -> None:
@@ -1368,6 +1369,43 @@ def change_password():
     log_event("password-change", tenant=g.account_tenant)
     notify.send(g.user, "password-changed", when=notify.now_text())
     return message("password.changed")
+
+
+# --------------------------------------------------------------------------- one's own sessions (ADR 0066)
+def session_row(row: dict) -> dict:
+    """A session of the list as the page receives it (dates in ISO 8601, UTC)."""
+    return {**row, "created": store.iso(row["created"]), "seen": store.iso(row["seen"])}
+
+
+@app.get("/portal/api/sessions")
+@require_login
+def list_sessions():
+    """The signed-in user's open sessions (sessions.list_user), this browser's marked current."""
+    return jsonify(sessions=[session_row(row) for row in sessions.list_user(g.user, session.get(sessions.COOKIE_KEY))])
+
+
+@app.delete("/portal/api/sessions/<ref>")
+@require_login
+def end_session(ref):
+    """Ends one of the signed-in user's other sessions, named as on the list: every copy of its cookie stops
+    working. This browser's own session is ended by signing out."""
+    if sessions.REF_PATTERN.fullmatch(ref) and sessions.ref(session.get(sessions.COOKIE_KEY)) == ref:
+        return message("sessions.isCurrent", 400)
+    if not sessions.end_ref(g.user, ref, keep=session.get(sessions.COOKIE_KEY)):
+        return message("sessions.unknown", 404)
+    audit.info("user=%s action=sessions-end count=1", g.user)
+    log_event("sessions-end", tenant=g.account_tenant, detail="1")
+    return message("sessions.ended")
+
+
+@app.post("/portal/api/sessions/end-others")
+@require_login
+def end_other_sessions():
+    """Signs the user out everywhere but in this browser: every other session of the account ends."""
+    count = sessions.end_user(g.user, keep=session.get(sessions.COOKIE_KEY))
+    audit.info("user=%s action=sessions-end count=%d", g.user, count)
+    log_event("sessions-end", tenant=g.account_tenant, detail=str(count))
+    return message("sessions.endedOthers", 200, params={"count": count}, count=count)
 
 
 # --------------------------------------------------------------------------- e-mail: recovery and links

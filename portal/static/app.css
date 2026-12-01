@@ -447,6 +447,15 @@ dialog::backdrop { background: rgba(0, 30, 74, .45); }
 .users-invite { align-self: center; margin: 0 0 .55rem; font-size: .9375rem; }
 .prefs-form { border-top: 1px solid var(--line); }
 .prefs-form select { max-width: 20rem; }
+.sessions-form { border-top: 1px solid var(--line); }
+.sessions-list { list-style: none; margin: .5rem 0 1rem; padding: 0; display: grid; gap: .5rem; }
+.sessions-list li { display: flex; align-items: center; gap: .75rem; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: .5rem; }
+.sessions-list li.is-current { background: #F3F8FD; border-color: #B9D3EE; }
+.session-icon { flex: none; color: var(--muted); }
+.session-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.session-text strong { display: block; }
+.session-text small { display: block; color: var(--muted); }
+.sessions-list .btn { flex: none; }
 .prefs-choices { border: 0; padding: 0; margin: 1.25rem 0 0; }
 .prefs-choices legend { font-weight: 600; margin-bottom: .35rem; padding: 0; }
 .prefs-choices input:disabled + span { color: var(--muted); }
