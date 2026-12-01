@@ -106,6 +106,14 @@
     "Resuelto: ninguna contraseña de ejemplo de .env.example está en uso",
     "Hola:\n\nLa instalación de {operator} ya no usa contraseñas de .env.example. Se había notificado una el {since}.\n\nRecibe este mensaje como administrador del servidor; puede desactivar las alertas en Opciones → Correo electrónico."
    ],
+   "alert-hostname": [
+    "Alerta: el nginx del servidor repite un nombre de host inventado",
+    "Hola:\n\nAl pedir {url} con el nombre de host inventado {forged}, el servidor de {operator} respondió con una dirección en ese nombre (desde el {since}):\n\n{location}\n\nUna caché o un enlace intermedio podría entonces enviar a las personas a cualquier sitio. En el servidor, vuelva a ejecutar el instalador (sudo scripts/install.sh): reescribe el sitio para que redirija siempre al nombre propio de la instalación. Se le recordará cada semana mientras dure.\n\nRecibe este mensaje como administrador del servidor; puede desactivar las alertas en Opciones → Correo electrónico."
+   ],
+   "alert-hostname-ok": [
+    "Resuelto: el nginx del servidor ya no repite un nombre de host inventado",
+    "Hola:\n\nEl servidor de {operator} ahora responde a una solicitud con un nombre de host inventado con el nombre propio de la instalación. El problema se había notificado el {since}.\n\nRecibe este mensaje como administrador del servidor; puede desactivar las alertas en Opciones → Correo electrónico."
+   ],
    "alert-settings-stale": [
     "Alerta: el resolver no puede leer los ajustes del portal",
     "Hola:\n\nDesde el {since}, el resolver de {operator} no ha podido leer los ajustes del portal en la base de datos durante más tiempo que su límite (RESOLVER_SETTINGS_MAX_AGE_S; 15 minutos si no se define). Hasta que vuelva a leerlos, no envía ningún código a otro resolver (reglas por prefijo y resolver de último recurso) y muestra las páginas de los artículos sin las marcas de las organizaciones; conserva los dominios, el modo estricto y la conservación del registro de accesos que leyó por última vez.\n\nDirección comprobada: {url}\n\nEn el servidor, «docker compose logs --tail=100 web-service» muestra qué ajustes y por qué (líneas «not read»). Recibirá un mensaje cuando vuelva a leerlos y, mientras tanto, un recordatorio cada 24 horas.\n\nRecibe este mensaje como administrador del servidor; puede desactivar las alertas en Opciones → Correo electrónico."
@@ -246,6 +254,14 @@
    "alert-secrets-ok": [
     "Résolu : aucun mot de passe d’exemple de .env.example n’est utilisé",
     "Bonjour,\n\nL’installation de {operator} n’utilise plus de mot de passe de .env.example. Un avait été signalé le {since}.\n\nVous recevez ce message en tant qu'administrateur du serveur ; vous pouvez désactiver les alertes dans Options → E-mail."
+   ],
+   "alert-hostname": [
+    "Alerte : le nginx du serveur répète un nom d’hôte inventé",
+    "Bonjour,\n\nInterrogé sur {url} avec le nom d’hôte inventé {forged}, le serveur de {operator} a répondu par une adresse sur ce nom (depuis le {since}) :\n\n{location}\n\nUn cache ou un lien intermédiaire pourrait alors envoyer les personnes vers n’importe quel site. Sur le serveur, relancez l’installateur (sudo scripts/install.sh) : il réécrit le site pour qu’il redirige toujours vers le nom propre de l’installation. Un rappel vous sera envoyé chaque semaine tant que cela dure.\n\nVous recevez ce message en tant qu’administrateur du serveur ; vous pouvez désactiver les alertes dans Options → E-mail."
+   ],
+   "alert-hostname-ok": [
+    "Résolu : le nginx du serveur ne répète plus un nom d’hôte inventé",
+    "Bonjour,\n\nLe serveur de {operator} répond désormais à une requête avec un nom d’hôte inventé par le nom propre de l’installation. Le problème avait été signalé le {since}.\n\nVous recevez ce message en tant qu’administrateur du serveur ; vous pouvez désactiver les alertes dans Options → E-mail."
    ],
    "alert-settings-stale": [
     "Alerte : le résolveur ne peut pas lire les paramètres du portail",
@@ -388,6 +404,14 @@
     "Behoben: Kein Beispielpasswort aus .env.example wird mehr verwendet",
     "Hallo,\n\ndie Installation von {operator} verwendet keine Passwörter aus .env.example mehr. Eines war am {since} gemeldet worden.\n\nSie erhalten diese Nachricht als Serveradministrator; Sie können Warnungen unter Optionen → E-Mail ausschalten."
    ],
+   "alert-hostname": [
+    "Warnung: Das nginx des Servers wiederholt einen erfundenen Hostnamen",
+    "Hallo,\n\nAuf die Anfrage nach {url} mit dem erfundenen Hostnamen {forged} antwortete der Server von {operator} mit einer Adresse unter diesem Namen (seit {since}):\n\n{location}\n\nEin Cache oder ein Link dazwischen könnte Menschen so auf eine beliebige Website schicken. Führen Sie auf dem Server das Installationsprogramm erneut aus (sudo scripts/install.sh): Es schreibt die Site neu, sodass sie immer auf den eigenen Namen der Installation umleitet. Sie werden jede Woche erinnert, solange dies andauert.\n\nSie erhalten diese Nachricht als Serveradministrator; Sie können Warnungen unter Optionen → E-Mail abschalten."
+   ],
+   "alert-hostname-ok": [
+    "Behoben: Das nginx des Servers wiederholt keinen erfundenen Hostnamen mehr",
+    "Hallo,\n\nDer Server von {operator} beantwortet eine Anfrage mit einem erfundenen Hostnamen jetzt mit dem eigenen Namen der Installation. Das Problem war am {since} gemeldet worden.\n\nSie erhalten diese Nachricht als Serveradministrator; Sie können Warnungen unter Optionen → E-Mail abschalten."
+   ],
    "alert-settings-stale": [
     "Warnung: Der Resolver kann die Einstellungen des Portals nicht lesen",
     "Guten Tag,\n\nseit {since} konnte der Resolver von {operator} die Einstellungen des Portals länger als seine Grenze (RESOLVER_SETTINGS_MAX_AGE_S; 15 Minuten, wenn nicht gesetzt) nicht aus der Datenbank lesen. Bis er sie wieder liest, sendet er keinen Code an einen anderen Resolver (Regeln nach Präfix und Resolver der letzten Instanz) und zeigt die Artikelseiten ohne die Marken der Organisationen; die zuletzt gelesenen Domains, den strengen Modus und die Aufbewahrung des Zugriffsprotokolls behält er bei.\n\nGeprüfte Adresse: {url}\n\nAuf dem Server zeigt „docker compose logs --tail=100 web-service“, welche Einstellungen und warum (Zeilen „not read“). Sie erhalten eine Nachricht, sobald er sie wieder liest, und bis dahin alle 24 Stunden eine Erinnerung.\n\nSie erhalten diese Nachricht als Serveradministrator; Sie können Warnungen unter Optionen → E-Mail ausschalten."
@@ -528,6 +552,14 @@
    "alert-secrets-ok": [
     "Risolto: nessuna password di esempio di .env.example è in uso",
     "Salve,\n\nl’installazione di {operator} non usa più password di .env.example. Ne era stata segnalata una il {since}.\n\nRiceve questo messaggio come amministratore del server; può disattivare gli avvisi in Opzioni → E-mail."
+   ],
+   "alert-hostname": [
+    "Avviso: il nginx del server ripete un nome host inventato",
+    "Salve,\n\nInterrogato su {url} con il nome host inventato {forged}, il server di {operator} ha risposto con un indirizzo su quel nome (dal {since}):\n\n{location}\n\nUna cache o un link intermedio potrebbe così mandare le persone su qualsiasi sito. Sul server, esegua di nuovo il programma di installazione (sudo scripts/install.sh): riscrive il sito in modo che reindirizzi sempre al nome proprio dell'installazione. Riceverà un promemoria ogni settimana finché il problema persiste.\n\nRiceve questo messaggio come amministratore del server; può disattivare gli avvisi in Opzioni → E-mail."
+   ],
+   "alert-hostname-ok": [
+    "Risolto: il nginx del server non ripete più un nome host inventato",
+    "Salve,\n\nIl server di {operator} ora risponde a una richiesta con un nome host inventato con il nome proprio dell'installazione. Il problema era stato segnalato il {since}.\n\nRiceve questo messaggio come amministratore del server; può disattivare gli avvisi in Opzioni → E-mail."
    ],
    "alert-settings-stale": [
     "Avviso: il resolver non riesce a leggere le impostazioni del portale",
@@ -670,6 +702,14 @@
     "Çözüldü: .env.example dosyasındaki örnek parolalar artık kullanılmıyor",
     "Merhaba,\n\n{operator} kurulumu artık .env.example dosyasındaki parolaları kullanmıyor. Biri {since} tarihinde bildirilmişti.\n\nBu iletiyi sunucu yöneticisi olarak alıyorsunuz; uyarıları Seçenekler → E-posta'dan kapatabilirsiniz."
    ],
+   "alert-hostname": [
+    "Uyarı: sunucunun nginx'i uydurma bir ana bilgisayar adını tekrarlıyor",
+    "Merhaba,\n\n{url} adresi uydurma ana bilgisayar adı {forged} ile istendiğinde, {operator} sunucusu bu ada ait bir adresle yanıt verdi ({since} tarihinden beri):\n\n{location}\n\nAradaki bir önbellek veya bağlantı böylece insanları herhangi bir siteye gönderebilir. Sunucuda kurulum programını yeniden çalıştırın (sudo scripts/install.sh): site, her zaman kurulumun kendi adına yönlendirecek şekilde yeniden yazılır. Bu durum sürdükçe her hafta hatırlatılacaksınız.\n\nBu iletiyi sunucu yöneticisi olarak alıyorsunuz; uyarıları Seçenekler → E-posta bölümünden kapatabilirsiniz."
+   ],
+   "alert-hostname-ok": [
+    "Çözüldü: sunucunun nginx'i artık uydurma bir ana bilgisayar adını tekrarlamıyor",
+    "Merhaba,\n\n{operator} sunucusu artık uydurma ana bilgisayar adlı bir isteğe kurulumun kendi adıyla yanıt veriyor. Sorun {since} tarihinde bildirilmişti.\n\nBu iletiyi sunucu yöneticisi olarak alıyorsunuz; uyarıları Seçenekler → E-posta bölümünden kapatabilirsiniz."
+   ],
    "alert-settings-stale": [
     "Uyarı: çözümleyici portalın ayarlarını okuyamıyor",
     "Merhaba,\n\n{operator} kuruluşunun çözümleyicisi {since} tarihinden beri portalın ayarlarını veritabanından sınırından (RESOLVER_SETTINGS_MAX_AGE_S; ayarlanmadıysa 15 dakika) daha uzun süredir okuyamıyor. Onları yeniden okuyana kadar hiçbir kodu başka bir çözümleyiciye göndermiyor (öneke göre kurallar ve son çare çözümleyici) ve ürün sayfalarını kuruluşların markaları olmadan gösteriyor; en son okuduğu alan adlarını, katı modu ve erişim kaydının saklama süresini koruyor.\n\nKontrol edilen adres: {url}\n\nSunucuda \"docker compose logs --tail=100 web-service\" hangi ayarların okunamadığını ve nedenini gösterir (\"not read\" satırları). Ayarları yeniden okuduğunda bir ileti, bu arada her 24 saatte bir hatırlatma alacaksınız.\n\nBu iletiyi sunucu yöneticisi olarak alıyorsunuz; uyarıları Seçenekler → E-posta'dan kapatabilirsiniz."
@@ -810,6 +850,14 @@
    "alert-secrets-ok": [
     "已解决：不再使用 .env.example 中的示例密码",
     "您好：\n\n{operator} 的安装已不再使用 .env.example 中的密码。此前已于 {since} 通知过一次。\n\n您以服务器管理员身份收到此邮件；可以在“选项 → 电子邮件”中关闭告警。"
+   ],
+   "alert-hostname": [
+    "警报：服务器的 nginx 会重复虚构的主机名",
+    "您好：\n\n以虚构的主机名 {forged} 请求 {url} 时，{operator} 的服务器返回了该名称下的地址（自 {since} 起）：\n\n{location}\n\n中间的缓存或链接可能因此把人们引向任意网站。请在服务器上重新运行安装程序（sudo scripts/install.sh）：它会重写站点，使其始终重定向到本安装自己的名称。在问题持续期间，每周都会提醒您。\n\n您以服务器管理员身份收到此消息；可在“选项 → 电子邮件”中关闭警报。"
+   ],
+   "alert-hostname-ok": [
+    "已解决：服务器的 nginx 不再重复虚构的主机名",
+    "您好：\n\n{operator} 的服务器现在以本安装自己的名称回应使用虚构主机名的请求。该问题曾于 {since} 报告。\n\n您以服务器管理员身份收到此消息；可在“选项 → 电子邮件”中关闭警报。"
    ],
    "alert-settings-stale": [
     "告警：解析器无法读取门户的设置",
@@ -952,6 +1000,14 @@
     "解決：.env.example のサンプルパスワードは使われていません",
     "こんにちは。\n\n{operator} のインストールは、.env.example のパスワードをもう使っていません。{since} に一度お知らせしていました。\n\nこのメッセージはサーバー管理者としてお送りしています。アラートは「オプション → メール」で無効にできます。"
    ],
+   "alert-hostname": [
+    "警告：サーバーの nginx が架空のホスト名を繰り返しています",
+    "こんにちは。\n\n架空のホスト名 {forged} で {url} を要求したところ、{operator} のサーバーはその名前のアドレスで応答しました（{since} 以降）：\n\n{location}\n\n途中のキャッシュやリンクにより、利用者が任意のサイトに送られるおそれがあります。サーバーでインストーラーを再実行してください（sudo scripts/install.sh）。サイトが書き直され、常にインストール自身の名前にリダイレクトするようになります。この状態が続く間、毎週お知らせします。\n\nサーバー管理者としてこのメッセージを受け取っています。警告は［オプション］→［メール］でオフにできます。"
+   ],
+   "alert-hostname-ok": [
+    "解決：サーバーの nginx は架空のホスト名を繰り返さなくなりました",
+    "こんにちは。\n\n{operator} のサーバーは、架空のホスト名による要求に対し、インストール自身の名前で応答するようになりました。この問題は {since} に報告されていました。\n\nサーバー管理者としてこのメッセージを受け取っています。警告は［オプション］→［メール］でオフにできます。"
+   ],
    "alert-settings-stale": [
     "アラート：リゾルバーがポータルの設定を読み込めません",
     "こんにちは。\n\n{since} 以降、{operator} のリゾルバーは、上限（RESOLVER_SETTINGS_MAX_AGE_S。未設定の場合は15分）を超えてデータベースからポータルの設定を読み込めていません。再び読み込むまで、コードを別のリゾルバーに送らず（プレフィックスによるルールと最後の手段のリゾルバー）、アイテムページを組織のブランドなしで表示します。最後に読み込んだドメイン、厳格モード、アクセスログの保存期間は維持します。\n\nチェックしたアドレス：{url}\n\nサーバー上で「docker compose logs --tail=100 web-service」を実行すると、どの設定がなぜ読み込めないかがわかります（「not read」の行）。再び読み込むとメッセージが届きます。それまでの間は24時間ごとにリマインダーが届きます。\n\nこのメッセージはサーバー管理者としてお送りしています。アラートは「オプション → メール」で無効にできます。"
@@ -1092,6 +1148,14 @@
    "alert-secrets-ok": [
     "해결됨: .env.example의 예시 비밀번호를 더 이상 사용하지 않습니다",
     "안녕하세요.\n\n{operator}의 설치가 더 이상 .env.example의 비밀번호를 사용하지 않습니다. {since}에 한 번 알려 드렸습니다.\n\n서버 관리자이시므로 이 메시지가 발송되었습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
+   ],
+   "alert-hostname": [
+    "경고: 서버의 nginx가 임의로 만든 호스트 이름을 되풀이합니다",
+    "안녕하세요.\n\n임의로 만든 호스트 이름 {forged}(으)로 {url}을(를) 요청했을 때 {operator}의 서버가 그 이름의 주소로 응답했습니다({since}부터):\n\n{location}\n\n중간의 캐시나 링크로 인해 사람들이 아무 사이트로나 보내질 수 있습니다. 서버에서 설치 프로그램을 다시 실행하십시오(sudo scripts/install.sh). 사이트가 항상 설치 자체의 이름으로 리디렉션하도록 다시 작성됩니다. 이 상태가 계속되는 동안 매주 알려 드립니다.\n\n서버 관리자로서 이 메시지를 받고 있습니다. 경고는 옵션 → 이메일에서 끌 수 있습니다."
+   ],
+   "alert-hostname-ok": [
+    "해결됨: 서버의 nginx가 더 이상 임의로 만든 호스트 이름을 되풀이하지 않습니다",
+    "안녕하세요.\n\n{operator}의 서버가 이제 임의로 만든 호스트 이름의 요청에 설치 자체의 이름으로 응답합니다. 이 문제는 {since}에 보고되었습니다.\n\n서버 관리자로서 이 메시지를 받고 있습니다. 경고는 옵션 → 이메일에서 끌 수 있습니다."
    ],
    "alert-settings-stale": [
     "알림: 리졸버가 포털의 설정을 읽을 수 없습니다",
@@ -1234,6 +1298,14 @@
     "हल हुआ: .env.example का कोई उदाहरण पासवर्ड अब उपयोग में नहीं है",
     "नमस्ते,\n\n{operator} की स्थापना अब .env.example के पासवर्ड उपयोग नहीं करती। एक की सूचना {since} को दी गई थी।\n\nआपको यह संदेश सर्वर व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
    ],
+   "alert-hostname": [
+    "चेतावनी: सर्वर का nginx एक बनावटी होस्ट नाम दोहराता है",
+    "नमस्ते,\n\nबनावटी होस्ट नाम {forged} के साथ {url} माँगने पर {operator} के सर्वर ने उसी नाम पर एक पते के साथ उत्तर दिया ({since} से):\n\n{location}\n\nबीच का कोई कैश या लिंक तब लोगों को किसी भी साइट पर भेज सकता है। सर्वर पर इंस्टॉलर फिर से चलाएँ (sudo scripts/install.sh): यह साइट को फिर से लिखता है ताकि वह हमेशा इंस्टॉलेशन के अपने नाम पर रीडायरेक्ट करे। जब तक यह बना रहेगा, आपको हर सप्ताह याद दिलाया जाएगा।\n\nआपको यह संदेश सर्वर व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ई-मेल में चेतावनियाँ बंद कर सकते हैं।"
+   ],
+   "alert-hostname-ok": [
+    "हल हुआ: सर्वर का nginx अब बनावटी होस्ट नाम नहीं दोहराता",
+    "नमस्ते,\n\n{operator} का सर्वर अब बनावटी होस्ट नाम वाले अनुरोध का उत्तर इंस्टॉलेशन के अपने नाम से देता है। समस्या {since} को बताई गई थी।\n\nआपको यह संदेश सर्वर व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ई-मेल में चेतावनियाँ बंद कर सकते हैं।"
+   ],
    "alert-settings-stale": [
     "अलर्ट: रिज़ॉल्वर पोर्टल की सेटिंग पढ़ नहीं पा रहा है",
     "नमस्ते,\n\n{since} से {operator} का रिज़ॉल्वर अपनी सीमा (RESOLVER_SETTINGS_MAX_AGE_S; तय न होने पर 15 मिनट) से अधिक समय से डेटाबेस से पोर्टल की सेटिंग नहीं पढ़ पाया है। जब तक वह इन्हें फिर से नहीं पढ़ता, वह कोई भी कोड किसी दूसरे रिज़ॉल्वर को नहीं भेजता (प्रीफ़िक्स के अनुसार नियम और अंतिम विकल्प रिज़ॉल्वर) और आइटम पेज संगठनों के ब्रांड के बिना दिखाता है; वह अंतिम बार पढ़े गए डोमेन, सख़्त मोड और एक्सेस लॉग की अवधि बनाए रखता है।\n\nजाँचा गया पता: {url}\n\nसर्वर पर, \"docker compose logs --tail=100 web-service\" दिखाता है कि कौन-सी सेटिंग और क्यों (\"not read\" वाली पंक्तियाँ)। जब यह इन्हें फिर से पढ़ेगा तो आपको संदेश मिलेगा, और तब तक हर 24 घंटे में एक रिमाइंडर।\n\nआपको यह संदेश सर्वर व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
@@ -1374,6 +1446,14 @@
    "alert-secrets-ok": [
     "تم الحل: لم تعد أي كلمة مرور نموذجية من .env.example قيد الاستخدام",
     "مرحبًا،\n\nلم تعد منشأة {operator} تستخدم كلمات مرور من .env.example. وكان قد أُبلغ عن إحداها في {since}.\n\nتتلقى هذه الرسالة بصفتك مسؤول خادم؛ ويمكنك إيقاف التنبيهات في الخيارات ← البريد الإلكتروني."
+   ],
+   "alert-hostname": [
+    "تنبيه: nginx الخادم يكرّر اسم مضيف مختلَقًا",
+    "مرحبًا،\n\nعند طلب {url} باسم المضيف المختلَق {forged}، أجاب خادم {operator} بعنوان على ذلك الاسم (منذ {since}):\n\n{location}\n\nقد تُرسل ذاكرة تخزين مؤقت أو رابط في الطريق الأشخاصَ عندئذٍ إلى أي موقع. شغّل المثبّت مرة أخرى على الخادم (sudo scripts/install.sh): فهو يعيد كتابة الموقع بحيث يعيد التوجيه دائمًا إلى اسم التثبيت نفسه. ستتلقى تذكيرًا كل أسبوع ما دام ذلك مستمرًا.\n\nتتلقى هذه الرسالة بصفتك مسؤول الخادم؛ ويمكنك إيقاف التنبيهات من الخيارات ← البريد الإلكتروني."
+   ],
+   "alert-hostname-ok": [
+    "تم الحل: لم يعد nginx الخادم يكرّر اسم مضيف مختلَقًا",
+    "مرحبًا،\n\nيجيب خادم {operator} الآن عن طلب باسم مضيف مختلَق باسم التثبيت نفسه. وكان قد أُبلغ عن المشكلة في {since}.\n\nتتلقى هذه الرسالة بصفتك مسؤول الخادم؛ ويمكنك إيقاف التنبيهات من الخيارات ← البريد الإلكتروني."
    ],
    "alert-settings-stale": [
     "تنبيه: لا يستطيع المحلِّل قراءة إعدادات البوابة",

@@ -60,7 +60,7 @@ Constraints:
 ### 3.1 State (`alerts`, `portal/monitor.py`)
 
 ```
-{_id: "resolver" | "backup" | "certificate" | "logspace" | "gcptable" | "journal" | "404:*" | "404:<tenant id>",
+{_id: "resolver" | "backup" | "certificate" | "logspace" | "gcptable" | "journal" | "hostname" | "404:*" | "404:<tenant id>",
  state: "ok" | "alert" | "unknown", since, checkedAt, failures (resolver), detail: {…},
  notifiedAt (the last message), notifiedLevel (logspace: the step last told), tenant (404 of an organisation)}
 ```
@@ -86,6 +86,12 @@ reminder; resolved when a verification finds every chain whole again (a restore)
 and never walks the chains itself (a round every few minutes would read the whole journal). A wrong receipt typed by an
 administrator is shown to them and never raises the alert. Not chosen: the category `security` (always sent): every
 alert of the installation is in `alerts`, which server administrators can switch off for themselves only.
+
+`hostname`, the host's nginx asked under a made-up host name ([ADR 0039](0039-known-public-names.md) §2.4, finding
+F-022), was added on 1 December 2026, the owner away, on the recommended options: once an hour, an alert while an
+answer names the made-up host in its `Location` or `Link` header, reminded weekly, resolved with a message; unknown
+when the address cannot be reached (as the certificate's check from inside a network without hairpin routing).
+Templates `alert-hostname`, `alert-hostname-ok`.
 
 `run()` (in `app.MONITORING`) takes the lock, runs each check, updates its document and decides the messages:
 `ok → alert` sends *alert*, `alert` for 24 hours more sends *reminder*, `alert → ok` sends *resolved* (not for spikes).

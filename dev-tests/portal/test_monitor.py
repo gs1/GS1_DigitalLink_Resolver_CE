@@ -21,6 +21,7 @@ import ssl
 import sys
 import tempfile
 import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -55,6 +56,15 @@ import app as portal  # noqa: E402
 import gcp  # noqa: E402
 import mailtexts  # noqa: E402
 import monitor  # noqa: E402
+import requests  # noqa: E402
+
+
+def _no_network(url):
+    raise requests.ConnectionError(url)
+
+
+real_forged_answer = monitor.forged_answer
+monitor.forged_answer = _no_network      # the hostname check never leaves the test (its own section replaces this)
 import notify  # noqa: E402
 import requestlog  # noqa: E402
 import tenants  # noqa: E402
@@ -546,7 +556,8 @@ root = client("root", "root-password-long")
 op = root.get("/portal/api/overview").get_json()["operation"]
 check("overview of a server administrator: every active alert and the state of each check",
       sorted(a["kind"] for a in op["alerts"]) == ["404", "404", "backup", "resolver"]
-      and set(op["checks"]) == {"resolver", "settings", "backup", "certificate", "logspace", "gcptable", "journal", "secrets"},
+      and set(op["checks"]) == {"resolver", "settings", "backup", "certificate", "logspace", "gcptable", "journal", "secrets",
+                                "hostname"},
       op.get("alerts"))
 # Operation is the server administrators' only (ADR 0013); everyone else's alerts come with record quality
 ana = client("ana", "ana-password-long")
@@ -594,7 +605,7 @@ monitor._run(S + timedelta(minutes=30))
 job = MAIL.find_one({"template": "alert-404-spike", "user": "ana"})
 check("…messages in the recipient's language", job and "códigos sem cadastro" in job["subject"], job and job["subject"])
 templates = [t for t in mailtexts.TEXTS if t.startswith("alert-")]
-check("nineteen alert messages", len(templates) == 19, templates)
+check("twenty-one alert messages", len(templates) == 21, templates)
 for template in templates:
     en, pt = mailtexts.TEXTS[template]["en-GB"], mailtexts.TEXTS[template]["pt-BR"]
     same = mailtexts.placeholders(en[0] + en[1]) == mailtexts.placeholders(pt[0] + pt[1])
@@ -637,6 +648,87 @@ check("…both changed: resolved, with a message", found.get("secrets") == "reso
 check("…the check is listed among the monitoring's", "secrets" in monitor.CHECKS)
 os.environ["FQDN"] = "localhost"
 os.environ.pop("PORTAL_ADMIN_USERNAME", None)
+
+# ================================================================== the host's nginx and a made-up Host (ADR 0039 §2.4)
+class Answer:
+    def __init__(self, headers):
+        self.headers = headers
+
+
+ASKED = []
+
+
+def nginx(answers):
+    """monitor.forged_answer replaced: answers maps a scheme to the headers it gives, or to an exception."""
+    def fake(url):
+        ASKED.append(url)
+        found = answers[url.split(":", 1)[0]]
+        if isinstance(found, Exception):
+            raise found
+        return Answer(found)
+    monitor.forged_answer = fake
+
+
+def host_round(hours):
+    return monitor._run(S + timedelta(days=30, hours=hours))
+
+
+clear()
+os.environ["PORTAL_MONITOR_TLS_HOST"] = ""
+check("host name: a local installation is not checked", monitor.check_hostname() == ("unknown", {"reason": "notChecked"}))
+os.environ["PORTAL_MONITOR_TLS_HOST"] = "id.example.org"
+OLD_SITE = {"http": {"Location": "https://made-up-name.invalid/"}, "https": {}}
+nginx(OLD_SITE)
+ASKED.clear()
+found = host_round(0)
+check("host name: a site that redirects to the Host the client sent (before ADR 0039): an alert, a message",
+      found.get("hostname") == "alert" and state("hostname") == "alert" and sent("alert-hostname") == [("root", "alert-hostname")],
+      (found.get("hostname"), sent()))
+detail = ALERTS.find_one({"_id": "hostname"})["detail"]
+check("…both schemes asked at the installation's own address with the made-up name; the reflecting one named",
+      ASKED == ["http://id.example.org/", "https://id.example.org/"] and detail["reflected"] == ["http"]
+      and detail["location"] == "https://made-up-name.invalid/" and detail["host"] == "id.example.org", (ASKED, detail))
+job = MAIL.find_one({"template": "alert-hostname"})
+check("…the message names the address, the made-up name, the answer and the installer",
+      job and "Asked for https://id.example.org/ under the made-up host name made-up-name.invalid" in job["text"]
+      and "scripts/install.sh" in job["text"], job and job["text"][:400])
+check("…checked once an hour: not again within it", "hostname" not in host_round(0.5))
+nginx({"http": {}, "https": {"Link": '<https://MADE-UP-NAME.invalid/01/1>; rel="linkset"'}})
+found = host_round(1.1)
+check("…a Link header naming it, in any case, is the same alert (no new message)", found.get("hostname") is None
+      and state("hostname") == "alert" and ALERTS.find_one({"_id": "hostname"})["detail"]["reflected"] == ["https"])
+nginx({"http": {"Location": "https://id.example.org/"}, "https": {"Location": "/home/"}})
+found = host_round(2.2)
+check("…the installation's own name or a relative address: resolved, with a message",
+      found.get("hostname") == "resolved" and sent()[-1] == ("root", "alert-hostname-ok"), (found.get("hostname"), sent()[-2:]))
+nginx({"http": requests.ConnectionError(), "https": requests.Timeout()})
+check("…neither scheme answering: unknown (no message)", monitor.check_hostname() == (
+      "unknown", {"host": "id.example.org", "reason": "unreachable", "unreachable": ["http", "https"]}))
+nginx({"http": requests.ConnectionError(), "https": {"Location": "https://made-up-name.invalid/x"}})
+check("…one scheme answering is enough to tell", monitor.check_hostname()[0] == "alert")
+check("…the check is listed among the monitoring's", "hostname" in monitor.CHECKS)
+
+
+class EchoHost(BaseHTTPRequestHandler):
+    """A site of the old kind: a redirect to the Host the client sent, to the same server."""
+    def do_GET(self):  # noqa: N802
+        self.send_response(301)
+        self.send_header("Location", f"http://{self.headers['Host']}/home")
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+echo = HTTPServer(("127.0.0.1", 0), EchoHost)
+threading.Thread(target=echo.serve_forever, daemon=True).start()
+answer = real_forged_answer(f"http://127.0.0.1:{echo.server_port}/")
+echo.shutdown()
+check("…the real request sends the made-up name as its Host and does not follow the redirect",
+      answer.status_code == 301 and answer.headers["Location"] == "http://made-up-name.invalid/home",
+      (answer.status_code, dict(answer.headers)))
+nginx({"http": requests.ConnectionError(), "https": requests.ConnectionError()})
+os.environ["PORTAL_MONITOR_TLS_HOST"] = ""
 
 keys = ["prefs.alerts", "overview.op.alerts", "overview.op.noAlerts", "overview.alertSince", "overview.check.resolver",
         "overview.check.backup", "overview.check.certificate", "overview.check.backupAt", "overview.check.certExpires",

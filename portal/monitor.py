@@ -4,7 +4,7 @@ Monitoring and alerts by e-mail (Documentation/adr/0008-monitoring-and-alerts.md
 The job worker calls run() every PORTAL_MONITOR_MINUTES (app.MONITORING, worker.py); one replica at a time does the
 checks (the "monitor" lock, not waited for). Each check keeps a document in the portal's collection "alerts":
 
-    {_id: "resolver" | "settings" | "backup" | "certificate" | "logspace" | "gcptable" | "journal" | "404:*" |
+    {_id: "resolver" | "settings" | "backup" | "certificate" | "logspace" | "gcptable" | "journal" | "secrets" | "hostname" | "404:*" |
           "404:<tenant id>",
      state: "ok" | "alert" | "unknown", since, checkedAt, failures, detail, notifiedAt, notifiedLevel, tenant}
 
@@ -26,6 +26,10 @@ while the resolver's heartbeat, through the proxy, says "settings": "stale".
 The example secrets of .env.example (Documentation/adr/0062-example-secrets-watched.md) are an alert, checked once an
 hour and reminded every SECRETS_REMIND_DAYS days, while MongoDB's root password or the first portal user's password is
 still the example outside development.
+The host's nginx (finding F-022, Documentation/adr/0039-known-public-names.md §2.4) is an alert, checked once an hour
+and reminded every HOSTNAME_REMIND_DAYS days, while a request for the installation's address under a made-up host
+name (FORGED_HOST) is answered with that name in its Location or Link header: a site written before ADR 0039, which
+redirected to the client's Host, until the installer is run again.
 Server administrators receive the installation's alerts; an organisation's administrators its spikes of 404.
 
 Settings (section 3.4 of the ADR):
@@ -71,10 +75,13 @@ TOP_CODES = 5
 DEFAULT_URL = "http://frontend-proxy-service/.well-known/gs1resolver"
 SPACE_ALERT = 80
 SPACE_STEP = 5
-CHECKS = ("resolver", "settings", "backup", "certificate", "logspace", "gcptable", "journal", "secrets")
+CHECKS = ("resolver", "settings", "backup", "certificate", "logspace", "gcptable", "journal", "secrets", "hostname")
 SECRETS_EVERY = timedelta(hours=1)    # the first user's password is checked against the example once an hour
 SECRETS_REMIND_DAYS = 7
 GCP_REMIND_DAYS = 7
+HOSTNAME_EVERY = timedelta(hours=1)   # the host's nginx asked under a made-up name once an hour
+HOSTNAME_REMIND_DAYS = 7
+FORGED_HOST = "made-up-name.invalid"  # a name nobody can own (RFC 2606), sent as the Host of the hostname check
 HISTORY = "alert_history"
 HISTORY_DAYS = 400
 KINDS = CHECKS + ("404",)
@@ -296,6 +303,40 @@ def check_secrets() -> tuple[str, dict]:
     if found and found.get("at"):
         detail["at"] = store.iso(found["at"])
     return ("alert" if names else "ok"), detail
+
+def forged_answer(url: str) -> requests.Response:
+    """The answer to url asked with the Host FORGED_HOST, redirects not followed (raises requests.RequestException)."""
+    return requests.get(url, headers={"Host": FORGED_HOST}, allow_redirects=False, timeout=TIMEOUT_SECONDS)
+
+
+def check_hostname() -> tuple[str, dict]:
+    """("alert" | "ok" | "unknown", detail): the installation's address (tls_host(), over http and https) asked with
+    the Host FORGED_HOST, not following redirects; an alert when an answer names that host in its Location or Link
+    header (the host's nginx, or anything before the installation, repeating the client's Host; ADR 0039 §2.4);
+    unknown when the host is local or neither scheme answers. detail: host, reflected (the schemes), location (the
+    first such header, cut), unreachable (the schemes that did not answer)."""
+    host = tls_host()
+    if not host:
+        return "unknown", {"reason": "notChecked"}
+    reflected, unreachable, location = [], [], ""
+    for scheme in ("http", "https"):
+        try:
+            answer = forged_answer(f"{scheme}://{host}/")
+        except requests.RequestException:
+            unreachable.append(scheme)
+            continue
+        for header in ("Location", "Link"):
+            value = answer.headers.get(header) or ""
+            if FORGED_HOST in value.lower():
+                if scheme not in reflected:
+                    reflected.append(scheme)
+                location = location or value[:200]
+    if len(unreachable) == 2:
+        return "unknown", {"host": host, "reason": "unreachable", "unreachable": unreachable}
+    detail = {"host": host, "reflected": reflected, "unreachable": unreachable}
+    if reflected:
+        detail["location"] = location
+    return ("alert" if reflected else "ok"), detail
 
 
 def _megabytes(n) -> str:
@@ -523,6 +564,14 @@ def _run(now: datetime) -> dict:
         found["secrets"] = _update("secrets", state, detail, now, ("alert-secrets", "alert-secrets-ok"),
                                    params={"names": "\n".join(f"  {n}" for n in detail.get("names") or []) or "-"},
                                    remind_hours=SECRETS_REMIND_DAYS * 24)
+    # the host's nginx under a made-up host name (F-022, ADR 0039 §2.4), once an hour
+    host_doc = _col().find_one({"_id": "hostname"}) or {}
+    if not host_doc.get("checkedAt") or now - host_doc["checkedAt"] >= HOSTNAME_EVERY:
+        state, detail = check_hostname()
+        found["hostname"] = _update("hostname", state, detail, now, ("alert-hostname", "alert-hostname-ok"),
+                                    params={"url": f"https://{detail.get('host') or ''}/", "forged": FORGED_HOST,
+                                            "location": detail.get("location") or "-"},
+                                    remind_hours=HOSTNAME_REMIND_DAYS * 24)
     # spikes of 404 per scope
     tenant_list = tenants.load()
     for scope, entry in spikes(now, tenant_list).items():

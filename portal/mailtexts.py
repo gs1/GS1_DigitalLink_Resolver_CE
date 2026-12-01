@@ -401,6 +401,18 @@ TEXTS = {
         "pt-BR": ("Resolvido: nenhuma senha de exemplo do .env.example está em uso",
                   "Olá,\n\nA instalação de {operator} não usa mais senhas do .env.example. Uma tinha sido avisada em {since}.\n\nVocê recebe esta mensagem como administrador do servidor; pode desligar os alertas em Opções → E-mail."),
     },
+    "alert-hostname": {
+        "en-GB": ("Alert: the server's nginx repeats a made-up host name",
+                  "Hello,\n\nAsked for {url} under the made-up host name {forged}, the server of {operator} answered with an address on that name (since {since}):\n\n{location}\n\nA cache or a link in between could then send people to any site. On the server, run the installer again (sudo scripts/install.sh): it rewrites the site so that it always redirects to the installation's own name. You will be reminded every week while this lasts.\n\nYou receive this message as a server administrator; you can switch alerts off in Options → E-mail."),
+        "pt-BR": ("Alerta: o nginx do servidor repete um nome de host inventado",
+                  "Olá,\n\nAo pedir {url} com o nome de host inventado {forged}, o servidor de {operator} respondeu com um endereço nesse nome (desde {since}):\n\n{location}\n\nUm cache ou um link no caminho poderia então mandar as pessoas para qualquer site. No servidor, rode o instalador de novo (sudo scripts/install.sh): ele reescreve o site para que redirecione sempre ao nome da própria instalação. Você será lembrado toda semana enquanto isso durar.\n\nVocê recebe esta mensagem como administrador do servidor; pode desligar os alertas em Opções → E-mail."),
+    },
+    "alert-hostname-ok": {
+        "en-GB": ("Resolved: the server's nginx no longer repeats a made-up host name",
+                  "Hello,\n\nThe server of {operator} now answers a request under a made-up host name with the installation's own name. The problem had been reported on {since}.\n\nYou receive this message as a server administrator; you can switch alerts off in Options → E-mail."),
+        "pt-BR": ("Resolvido: o nginx do servidor não repete mais um nome de host inventado",
+                  "Olá,\n\nO servidor de {operator} agora responde a um pedido com nome de host inventado com o nome da própria instalação. O problema tinha sido avisado em {since}.\n\nVocê recebe esta mensagem como administrador do servidor; pode desligar os alertas em Opções → E-mail."),
+    },
     "alert-settings-stale": {
         "en-GB": ("Alert: the resolver cannot read the portal's settings",
                   "Hello,\n\nSince {since} the resolver of {operator} has not been able to read the portal's settings from the database for longer than its limit (RESOLVER_SETTINGS_MAX_AGE_S; 15 minutes unless set). Until it reads them again it sends no code to another resolver (prefix rules and the resolver of last resort) and shows the item's pages without the organisations' brands; it keeps the domains, the strict mode and the request log's retention it read last.\n\nAddress checked: {url}\n\nOn the server, \"docker compose logs --tail=100 web-service\" shows which settings and why (lines \"not read\"). You will receive a message when it reads them again, and a reminder every 24 hours meanwhile.\n\nYou receive this message as a server administrator; you can switch alerts off in Options → E-mail."),
