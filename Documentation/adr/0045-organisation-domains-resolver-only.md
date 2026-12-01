@@ -45,23 +45,59 @@ portal at all.
    to something other than the resolver — `api…`, `swaggerui…`, `portal`, `home` — or that the resolver answers
    itself (`.well-known`), in any case, is refused by the portal (`domains.stemInvalid`, `domains.clean_stem()`): codes
    printed under it would have reached the portal, the data entry API or the home page, and never their links.
+6. **The portal on one name in the installation's proxy too** (1 December 2026, F-027's residual (1); the owner away,
+   the recommended option taken). With one origin for the portal and the resolver (`PORTAL_ORIGIN` empty or naming the
+   resolver's host) and a resolver's host that is a name — `RESOLVER_PUBLIC_URL`'s, else `FQDN` — neither `localhost`
+   nor `*.localhost` nor an IP address, `frontend_proxy_server/api-access.sh` writes `portal-host.conf` as
+   [ADR 0057](0057-portal-own-host-name.md) does for a portal of its own name: the portal answers on the resolver's
+   name and on this machine's own addresses (`localhost`, any IPv4 address, any bracketed IPv6 address, which
+   `install.sh`'s health checks, the tests and an operator on the server's address use); on any other name — a site
+   written by hand, the host's default site, an organisation's site written before the rule, a name pointed at the
+   server by someone else — its addresses answer **302** to the same path on the resolver's origin, without reaching
+   the portal. The tenant API (`/portal/api/v1`), the public files the home page reads (as in ADR 0057) and
+   `/portal/healthz` stay on every name; the resolver, the home page and the description file are untouched. A
+   resolver's host that is `localhost` or an address (a development set-up), no resolver's name, or a `PORTAL_ORIGIN`
+   that is not an origin keep the portal on every name, as before. Not taken: refusing other names (421, refused in
+   [ADR 0039](0039-known-public-names.md)); the names in `FQDN_ALIASES` kept as the portal's (the proxy does not read
+   them, and a redirect to the one name keeps one cookie and one sign-in page); the redirect also for addresses (an
+   operator on the server's address, behind a firewall, may not reach the public name).
+7. **Stems saved before item 5 removed** (1 December 2026, F-027's residual (3); the owner away, the recommended option
+   taken). The worker's hourly housekeeping (`app.retire_refused_stems()`, `domains.retire_refused_stems()`) empties
+   each stored stem `clean_stem()` refuses: codes printed under it never reached the resolver, and labels made from
+   then on carry the domain alone, which the resolver answers (it removes a stem only from a path that starts with
+   it). Each removal is logged and journalled (`domain-update`, by `-`, in the scope's trail, naming the stem); a stem
+   an administrator changed after it was read is left as saved. Not taken: refusing labels for such a domain until an
+   administrator changes the stem (labels would stop for a stem that never worked, with no new message to explain
+   it); an e-mail to the administrators (a new message in twelve languages for what is most likely no domain at all:
+   the portal refused nothing of the kind before 22 November 2026, and no staging domain had such a stem).
+8. **The home page off an organisation's domain too** (1 December 2026, F-027's residual (2); the owner away, the
+   recommended option taken). The rule file of item 1 also sends `= /`, `= /home` and `^~ /home/` with **302** to the
+   same address on the installation's own name (`home_origin()`: `RESOLVER_PUBLIC_URL`, else `https://FQDN`, checked as
+   the portal's address is; never `PORTAL_ORIGIN`, since the home page is the resolver's): the operator's name, links
+   and notices no longer appear under a name an organisation controls. With no such address the home page is passed on
+   as before. Codes under a stem that starts with the same letters (`/homes/…`) are untouched; the description file
+   stays. Sites written before get it with the rule file itself (they include it already). Not taken: a 404 at the
+   root (a person typing the domain would land nowhere); a page of the organisation's own, or a setting for where the
+   root should lead (a new screen, its texts in twelve languages and mock-ups, for little use; a candidate for later).
 
 ## 3. Consequences
 
 - On an organisation's domain, `/portal/…` leads to the installation's portal and `/api`, `/swaggerui` answer 404; its
-  codes, description file and home page answer as before. No step for the operator: the next scheduled run changes the
+  codes and description file answer as before, and the home page leads to the installation's own name (§2.8). No step for the operator: the next scheduled run changes the
   sites written before and reloads nginx.
 - A tool that called the data entry API or the tenant API (`/portal/api/v1`) through an organisation's domain must use
   the installation's name (the redirect of the tenant API is not followed with its key by common HTTP clients).
 
 ## 4. Residuals
 
-- Only the sites `custom-domains.sh` manages carry the rule: a site an operator writes by hand for another name, and
-  any name that reaches the installation's own site (the host's default), still reach the portal; the installation's
-  proxy serves the portal on whatever name it is given.
-- The home page, with the operator's name and links, is still shown at the root of an organisation's domain.
-- A domain saved before with one of the stems now refused keeps it (its codes never resolved; the portal refuses the
-  stem again only when it is changed).
+- ~~Only the sites `custom-domains.sh` manages carry the rule; the installation's proxy serves the portal on whatever
+  name it is given.~~ Closed by §2.6: the installation's proxy keeps the portal on the resolver's name (or the portal's
+  own, ADR 0057). What stays: a development set-up whose resolver's host is `localhost` or an address serves it on
+  every name, and the server's own addresses keep it.
+- ~~The home page, with the operator's name and links, is still shown at the root of an organisation's domain.~~
+  Closed by §2.8.
+- ~~A domain saved before with one of the stems now refused keeps it.~~ Closed by §2.7: the stem is removed within an
+  hour, journalled. Labels printed with it before still lead to the portal's redirect, as they always did.
 
 ## 5. Delivery
 

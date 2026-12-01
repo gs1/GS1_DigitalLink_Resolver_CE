@@ -474,6 +474,26 @@ owners = sorted((tokens.peek(link_in(m)[1]) or {}).get("user", "") for m in mess
 check("recovery by an address two organisations use: the usual answer, a link to each account, to that address",
       code(r) == "password.recoverySent" and owners == ["ana", "ana2"]
       and all(m["To"] == "ana@acme.example" for m in messages), (code(r), owners))
+# ADR 0036 §2.2 (F-019's residual 4): an invitation by an organisation's administrator is counted like any creation
+users.create("acad", "acad-password-long", "admin", tenant=acme["id"], must_change=False, email="acad@acme.example")
+acad, _ = client("acad", "acad-password-long")
+relay.clear()
+refused_before = store.col("journal").count_documents({"action": "user-create-refused", "user": "acad"})
+answers = [code(acad.post("/portal/api/users", json={"username": name, "role": "reader", "email": f"{i}@acme.example",
+                                                     "invite": True}, headers=ORIGIN))
+           for i, name in enumerate(("ana2", "maria", "ana", "ana2", "maria", "newcomer"))]
+check("invitations of names already taken: refused, then the limit, whatever the name; nothing sent or issued",
+      answers == ["users.exists"] * 5 + ["users.nameLimit"] and users.get("newcomer") is None
+      and not wait_messages(1, 1.0) and not store.col("tokens").count_documents({"user": "newcomer"}), answers)
+check("…those of names of other organisations journalled in the operator's trail",
+      store.col("journal").count_documents({"action": "user-create-refused", "user": "acad"}) == refused_before + 4)
+store.col("login_failures").delete_many({"key": "name-taken:acad"})
+r = acad.post("/portal/api/users", json={"username": "newcomer", "role": "reader", "email": "newcomer@acme.example",
+                                         "invite": True}, headers=ORIGIN)
+check("…until the window passes: the invitation sent", code(r) == "users.invited" and len(wait_messages(1)) == 1
+      and relay.messages[0]["To"] == "newcomer@acme.example", code(r))
+users.remove("newcomer")
+users.remove("acad")
 users.remove("ana2")
 
 # invalid links

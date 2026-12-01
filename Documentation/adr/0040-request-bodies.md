@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (21 November 2026) |
+| Status | **Accepted** (21 November 2026); the data entry API's bodies checked too since [ADR 0067](0067-data-entry-request-bodies.md) (1 December 2026) |
 | Backlog item | 10.1, phase 1 of the security assessment ([ADR 0020](0020-security-assessment.md)); threat T-D8 and control G-27 of the [threat model](../threat-model.md); findings F-023 and F-029 |
 | Decided by | the owner of the branch's standing instruction (take the recommended option and carry on): one check of every JSON body before any route of the portal's API runs — one JSON object, and the kinds of the fields a route would otherwise misread — with its own two message codes. Validating each route's body by hand, a schema per route and a catch-all that turns exceptions into 400 were not taken |
 
@@ -87,7 +87,7 @@ forgotten.
   the format forbids (`sheet.xlsx_text()`).
 
 Residuals, recorded in the private register: the resolver's web server and the official data entry API (code that came
-from the official project) were not swept; fields outside the table rely on their routes' own checks, proved only by the
+from the official project) were not swept — swept and checked since ADR 0067; fields outside the table rely on their routes' own checks, proved only by the
 development test; query strings and path parameters are not part of this check (they are always texts).
 
 ## 4. Delivery

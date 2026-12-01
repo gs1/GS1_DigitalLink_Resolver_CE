@@ -23,13 +23,13 @@ JSON = os.path.join(REPO, "Documentation", "test-inventory.json")
 
 # The areas in the order of the user guide, and the programs of each (one area per program)
 AREAS = [
-    ("Resolution: the resolver, its pages and its log", ["resolver", "gs1_suite", "epc_binary", "data_entry_api",
+    ("Resolution: the resolver, its pages and its log", ["resolver", "gs1_suite", "epc_binary", "data_entry_api", "data_entry_bodies",
                                                          "mock_parity", "request_log", "domains_resolver",
                                                          "forwarding_resolver", "strict_resolver", "settings_age", "language_resolver",
                                                          "landing", "load"]),
     ("Records: keys, qualifiers, links and the editor", ["keys", "registration", "data_attributes", "special_chars",
                                                          "dictionary", "engine_messages", "link_types", "governance", "targets", "malformed",
-                                                         "fix_serials", "record_delete", "journal", "portal_e2e", "portal_e2e_without_engine",
+                                                         "fix_serials", "record_delete", "record_revision", "record_revision_e2e", "journal", "portal_e2e", "portal_e2e_without_engine",
                                                          "link_types_e2e"]),
     ("Searching and filtering records", ["scan_search"]),
     ("Labels, RFID and NFC", ["label", "datamatrix", "datamatrix_e2e", "epc_label", "gcp", "gcp_e2e"]),
@@ -39,11 +39,11 @@ AREAS = [
     ("Administration: organisations, users, exports, sign-in, API, domains, alerts, e-mail, privacy, About, forwarding, appearance",
      ["tenants", "admin_nav", "admin_nav_e2e", "exports", "sso", "sso_e2e", "session", "api", "api_e2e", "domains",
       "domains_e2e", "monitor", "mail", "mail_e2e", "privacy", "privacy_e2e", "about", "about_e2e", "forwarding", "forwarding_e2e", "strict_mode",
-      "safety_warnings", "safety_warnings_e2e", "appearance", "appearance_e2e"]),
+      "safety_warnings", "safety_warnings_e2e", "appearance", "appearance_e2e", "legacy", "legacy_e2e"]),
     ("Interface and languages", ["portal_config", "i18n", "languages_e2e"]),
     ("The documents", ["docs"]),
     ("Data store, installation and operation", ["store", "store_mongodb", "home", "install", "deploy", "least_privilege",
-                                                "supply_chain"]),
+                                                "supply_chain", "static_analysis"]),
 ]
 CI_ONLY = {"store_mongodb"}
 # Checks gathered from every area under one heading, as the owner asked for "every search and filter, the search by EPC

@@ -280,6 +280,7 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 .status.is-ok { background: #E7F4EC; color: var(--ok); border: 1px solid #A8D5BC; }
 .status.is-error { background: #FDECEA; color: var(--err); border: 1px solid #F3B8B1; }
 .status.is-warn { background: #FFF4E0; color: #9A5B00; border: 1px solid #F0D09A; }
+.status-actions { margin-top: .6rem; }
 
 /* ---------------------------------------------------------------- label (preview) */
 /* The label block sits under the form, across the page: QR code, its information and buttons on the
@@ -446,6 +447,15 @@ dialog::backdrop { background: rgba(0, 30, 74, .45); }
 .users-invite { align-self: center; margin: 0 0 .55rem; font-size: .9375rem; }
 .prefs-form { border-top: 1px solid var(--line); }
 .prefs-form select { max-width: 20rem; }
+.sessions-form { border-top: 1px solid var(--line); }
+.sessions-list { list-style: none; margin: .5rem 0 1rem; padding: 0; display: grid; gap: .5rem; }
+.sessions-list li { display: flex; align-items: center; gap: .75rem; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: .5rem; }
+.sessions-list li.is-current { background: #F3F8FD; border-color: #B9D3EE; }
+.session-icon { flex: none; color: var(--muted); }
+.session-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.session-text strong { display: block; }
+.session-text small { display: block; color: var(--muted); }
+.sessions-list .btn { flex: none; }
 .prefs-choices { border: 0; padding: 0; margin: 1.25rem 0 0; }
 .prefs-choices legend { font-weight: 600; margin-bottom: .35rem; padding: 0; }
 .prefs-choices input:disabled + span { color: var(--muted); }
@@ -588,6 +598,8 @@ body:not([data-operator-view="true"]) .audit-tenant-col { display: none !importa
 .tenants-table input[data-field="name"] { min-width: 11rem; }
 .tenants-table input[data-field="prefixes"] { min-width: 12rem; }
 .tenants-table td.count { font-variant-numeric: tabular-nums; }
+.legacy-table td.code { overflow-wrap: anywhere; }
+.legacy-actions { margin: .5rem 0 .75rem; }
 @media (min-width: 721px) { .tenants-table td.count { text-align: end; } }
 .support-banner { background: #FFF1D6; border-bottom: 1px solid #F0C36D; color: #5C3A00; }
 .support-banner[hidden] { display: none; }
@@ -669,6 +681,8 @@ body:not([data-requests-whole="true"]) .requests-org-col { display: none !import
 /* Nine columns within the content at 1280 px with the sidebar, without sideways scrolling (owner's note of 20 October) */
 .requests-table td { overflow-wrap: anywhere; }
 .requests-table .requests-outcome { white-space: normal; }
+/* the language or market not served (ADR 0028, section 6), under the outcome */
+.requests-table .requests-unserved { white-space: normal; margin-top: .25rem; border-radius: .5rem; }
 .requests-table td.code { white-space: normal; word-break: break-all; }
 /* The map of requests (requests-map.js; ADR 0006, section 10): the map, the country's regions and cities beside it */
 .requests-map-box { margin: .5rem 0 1rem; }

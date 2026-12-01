@@ -482,6 +482,55 @@ check("…and a second run changes nothing", domains.upgrade() == 0)
 check("…which the portal runs at start", "domains.upgrade()" in open(os.path.join(PORTAL, "app.py")).read())
 store.col("domains").delete_many({"name": {"$in": ["old.acme.example", "kept.acme.example"]}})
 
+# stems saved before the rule refused them (ADR 0045 §2.7, F-027's residual (3))
+store.col("domains").insert_many([
+    {"_id": "st1.acme.example", "name": "st1.acme.example", "tenant": acme["id"], "mode": "direct", "stem": "/portal",
+     "defaultFor": [], "token": "d" * 32, "verified": True, "verifiedAt": store.now(), "created": store.now()},
+    {"_id": "st2.example.org", "name": "st2.example.org", "tenant": None, "mode": "redirect", "stem": "/Api/x",
+     "defaultFor": [], "token": "e" * 32, "verified": True, "verifiedAt": store.now(), "created": store.now()},
+    {"_id": "st3.acme.example", "name": "st3.acme.example", "tenant": acme["id"], "mode": "direct", "stem": "/portalx",
+     "defaultFor": [], "token": "f" * 32, "verified": True, "verifiedAt": store.now(), "created": store.now()}])
+before = store.col("journal").count_documents({"action": "domain-update"})
+retired = portal.retire_refused_stems()
+stems = {d["_id"]: d["stem"] for d in store.col("domains").find({"_id": {"$regex": "^st[123]"}})}
+check("a stem saved before the rule refused it is removed (/portal, /Api/x); an accepted one (/portalx) is kept",
+      retired == 2 and stems == {"st1.acme.example": "", "st2.example.org": "", "st3.acme.example": "/portalx"}, stems)
+check("…so the labels made from then on carry the domain alone",
+      domains.base_url(store.col("domains").find_one({"_id": "st1.acme.example"})) == "https://st1.acme.example")
+events = {e.get("tenant"): e for e in store.col("journal").find({"action": "domain-update",
+                                                                 "detail": {"$regex": r"^st[123]\."}})}
+check("…journalled in each scope's trail, by the housekeeping ('-'), naming the stem removed",
+      set(events) == {acme["id"], None} and all(e["user"] == "-" and not e.get("byOperator") for e in events.values())
+      and events[acme["id"]]["detail"].startswith("st1.acme.example stem=/portal removed")
+      and events[None]["detail"].startswith("st2.example.org stem=/Api/x removed"), events)
+check("…and a second run changes nothing", portal.retire_refused_stems() == 0
+      and store.col("journal").count_documents({"action": "domain-update"}) == before + 2)
+check("…which the worker's hourly housekeeping runs", portal.retire_refused_stems in portal.HOUSEKEEPING)
+store.col("domains").update_one({"_id": "st1.acme.example"}, {"$set": {"stem": "/gs1"}})   # changed meanwhile
+
+
+class StaleRead:
+    """The domains collection, its find() answering with what it held before an administrator changed the stem."""
+    def __init__(self, col):
+        self.col = col
+
+    def find(self, *args, **kwargs):
+        return [{**d, "stem": "/portal"} if d["_id"] == "st1.acme.example" else d for d in self.col.find(*args, **kwargs)]
+
+    def __getattr__(self, name):
+        return getattr(self.col, name)
+
+
+real_col = domains._col
+domains._col = lambda: StaleRead(real_col())
+try:
+    stale = domains.retire_refused_stems()
+finally:
+    domains._col = real_col
+check("…a stem an administrator changed after it was read is left as they saved it",
+      stale == [] and store.col("domains").find_one({"_id": "st1.acme.example"})["stem"] == "/gs1", stale)
+store.col("domains").delete_many({"_id": {"$regex": "^st[123]"}})
+
 # ================================================================== texts
 i18n = open(os.path.join(PORTAL, "static", "i18n.js"), encoding="utf-8").read()
 codes = set(re.findall(r'"(domains\.[A-Za-z.]+)"', open(os.path.join(PORTAL, "domains.py")).read()

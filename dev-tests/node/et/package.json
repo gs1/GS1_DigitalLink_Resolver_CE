@@ -1,0 +1,8 @@
+{
+  "name": "dev-tests-epc-tds",
+  "private": true,
+  "description": "The independent EPC library test_epc_binary.py compares the resolver's EPC decoding with",
+  "dependencies": {
+    "epc-tds": "1.4.1"
+  }
+}

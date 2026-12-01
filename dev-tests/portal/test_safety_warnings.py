@@ -282,6 +282,138 @@ script = open(os.path.join(PORTAL, "static", "app.js"), encoding="utf-8").read()
 check("the editor draws both and the import's preview has a line for each",
       script.count('w.code === "warning.noLanguage"') == 2 and script.count('w.code === "warning.languageGap"') == 2)
 
+# --------------------------------------------------------------------------- one key's records read once (ADR 0064)
+def reference_check(pairs, informative, links, entries, strict):
+    """check() as it was before ADR 0064: every record of the key gone through for every record checked."""
+    pairs, informative = [tuple(p) for p in pairs], [tuple(p) for p in informative or []]
+    own = set(pairs)
+    others = [(portal.gs1.pairs_from(e.get("qualifiers")), e) for e in entries or []]
+    others = [(p, e) for p, e in others if set(p) != own and not safety._template(p)]
+    warnings, held, requested = [], set(safety.safety_types(links)), own | set(informative)
+    if pairs:
+        broader = sorted(((p, e) for p, e in others if set(p) <= requested),
+                         key=lambda item: safety._specificity(item[0]), reverse=True)
+        answered = set(held)
+        for p, entry in broader:
+            missing = [t for t in safety.safety_types(entry.get("links")) if t not in answered]
+            if missing:
+                answered.update(missing)
+                withheld = strict and any(q in safety.STRICT_QUALIFIERS for q, _ in requested) and \
+                    not any(q in safety.STRICT_QUALIFIERS for q, _ in p)
+                warnings.append({"code": "warning.walkUp", "params": {"types": missing, "level": [list(q) for q in p],
+                                                                      "strict": bool(withheld)}})
+    elif held:
+        qualified = [p for p, _ in others if any(q in safety.STRICT_QUALIFIERS for q, _ in p)]
+        if qualified:
+            warnings.append({"code": "warning.productLevel", "params": {
+                "types": sorted(held, key=safety.SAFETY_TYPES.index), "count": len(qualified),
+                "values": [[list(q) for q in p] for p in qualified[:5]], "strict": bool(strict)}})
+    warnings.extend(safety.language_warnings(links))
+    seen = set()
+    for ai, value in pairs + informative:
+        if ai not in safety.STRICT_QUALIFIERS or str(value).startswith("{"):
+            continue
+        for p, entry in others:
+            for q, v in p + portal.gs1.pairs_from(entry.get("informativeQualifiers")):
+                if q == ai and v != value and safety.fold(v) == safety.fold(value) and (ai, v) not in seen:
+                    seen.add((ai, v))
+                    warnings.append({"code": "warning.nearDuplicate", "params": {"ai": ai, "value": value, "existing": v}})
+    return warnings
+
+
+import random  # noqa: E402
+rng = random.Random(64)
+VALUES = ["L1", "l1", "LI", "L-1", "L2", "{lot}", "S1", "s1", "51", "T9"]
+TYPES = ["gs1:pip", "gs1:epil", "gs1:recallStatus", "gs1:safetyInfo", "gs1:smpc"]
+
+
+def random_entry():
+    chosen = rng.sample(["10", "21", "22", "235", "254"], rng.randint(0, 3))
+    qualifiers = [{q: rng.choice(VALUES)} for q in chosen]
+    informative = [{"10": rng.choice(VALUES)}] if rng.random() < 0.2 else []
+    links = [{"linktype": t, "href": "https://farma.example/x", "hreflang": ["pt"]}
+             for t in rng.sample(TYPES, rng.randint(1, 3))]
+    return {"qualifiers": qualifiers, "informativeQualifiers": informative, "links": links}
+
+
+same, cases, lacking_same, kinds = 0, 0, 0, set()
+for _ in range(300):
+    entries = [random_entry() for _ in range(rng.randint(0, 25))]
+    index = safety.KeyRecords(entries)
+    for entry in entries[:8] + [random_entry()]:
+        pairs = portal.gs1.pairs_from(entry["qualifiers"])
+        informative = portal.gs1.pairs_from(entry.get("informativeQualifiers"))
+        strict = rng.random() < 0.5
+        expected = reference_check(pairs, informative, entry["links"], entries, strict)
+        cases += 1
+        kinds.update(w["code"] for w in expected)
+        same += (safety.check(pairs, informative, entry["links"], entries, strict) == expected
+                 == safety.check(pairs, informative, entry["links"], index, strict))
+    lines = [{**e, "anchor": "/01/" + G} for e in entries]
+    reference = []
+    for e in lines:
+        pairs = portal.gs1.pairs_from(e.get("qualifiers"))
+        if any(q in safety.STRICT_QUALIFIERS for q, _ in pairs) and not safety._template(pairs):
+            types = [t for w in reference_check(pairs, portal.gs1.pairs_from(e.get("informativeQualifiers")),
+                                                e["links"], lines, False)
+                     if w["code"] == "warning.walkUp" for t in w["params"]["types"]]
+            if types:
+                reference.append({"anchor": e["anchor"], "qualifiers": [list(p) for p in pairs], "types": types})
+    lacking_same += safety.lacking(lines) == reference
+check(f"check() with a key's records indexed once (KeyRecords) gives the warnings, in their order, the earlier "
+      f"reading of every record gave ({cases} random records of 300 keys; a list or a KeyRecords)",
+      same == cases and {"warning.walkUp", "warning.productLevel", "warning.nearDuplicate"} <= kinds,
+      (f"{cases - same} differ", kinds))
+check("…and lacking() (the Resolution tab) the same records", lacking_same == 300, lacking_same)
+
+counted = {"n": 0}
+real_pairs_from = portal.gs1.pairs_from
+
+
+def counting_pairs_from(qualifiers):
+    counted["n"] += 1
+    return real_pairs_from(qualifiers)
+
+
+big = [["01", G2, f"/10/BIG{n}", f"Ibuprofen BIG{n}", "gs1:pip", f"https://farma.example/big/{n}", "pt", "", "yes"]
+       for n in range(1500)]
+portal.gs1.pairs_from = counting_pairs_from
+try:
+    r = edu.post("/portal/api/import/preview", json={"filename": "links.csv", "labels": {},
+                 "content": base64.b64encode(sheet.write_csv(big, {})).decode()}, headers=ORIGIN).get_json()
+finally:
+    portal.gs1.pairs_from = real_pairs_from
+check("an import's preview of 1,500 batch records of one key reads each record's qualifiers a few times, not once "
+      "per other record of the key (was over two million readings; a minute and a half for 5,000)",
+      r.get("counts", {}).get("create") == 1500 and counted["n"] < 10 * 1500, (counted, r.get("counts")))
+lines = [{"anchor": "/01/" + G2, "qualifiers": [{"10": f"BIG{n}"}],
+          "links": [{"linktype": "gs1:pip", "href": "https://farma.example/p", "hreflang": ["pt"]}]} for n in range(1500)]
+lines.append({"anchor": "/01/" + G2, "links": [{"linktype": "gs1:epil", "href": "https://farma.example/e"}]})
+counted["n"] = 0
+portal.gs1.pairs_from = counting_pairs_from
+try:
+    found = safety.lacking(lines)
+finally:
+    portal.gs1.pairs_from = real_pairs_from
+def preview_items(rows):
+    answer = edu.post("/portal/api/import/preview", json={"filename": "links.csv", "labels": {},
+                      "content": base64.b64encode(sheet.write_csv(rows, {})).decode()}, headers=ORIGIN).get_json()
+    return {tuple(map(tuple, i["qualifiers"])): i for i in answer.get("records", [])}
+
+
+# G2's own record holds a leaflet (the tenant API above); a file that gives the key's record without it
+items = preview_items([["01", G2, "", "Ibuprofen", "gs1:pip", "https://farma.example/i", "pt", "", "yes"],
+                       ["01", G2, "/10/NEWB", "Ibuprofen NEWB", "gs1:pip", "https://farma.example/n", "pt", "", "yes"]])
+check("the preview warns on the key's records as the file leaves them: the key's record given without its leaflet, a "
+      "new batch is not warned of a leaflet it would no longer walk up to",
+      "warnings" not in items.get((("10", "NEWB"),), {"warnings": 1}), items)
+items = preview_items([["01", G2, "/10/NEWB", "Ibuprofen NEWB", "gs1:pip", "https://farma.example/n", "pt", "", "yes"]])
+check("…while without it in the file the batch is warned of the stored leaflet (warning.walkUp)",
+      "gs1:epil" in ((find(items.get((("10", "NEWB"),), {}).get("warnings", []), "warning.walkUp") or {})
+                     .get("types") or []), items)
+check("…and the Resolution tab's count of 1,500 batch records of one key reads each record a few times",
+      len(found) == 1500 and counted["n"] < 10 * 1500, (counted, len(found)))
+
 # --------------------------------------------------------------------------- the texts
 catalogue = open(os.path.join(PORTAL, "static", "i18n.js"), encoding="utf-8").read()
 for name in ("warning.walkUp.title", "warning.walkUp.text", "warning.walkUp.strict", "warning.productLevel.text",

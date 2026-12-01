@@ -68,7 +68,7 @@ def parse(text: str) -> dict:
         flags = rest.pop(0) if rest and set(rest[0]) <= FLAG_CHARS else ""
         entry = {"title": title.strip(), "flags": flags, "components": [], "req": [], "ex": []}
         for token in rest:
-            if token == "dlpkey":
+            if token == "dlpkey":  # nosec B105  # a word of the GS1 syntax dictionary, not a password
                 entry["dlpkey"] = [[]]
             elif token.startswith("dlpkey="):
                 entry["dlpkey"] = [[q for q in alternative.split(",") if q]

@@ -5,11 +5,13 @@
 #   * Python 3.12 and Node.js 24, as in the service images (web_server/Dockerfile, portal/Dockerfile);
 #   * the Python packages of dev-tests/requirements.txt, with their file hashes (ADR 0033);
 #   * gs1encoder (the resolver's GS1 Barcode Syntax Engine) and the portal's build of the engine, both on
-#     the release written in docker-compose.yml (x-gs1-syntax-engine), read from there;
+#     the release written in docker-compose.yml (x-gs1-syntax-engine), read from there; the build checks the
+#     release's source files against their digest (portal/tools/build-syntax-engine.sh);
 #   * epc-tds, the independent EPC library test_epc_binary.py compares with;
 #   * ajv-dist, the JSON schema validator GS1's resolver test suite loads in the browser;
+#   * the three npm packages from the lock files of dev-tests/node/ (npm ci: each package's sha512 integrity);
 #   * GS1's resolver test suite at the commit the conformance review was made with;
-#   * Docker Compose v2, for the installer test's "docker compose config";
+#   * Docker Compose v2, for the installer test's "docker compose config", checked against its SHA-256;
 #   * nginx from nginx.org on the stable branch of the proxy image (frontend_proxy_server/Dockerfile), for
 #     the proxy test: "resolve" in upstream blocks needs 1.27.3 or later, and Ubuntu 24.04 ships 1.24.
 name: Development test environment
@@ -53,11 +55,11 @@ runs:
           release=$(sed -n 's/^x-gs1-syntax-engine: *&gs1-syntax-engine *"\([^"]*\)".*/\1/p' docker-compose.yml)
           [[ -n $release ]] || { echo "::error::x-gs1-syntax-engine not found in docker-compose.yml"; exit 1; }
           echo "GS1ENCODER_VERSION=$release"
-          echo "EPC_TDS_VERSION=1.4.1"
-          echo "AJV_DIST_VERSION=8.17.1"
           echo "GS1_TESTSUITE_COMMIT=32597c108ac1ecb9e90ce0081bb3a16e5a61e616"
           echo "GS1_WEBVOC_COMMIT=f8f407bf717233c871dca2f62f4e45b0940e8cad"   # GS1 Web Vocabulary 1.16
           echo "COMPOSE_VERSION=v2.29.7"
+          # its SHA-256, as GitHub's release lists it (docker-compose-linux-x86_64.sha256)
+          echo "COMPOSE_SHA256=383ce6698cd5d5bbf958d2c8489ed75094e34a77d340404d9f32c4ae9e12baf0"
           echo "NGINX_VERSION=1.30.7"
         } >> "$GITHUB_ENV"
 
@@ -89,16 +91,19 @@ runs:
           ~/.cache/dev-tests/se
           ~/.cache/dev-tests/et
           ~/.cache/dev-tests/ajv
-        key: npm-${{ runner.os }}-node24-gs1encoder-${{ env.GS1ENCODER_VERSION }}-epctds-${{ env.EPC_TDS_VERSION }}-ajv-${{ env.AJV_DIST_VERSION }}
+        key: npm-${{ runner.os }}-node24-${{ hashFiles('dev-tests/node/*/package-lock.json') }}
 
     - if: inputs.npm == 'true' && steps.npm-cache.outputs.cache-hit != 'true'
       name: npm packages
       shell: bash
+      # From the lock files of dev-tests/node/: npm ci refuses a package whose sha512 differs from its lock's
+      # integrity, and runs no install script (Documentation/adr/0033-supply-chain.md §2.11)
       run: |
-        mkdir -p "$DEV_TOOLS/se" "$DEV_TOOLS/et" "$DEV_TOOLS/ajv"
-        (cd "$DEV_TOOLS/se" && npm init -y >/dev/null && npm pkg set type=module && npm install --no-fund --no-audit "gs1encoder@$GS1ENCODER_VERSION")
-        (cd "$DEV_TOOLS/et" && npm init -y >/dev/null && npm install --no-fund --no-audit "epc-tds@$EPC_TDS_VERSION")
-        (cd "$DEV_TOOLS/ajv" && npm init -y >/dev/null && npm install --no-fund --no-audit "ajv-dist@$AJV_DIST_VERSION")
+        for tool in se et ajv; do
+          rm -rf "${DEV_TOOLS:?}/$tool" && mkdir -p "$DEV_TOOLS/$tool"
+          cp "dev-tests/node/$tool/package.json" "dev-tests/node/$tool/package-lock.json" "$DEV_TOOLS/$tool/"
+          (cd "$DEV_TOOLS/$tool" && npm ci --ignore-scripts --no-fund --no-audit)
+        done
 
     - if: inputs.npm == 'true'
       shell: bash
@@ -182,5 +187,6 @@ runs:
         mkdir -p "$DEV_TOOLS/bin"
         curl -fsSL -o "$DEV_TOOLS/bin/docker-compose" \
           "https://github.com/docker/compose/releases/download/$COMPOSE_VERSION/docker-compose-linux-x86_64"
+        echo "$COMPOSE_SHA256  $DEV_TOOLS/bin/docker-compose" | sha256sum -c --quiet
         chmod +x "$DEV_TOOLS/bin/docker-compose"
         echo "COMPOSE_BIN=$DEV_TOOLS/bin/docker-compose" >> "$GITHUB_ENV"

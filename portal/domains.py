@@ -29,6 +29,8 @@ the installer runs every 5 minutes, into the collection "domain_hosts" (one docu
 failed, "checkedAt", "attempts", "nextAttemptAt", "error" nginx or certificate, "certificateUntil") and the setting
 "domains.hostRun" ({"at", "ok"}); the portal only reads them (certificate(), host_run()).
 """
+import logging
+import os
 import re
 import secrets
 from datetime import timedelta
@@ -53,9 +55,38 @@ STEM_SEGMENT = re.compile(r"^[A-Za-z0-9._~-]{1,40}$")
 # (frontend_proxy_server/nginx.conf: /api…, /swaggerui…, /portal/, /home/) or that the resolver answers itself
 # (/.well-known/), so that codes printed under it would never resolve (ADR 0045)
 RESERVED_STEM = re.compile(r"^(?:api|swaggerui)|^(?:portal|home|\.well-known)$", re.IGNORECASE)
+log = logging.getLogger("portal")
+
+
+def whole_setting(name: str, default: int, low: int, high: int, unit: str = "") -> int:
+    """A whole number from the environment (ADR 0035 §2.6, ADR 0036 §2.5): empty for the default; outside low..high,
+    or not a whole number, the default with a warning."""
+    text = (os.environ.get(name, "") or "").strip()
+    if not text:
+        return default
+    try:
+        value = int(text)
+    except ValueError:
+        value = None
+    if value is None or not low <= value <= high:
+        log.warning("%s must be a whole number%s from %d to %d; %d apply", name, unit, low, high, default)
+        return default
+    return value
+
+
+def days_setting(name: str, default: int, low: int, high: int) -> int:
+    """A number of days from the environment (ADR 0035 §2.6): whole_setting() in days."""
+    return whole_setting(name, default, low, high, " of days")
+
+
 RECHECK = timedelta(days=1)
-PENDING = timedelta(days=7)                # an unverified claim is deleted this long after it was made
-LAPSE = timedelta(days=7)                  # a verified domain whose record is missing this long is lapsed
+# an unverified claim is deleted this long after it was made
+PENDING = timedelta(days=days_setting("PORTAL_DOMAIN_CLAIM_DAYS", 7, 1, 90))
+# a verified domain (or a DNS proof of single sign-on) whose record is missing this long is lapsed
+LAPSE = timedelta(days=days_setting("PORTAL_DOMAIN_LAPSE_DAYS", 7, 2, 90))
+# a server administrator's approval, or a proof of the upgrade, of a single sign-on domain lapses this long after it
+# was given, unless the domain's record is found first (it then becomes a DNS proof) or it is approved again
+APPROVAL = timedelta(days=days_setting("PORTAL_SSO_APPROVAL_DAYS", 365, 30, 3650))
 REDIRECTS = (301, 302, 307, 308)
 TIMEOUT = 10
 HOST_RUN_LATE = timedelta(minutes=15)      # the server's task runs every 5 minutes; three missed runs: a warning
@@ -391,6 +422,25 @@ def upgrade(now=None) -> int:
             _col().delete_one({"_id": doc["_id"], "verified": {"$ne": True}})
         changed += 1
     return changed
+
+
+def retire_refused_stems() -> list[dict]:
+    """Stems saved before clean_stem() refused them (ADR 0045 §2.5): a first segment the installation's proxy gives to
+    something other than the resolver (/portal, /api…, /home …), so a code printed under it never reached the resolver.
+    Each is removed, and labels made from then on carry the domain alone, which the resolver answers (it removes a stem
+    only from a path that starts with it). ADR 0045 §2.7, F-027's residual (3). Idempotent; returns [{"name", "tenant",
+    "stem"}] of the domains this call changed (replicas running it together change, and report, each one once)."""
+    retired = []
+    for doc in _col().find({"stem": {"$nin": ["", None]}}):
+        stem = doc.get("stem")
+        try:
+            clean_stem(stem)
+            continue
+        except UserError:
+            pass
+        if _col().update_one({"_id": doc["_id"], "stem": stem}, {"$set": {"stem": ""}}).modified_count:
+            retired.append({"name": name_of(doc), "tenant": doc.get("tenant"), "stem": stem})
+    return retired
 
 
 def probe(url: str) -> requests.Response:

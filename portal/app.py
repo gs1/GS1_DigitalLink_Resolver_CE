@@ -14,6 +14,7 @@ the front end renders them in the user's language from static/i18n.js.
 import base64
 import csv
 import io
+import itertools
 import json
 import logging
 import math
@@ -21,7 +22,7 @@ import os
 import re
 import secrets
 import time
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 from urllib.parse import urlsplit
@@ -34,6 +35,7 @@ import gs1
 import jobs
 import journal
 import label
+import legacy
 import linear
 import apikeys
 import bodies
@@ -56,6 +58,7 @@ import overview
 import privacy
 import about
 import requestlog
+import revision
 import resolution
 import safety
 import sheet
@@ -106,7 +109,11 @@ FAILURE_PAUSE = 0.5         # every wrong password is answered after at least th
 # Password recovery requests in the same window (Documentation/adr/0004-e-mail.md, section 3.5): per user name or
 # address typed, per browser address; invalid single-use links per browser address.
 RECOVERY_PER_LOGIN = 3
-NAME_REFUSALS = 5               # user names already taken an organisation's administrator may try in LOCKOUT_SECONDS (ADR 0036)
+# User names already taken an organisation's administrator may try in LOCKOUT_SECONDS, and names held by other
+# organisations he may try in NAME_REFUSALS_DAY_SECONDS (ADR 0036 §2.2, §2.5)
+NAME_REFUSALS = domains.whole_setting("PORTAL_NAME_REFUSALS", 5, 1, 50)
+NAME_REFUSALS_DAY = domains.whole_setting("PORTAL_NAME_REFUSALS_DAY", 20, 1, 500)
+NAME_REFUSALS_DAY_SECONDS = 24 * 3600
 RECOVERY_PER_ADDRESS = 10
 BAD_LINKS_PER_ADDRESS = 10
 RECOVERY_SECONDS = 0.5      # every recovery answer takes at least this long, whether or not an account matched
@@ -172,6 +179,12 @@ def _bootstrap_admin() -> None:
         log.warning("PORTAL_ADMIN_PASSWORD is shorter than %d characters: first user not created.",
                     users.MIN_PASSWORD_LENGTH)
         return
+    if not example_secrets.development() and example_secrets.in_use(["PORTAL_ADMIN_PASSWORD"]):
+        # the example of .env.example is known to everyone (ADR 0062): the installer writes a password of its own
+        log.warning("PORTAL_ADMIN_PASSWORD holds the example password of .env.example while FQDN is %s: first user not "
+                    "created; set a password of your own in .env (Documentation/adr/0062-example-secrets-watched.md).",
+                    os.environ.get("FQDN", "").strip())
+        return
     try:
         users.set_password(username, password)
         audit.info("user=%s action=bootstrap", username)
@@ -236,6 +249,8 @@ def refused_upstream(code: str, status: int, body, **params) -> UpstreamError:
     it (ADR 0027, F-009): nothing of the call was written, and the user can open the record again and repeat."""
     if status == 409:
         return UpstreamError("upstream.conflict", 409, body)
+    if status == 412:            # an If-Match / If-None-Match of the save no longer held (ADR 0058)
+        return UpstreamError("record.changed", 412, body)
     return UpstreamError(code, 502, body, **params)
 
 
@@ -651,11 +666,11 @@ def on_upstream_error(err):
 
 
 # --------------------------------------------------------------------------- resolver API client
-def resolver(method: str, path: str, payload=None) -> tuple[int, object]:
-    """One call to the data entry API with the bearer token: (HTTP status, decoded JSON body).
-    Raises UpstreamError when the API cannot be reached or refuses the token.
+def resolver(method: str, path: str, payload=None, headers: dict | None = None) -> tuple[int, object]:
+    """One call to the data entry API with the bearer token: (HTTP status, decoded JSON body). headers: more headers
+    (the preconditions of a write, ADR 0058). Raises UpstreamError when the API cannot be reached or refuses the token.
     """
-    headers = {"Authorization": f"Bearer {SESSION_TOKEN}", "Accept": "application/json"}
+    headers = {**(headers or {}), "Authorization": f"Bearer {SESSION_TOKEN}", "Accept": "application/json"}
     try:
         r = requests.request(method, DATA_ENTRY_URL + path, headers=headers,
                              json=payload, timeout=UPSTREAM_TIMEOUT)
@@ -690,6 +705,19 @@ def find_entry(entries: list[dict], qualifiers: list) -> dict | None:
     return None
 
 
+# The other records a message names (default.sharedMismatch): the first ones, then how many more (F-014, ADR 0064 §3)
+SHOWN_ENTRIES = 10
+
+
+def describe_entries(entries, total: int | None = None) -> list[dict]:
+    """The first SHOWN_ENTRIES of entries described (describe_entry()), then {"kind": "more", "value": the number
+    of the others} when there are more; total is the number of entries when entries holds only the first ones."""
+    entries = list(entries)
+    total = len(entries) if total is None else total
+    shown = [describe_entry(e) for e in entries[:SHOWN_ENTRIES]]
+    return shown + ([{"kind": "more", "value": total - len(shown)}] if total > len(shown) else [])
+
+
 def describe_entry(entry: dict) -> dict:
     """Language-neutral description of an entry: {"kind": "product"} without qualifiers,
     {"kind": "qualified", "qualifiers": [[AI, value], …], "path": "/10/L1"} for a qualifier set the
@@ -705,6 +733,40 @@ def describe_entry(entry: dict) -> dict:
                 "path": gs1.qualifier_path(pairs, encode=False),
                 "informative": [list(p) for p in gs1.pairs_from(entry.get("informativeQualifiers"))]}
     return {"kind": "other", "value": "".join(f"({q}){v}" for q, v in pairs)}
+
+
+# --------------------------------------------------------------------------- a record's revision (ADR 0058)
+def request_precondition() -> tuple[list[str] | None, list[str] | None] | None:
+    """The If-Match and If-None-Match headers of a save or delete of the editor or the tenant API, None when the
+    request has neither (the save then behaves as before: the last save wins)."""
+    tags = revision.tags(request.headers.get("If-Match")), revision.tags(request.headers.get("If-None-Match"))
+    return tags if tags != (None, None) else None
+
+
+def precondition_headers(precondition) -> dict:
+    """The headers that pass a request's preconditions on to the data entry API, which checks them again inside its
+    conditional write (one atomic step)."""
+    if not precondition:
+        return {}
+    quoted = lambda tags: ", ".join(t if t == "*" else f'"{t}"' for t in tags)
+    out = {}
+    if precondition[0] is not None:
+        out["If-Match"] = quoted(precondition[0])
+    if precondition[1] is not None:
+        out["If-None-Match"] = quoted(precondition[1])
+    return out
+
+
+def check_precondition(precondition, entry: dict | None) -> None:
+    """UpstreamError record.changed (412) when the preconditions do not hold for the record as the portal has just
+    read it (entry None: it does not exist): no journal entry and no call for a save already out of date."""
+    if precondition and revision.problem(entry, *precondition):
+        raise UpstreamError("record.changed", 412, f"revision {revision.of(entry)}")
+
+
+def with_etag(response, status: int, value: str | None):
+    """A JSON answer with the record's revision as its ETag header (none when the record does not exist)."""
+    return (response, status, {"ETag": f'"{value}"'}) if value else (response, status)
 
 
 def is_success(status: int, body) -> bool:
@@ -1244,7 +1306,8 @@ def login():
 
 def new_session_id(username: str, via: str) -> str:
     """A new session record of the user (sessions.py); its id goes into the cookie."""
-    return sessions.open_record(username, via, SESSION_IDLE_MINUTES * 60, SESSION_MAX_HOURS * 3600)
+    return sessions.open_record(username, via, SESSION_IDLE_MINUTES * 60, SESSION_MAX_HOURS * 3600,
+                                request.headers.get("User-Agent"))
 
 
 def open_session(username: str, language, detail: str, via: str) -> None:
@@ -1310,6 +1373,43 @@ def change_password():
     log_event("password-change", tenant=g.account_tenant)
     notify.send(g.user, "password-changed", when=notify.now_text())
     return message("password.changed")
+
+
+# --------------------------------------------------------------------------- one's own sessions (ADR 0066)
+def session_row(row: dict) -> dict:
+    """A session of the list as the page receives it (dates in ISO 8601, UTC)."""
+    return {**row, "created": store.iso(row["created"]), "seen": store.iso(row["seen"])}
+
+
+@app.get("/portal/api/sessions")
+@require_login
+def list_sessions():
+    """The signed-in user's open sessions (sessions.list_user), this browser's marked current."""
+    return jsonify(sessions=[session_row(row) for row in sessions.list_user(g.user, session.get(sessions.COOKIE_KEY))])
+
+
+@app.delete("/portal/api/sessions/<ref>")
+@require_login
+def end_session(ref):
+    """Ends one of the signed-in user's other sessions, named as on the list: every copy of its cookie stops
+    working. This browser's own session is ended by signing out."""
+    if sessions.REF_PATTERN.fullmatch(ref) and sessions.ref(session.get(sessions.COOKIE_KEY)) == ref:
+        return message("sessions.isCurrent", 400)
+    if not sessions.end_ref(g.user, ref, keep=session.get(sessions.COOKIE_KEY)):
+        return message("sessions.unknown", 404)
+    audit.info("user=%s action=sessions-end count=1", g.user)
+    log_event("sessions-end", tenant=g.account_tenant, detail="1")
+    return message("sessions.ended")
+
+
+@app.post("/portal/api/sessions/end-others")
+@require_login
+def end_other_sessions():
+    """Signs the user out everywhere but in this browser: every other session of the account ends."""
+    count = sessions.end_user(g.user, keep=session.get(sessions.COOKIE_KEY))
+    audit.info("user=%s action=sessions-end count=%d", g.user, count)
+    log_event("sessions-end", tenant=g.account_tenant, detail=str(count))
+    return message("sessions.endedOthers", 200, params={"count": count}, count=count)
 
 
 # --------------------------------------------------------------------------- e-mail: recovery and links
@@ -1600,6 +1700,8 @@ def get_record():
                                 for e in entries),
         "defaultLinkType": default,
         "description": "", "links": [], "landingPage": False,
+        # the record's revision (ADR 0058): sent back with the save and the delete as If-Match
+        "revision": revision.of(target),
     }
     if target:
         shown, landing, own_default = gs1.record_view(target.get("links") or [], default)
@@ -1612,26 +1714,35 @@ def get_record():
             "title": "" if gs1.is_default_title(l.get("linktype"), l.get("title") or "") else l.get("title") or "",
             "hreflang": l.get("hreflang") or ["pt"], "context": l.get("context") or [],
         } for l in shown]
-    return jsonify(result)
+    return with_etag(jsonify(result), 200, result["revision"])
 
 
 @app.post("/portal/api/record")
 @require_login
 @role_required("editor")
 def save_record():
-    """Creates or replaces a record from the editor (editor role, within the user's prefixes)."""
+    """Creates or replaces a record from the editor (editor role, within the user's prefixes). If-Match /
+    If-None-Match: * make the save conditional on the record as the editor read it (ADR 0058); the answer gives the
+    record's new revision."""
     data = request.get_json(silent=True) or {}
     anchor, pairs, doc = build_document(data)
     check_access(anchor)
+    precondition = request_precondition()
     uri = gs1.digital_link(link_base(anchor), anchor,
                            gs1.join_informative(pairs, gs1.pairs_from(doc.get("informativeQualifiers"))))
     key_doc = key_record_document(anchor, pairs, doc, data.get("keyRecord"))
+    if key_doc and precondition:         # out of date: refused before the key's own record is written
+        entries, _ = read_entries(anchor)
+        check_precondition(precondition, find_entry(entries, doc.get("qualifiers", [])))
     if key_doc:
         store_record(anchor, [], key_doc)        # first, so the qualified record is never without a default above it
-    created = store_record(anchor, pairs, doc)
+    saved = {}
+    created = store_record(anchor, pairs, doc, precondition, saved)
     code = ("save.createdWithKey" if key_doc else "save.created") if created else ("save.updatedWithKey" if key_doc else "save.updated")
-    return message(code, 201 if created else 200, digitalLink=uri, created=created, keyRecordCreated=bool(key_doc),
-                   warnings=saved_warnings(anchor, pairs, doc))
+    response, status = message(code, 201 if created else 200, digitalLink=uri, created=created,
+                               keyRecordCreated=bool(key_doc), warnings=saved_warnings(anchor, pairs, doc),
+                               revision=saved.get("revision"))
+    return with_etag(response, status, saved.get("revision"))
 
 
 def strict_for(anchor: str) -> bool:
@@ -1704,13 +1815,17 @@ def key_record_document(anchor: str, pairs: list, doc: dict, request_data) -> di
     return key_doc
 
 
-def store_record(anchor: str, pairs: list, doc: dict) -> bool:
+def store_record(anchor: str, pairs: list, doc: dict, precondition=None, saved: dict | None = None) -> bool:
     """Creates or replaces one record (primary key + qualifier set) with the safe call sequence.
-    Returns True when the record was created. Used by the editor and by spreadsheet imports."""
+    Returns True when the record was created. Used by the editor, the tenant API and spreadsheet imports.
+    precondition: the If-Match / If-None-Match of the request (ADR 0058), checked on the record read here, then passed
+    to the data entry API with the record's write; UpstreamError record.changed (412) when they do not hold. saved,
+    when given, receives the record's new revision ("revision")."""
     qualifiers = doc.get("qualifiers", [])
 
     entries, current_default = read_entries(anchor)
     target = find_entry(entries, qualifiers)
+    check_precondition(precondition, target)
     others = [e for e in entries if e is not target]
 
     # Explicit default links (ADR 0011, amendment): a key whose records use them takes this record's default target
@@ -1722,37 +1837,44 @@ def store_record(anchor: str, pairs: list, doc: dict) -> bool:
     if others and doc["defaultLinktype"] == gs1.LANDING_TYPE and current_default != gs1.LANDING_TYPE:
         turn_to_explicit_defaults(anchor, others, current_default)
     elif others and doc["defaultLinktype"] != current_default:
-        raise ValidationError("default.sharedMismatch", linkType=current_default,
-                              entries=[describe_entry(e) for e in others])
+        raise ValidationError("default.sharedMismatch", linkType=current_default, entries=describe_entries(others))
 
     # Case 1: new key, or new batch/lot on an existing GTIN → POST /new (upsert appends the entry)
     if target is None:
         with journal_first(anchor, pairs, doc, "create"):
-            status, body = resolver("POST", "/new", doc)
+            status, body = resolver("POST", "/new", doc, precondition_headers(precondition))
             if not is_success(status, body):
                 raise refused_upstream("upstream.createRejected", status, body)
+            note_revision(saved, body)
         audit.info("user=%s action=create anchor=%s%s links=%d",
                    g.user, anchor, gs1.qualifier_path(pairs), len(doc["links"]))
         return True
 
-    # Case 2: existing entry → PUT (merge on linktype+hreflang+context), then a partial DELETE of the
-    # links the user removed. In this order the product is never left without a target.
+    # Case 2: existing entry → one PUT: the links sent merged on linktype+hreflang+context, the links the user removed
+    # named in removeLinks and taken out in the same write (ADR 0059), so a save is never half applied and the product
+    # is never left without a target. A data entry API that does not count them (removedLinks) did not remove them.
     new_keys = {gs1.link_key(l) for l in doc["links"]}
     removed = [{"linktype": l["linktype"], "hreflang": l.get("hreflang") or [],
                 "context": l.get("context") or []}
                for l in target.get("links", []) if gs1.link_key(l) not in new_keys]
     with journal_first(anchor, pairs, doc, "update"):
-        status, body = resolver("PUT", anchor, doc)
+        status, body = resolver("PUT", anchor, {**doc, "removeLinks": removed} if removed else doc,
+                                precondition_headers(precondition))
         if not is_success(status, body):
             raise refused_upstream("upstream.updateRejected", status, body)
-        if removed:
-            status, body = resolver("DELETE", anchor, {"qualifiers": qualifiers, "links": removed})
-            if not is_success(status, body):
-                raise UpstreamError("upstream.partialUpdate", 502, body, count=len(removed))
+        note_revision(saved, body)
+        if removed and not (isinstance(body, dict) and "removedLinks" in body):
+            raise UpstreamError("upstream.partialUpdate", 502, body, count=len(removed))
 
     audit.info("user=%s action=update anchor=%s%s links=%d removed=%d",
                g.user, anchor, gs1.qualifier_path(pairs), len(doc["links"]), len(removed))
     return False
+
+
+def note_revision(saved: dict | None, body) -> None:
+    """Keeps the record's revision a write of the data entry API answered (ADR 0058) in saved, when asked."""
+    if saved is not None and isinstance(body, dict) and "revision" in body:
+        saved["revision"] = body["revision"]
 
 
 def turn_to_explicit_defaults(anchor: str, entries: list[dict], key_default: str) -> None:
@@ -1787,34 +1909,39 @@ def turn_to_explicit_defaults(anchor: str, entries: list[dict], key_default: str
 @require_login
 @role_required("editor")
 def delete_record():
-    """Deletes one record; the key's other records are not touched (ADR 0023)."""
+    """Deletes one record; the key's other records are not touched (ADR 0023). If-Match makes the delete conditional
+    on the record as the editor read it (ADR 0058)."""
     anchor = request_key(request.args)
     check_access(anchor)
     pairs, _ = request_record(request.args, anchor)
-    remove_record(anchor, pairs)
+    remove_record(anchor, pairs, request_precondition())
     return message("delete.done")
 
 
-def remove_record(anchor: str, pairs: list) -> None:
+def remove_record(anchor: str, pairs: list, precondition=None) -> None:
     """Deletes one record of a key, keeping the others (the editor and the tenant API), with the data entry API's
     record-level delete: one atomic write of the key's document, so the key's other records answer throughout (ADR
     0023; before it the portal deleted the whole key and wrote the others back). ValidationError record.notFound
-    when the key has no record with those qualifiers."""
+    when the key has no record with those qualifiers. precondition: the request's If-Match (ADR 0058), checked here
+    and by the data entry API's write; UpstreamError record.changed (412) when the record is no longer the one read."""
     entries, _ = read_entries(anchor)
     target = find_entry(entries, gs1.qualifier_list(pairs))
+    check_precondition(precondition, target)
     if target is None:
         raise ValidationError("record.notFound")
     with journal_first(anchor, pairs, target, "delete"):
-        delete_one_record(anchor, target.get("qualifiers") or [])
+        delete_one_record(anchor, target.get("qualifiers") or [], precondition)
 
     audit.info("user=%s action=delete anchor=%s%s", g.user, anchor, gs1.qualifier_path(pairs))
 
 
-def delete_one_record(anchor: str, qualifiers: list) -> None:
+def delete_one_record(anchor: str, qualifiers: list, precondition=None) -> None:
     """One record removed by the data entry API (DELETE with removeRecord, ADR 0023), the others kept.
     ValidationError record.notFound when it is already gone; UpstreamError upstream.conflict when the key kept changing
-    under other writers (409), upstream.deleteFailed otherwise."""
-    status, body = resolver("DELETE", anchor, {"removeRecord": True, "qualifiers": qualifiers})
+    under other writers (409), record.changed when the preconditions (ADR 0058) no longer held (412),
+    upstream.deleteFailed otherwise."""
+    status, body = resolver("DELETE", anchor, {"removeRecord": True, "qualifiers": qualifiers},
+                            precondition_headers(precondition))
     if status == 404:
         raise ValidationError("record.notFound")
     if not is_success(status, body):
@@ -2056,6 +2183,12 @@ def _row_of(record: dict, position) -> int:
         return record["rows"][0]
 
 
+def _qualifier_set(qualifiers) -> tuple:
+    """A record's qualifier set in a form that can be looked up: the (AI, value) pairs in any order, as
+    gs1.qualifiers_match() compares them."""
+    return tuple(sorted((k, v) for item in qualifiers or [] for k, v in item.items()))
+
+
 def _same_record(target: dict, doc: dict) -> bool:
     """Whether an imported record equals the one on the resolver (description, default and targets), so the
     preview can show it as unchanged.
@@ -2069,17 +2202,75 @@ def _same_record(target: dict, doc: dict) -> bool:
             and links(target.get("links") or []) == links(doc["links"]))
 
 
+# How many import previews the installation runs at once, every replica together, and how long a preview waits for its
+# turn (F-014, ADR 0064): a preview reads up to 5 000 rows in the web process, so a burst of them would take the
+# portal's processes from everyone else. Each organisation has one preview at a time; a slot older than
+# PREVIEW_HOLD seconds belongs to a process that died.
+PREVIEW_SLOTS = 2
+PREVIEW_WAIT = 10
+PREVIEW_HOLD = 120
+
+
+def preview_slots() -> int:
+    """PORTAL_IMPORT_PREVIEWS, the import previews the installation runs at once; 0 for no limit; PREVIEW_SLOTS when
+    empty, absent or not a whole number."""
+    try:
+        value = int(os.environ.get("PORTAL_IMPORT_PREVIEWS", "").strip() or PREVIEW_SLOTS)
+    except ValueError:
+        value = -1
+    if value < 0:
+        log.warning("PORTAL_IMPORT_PREVIEWS is not a whole number; %d previews at once apply", PREVIEW_SLOTS)
+        return PREVIEW_SLOTS
+    return value
+
+
+@contextmanager
+def preview_turn():
+    """Waits for the organisation's turn and one of the installation's slots for an import preview (locks shared by
+    every replica, store.lock()); import.busy after PREVIEW_WAIT seconds without one."""
+    slots = preview_slots()
+    deadline = time.monotonic() + PREVIEW_WAIT
+    with ExitStack() as held:
+        try:
+            held.enter_context(store.lock(f"import-preview:{g.tenant or '-'}", hold_seconds=PREVIEW_HOLD,
+                                          wait_seconds=PREVIEW_WAIT))
+        except store.LockTimeout:
+            raise ValidationError("import.busy") from None
+        while slots:
+            for slot in range(slots):
+                try:
+                    held.enter_context(store.lock(f"import-preview-slot:{slot}", hold_seconds=PREVIEW_HOLD,
+                                                  wait_seconds=0))
+                    break
+                except store.LockTimeout:
+                    continue
+            else:
+                if time.monotonic() > deadline:
+                    raise ValidationError("import.busy")
+                time.sleep(0.1)
+                continue
+            break
+        yield
+
+
 @app.post("/portal/api/import/preview")
 @require_login
 @role_required("editor")
 def import_preview():
     """Reads a spreadsheet, validates every record with the editor's rules and compares it with the
-    resolver. Nothing is written; the valid records are kept for /import/apply as a prepared job (jobs.py)."""
+    resolver. Nothing is written; the valid records are kept for /import/apply as a prepared job (jobs.py). One
+    preview at a time per organisation, a few at once in the installation (preview_turn())."""
     data = request.get_json(silent=True) or {}
     try:
         content = base64.b64decode(data.get("content") or "", validate=True)
     except ValueError as exc:
         raise ValidationError("import.unreadable") from exc
+    with preview_turn():
+        return _import_preview(data, content)
+
+
+def _import_preview(data: dict, content: bytes):
+    """The preview of import_preview(), in its turn."""
     labels = data.get("labels") or {}
     rows = sheet.read_table(data.get("filename") or "", content)
     parsed, errors = sheet.parse_rows(rows, labels.get("aliases") or {}, labels.get("yes") or [], labels.get("no") or [])
@@ -2168,22 +2359,32 @@ def import_preview():
     explicit |= {c[2] for c in candidates if c[4]["defaultLinktype"] == gs1.LANDING_TYPE}
     # The key's records as they will be after the import (the file's records over the stored ones), for the warnings
     # of ADR 0022, section 2.5
-    after: dict[str, list[dict]] = {}
+    # Each record of a key is looked up by its qualifier set, and each key's records are read once for the warnings
+    # (F-014, ADR 0064): a file of 5 000 records of one key took a minute and a half when every record went through
+    # every other record of its key.
+    after: dict[str, dict[tuple, dict]] = {}
+    stored: dict[str, dict[tuple, dict]] = {}
     for anchor, lines in existing.items():
-        after[anchor] = list(lines)
+        for line in lines:
+            after.setdefault(anchor, {})[_qualifier_set(line.get("qualifiers"))] = line
+            stored.setdefault(anchor, {}).setdefault(_qualifier_set(line.get("qualifiers")), line)
     for _, _, anchor, _, doc, _ in candidates:
-        lines = after.setdefault(anchor, [])
-        lines[:] = [e for e in lines if not gs1.qualifiers_match(e.get("qualifiers"), doc.get("qualifiers", []))] + [doc]
-    strict_keys = {}
+        lines, key = after.setdefault(anchor, {}), _qualifier_set(doc.get("qualifiers", []))
+        lines.pop(key, None)                    # the file's record replaces the stored one, after the others
+        lines[key] = doc
+    strict_keys, key_records = {}, {}
     for item, record, anchor, pairs, doc, informative in candidates:
         if anchor not in strict_keys:
             strict_keys[anchor] = strict_for(anchor)
-        found = safety.check(pairs, informative, doc["links"], after.get(anchor, []), strict_keys[anchor])
+            key_records[anchor] = safety.KeyRecords(after.get(anchor, {}).values())
+        found = safety.check(pairs, informative, doc["links"], key_records[anchor], strict_keys[anchor])
         if found:
             item["warnings"] = found
         entries = existing.get(anchor, [])
-        target = find_entry(entries, doc.get("qualifiers", []))
-        others = [e for e in entries if e is not target]
+        target = stored.get(anchor, {}).get(_qualifier_set(doc.get("qualifiers", [])))
+        # the key's other records: the first ones (the first holds the key's default link) and how many
+        others = list(itertools.islice((e for e in entries if e is not target), SHOWN_ENTRIES))
+        others_total = len(entries) - (target is not None)
         if anchor in explicit and doc["defaultLinktype"] != gs1.LANDING_TYPE:
             doc["links"] = doc["links"] + gs1.explicit_default_links(doc["links"], doc["defaultLinktype"])
             doc["defaultLinktype"] = gs1.LANDING_TYPE
@@ -2197,7 +2398,7 @@ def import_preview():
         elif others and others[0].get("defaultLinktype") != doc["defaultLinktype"]:
             errors.append({"row": record["rows"][0], "code": "default.sharedMismatch",
                            "params": {"linkType": others[0].get("defaultLinktype"),
-                                      "entries": [describe_entry(e) for e in others]}})
+                                      "entries": describe_entries(others, others_total)}})
             item["action"] = "error"
         elif target is None:
             item["action"] = "create"
@@ -2235,7 +2436,8 @@ def import_preview():
     # the account that prepared it: the worker writes only while it is still this account, able to (F-024, ADR 0041)
     token = jobs.create("import", g.user, "prepared", len(plan), plan=_storable_plan(plan),
                         keyRecords=_storable_plan(key_records.values()), results=[],
-                        tenant=g.account_tenant, accountCreated=(users.get(g.user) or {}).get("created"))
+                        tenant=g.account_tenant, accountCreated=(users.get(g.user) or {}).get("created"),
+                        accountUid=(users.get(g.user) or {}).get("uid"))
     counts = {action: sum(1 for i in report if i["action"] == action)
               for action in ("create", "update", "unchanged", "error")}
     errors.sort(key=lambda e: e["row"])
@@ -2254,12 +2456,15 @@ def _storable_plan(plan) -> list[dict]:
 
 def import_refusal(job: dict, account: dict | None) -> str | None:
     """Why the account of a queued import may no longer write its records (ADR 0041), or None: "removed" (no
-    account), "replaced" (an account of the same name made after the preview, or of another organisation),
+    account), "replaced" (an account of the same name made after the preview, or of another organisation: another
+    uid, or for accounts made before uids another creation date), "sessions" (the session that applied it was ended
+    other than by signing out: a new password, a reset, signing out elsewhere; ADR 0041 §2.4),
     "disabled", "organisation" (its organisation disabled or removed) or "role" (below editor). Jobs prepared
     before the job kept the account's organisation and date are compared on what they have."""
     if account is None:
         return "removed"
-    if ("accountCreated" in job and account.get("created") != job["accountCreated"]
+    if ("accountUid" in job and account.get("uid") != job["accountUid"]
+            or "accountCreated" in job and account.get("created") != job["accountCreated"]
             or "tenant" in job and account.get("tenant") != job["tenant"]):
         return "replaced"
     if account.get("disabled"):
@@ -2268,6 +2473,8 @@ def import_refusal(job: dict, account: dict | None) -> str | None:
         return "organisation"
     if users.ROLES.index(account.get("role", "reader")) < users.ROLES.index("editor"):
         return "role"
+    if sessions.ended(account.get("sessionsEnded"), job.get("session"), job.get("appliedAt")):
+        return "sessions"
     return None
 
 
@@ -2299,6 +2506,8 @@ def run_import_job(job: dict, reporter: "jobs.Reporter") -> None:
         trail = job["tenant"] if "tenant" in job else (account or {}).get("tenant")
         log_event("import-refused", tenant=trail, actor_tenant=trail, user=user, detail=detail)
         reporter.give_up("import.accountChanged")
+        if account is not None:                         # the user told by e-mail (ADR 0041 §2.4)
+            notify.send(user, "import-stopped", **counts, left=len(plan) - len(results))
 
     with app.test_request_context():
         for index in range(len(results), len(plan)):
@@ -2352,7 +2561,10 @@ def import_apply():
     if data.get("createKeyRecords") and job.get("keyRecords"):
         # the keys' own records go first (section 2.5.9: a default link above every qualified record)
         plan = job["keyRecords"] + plan
-    queued = jobs.queue_prepared(token, g.user, plan=plan, total=len(plan))
+    # the session that applied it: ended other than by signing out, the import stops (ADR 0041 §2.4)
+    sid = session.get(sessions.COOKIE_KEY)
+    queued = jobs.queue_prepared(token, g.user, plan=plan, total=len(plan), session=sessions.digest(sid) if sid else None,
+                                 appliedAt=store.now())
     if not queued:                                      # applied (or expired) by another request meanwhile
         raise ValidationError("import.alreadyApplied" if jobs.get(token, g.user, "import") else "import.expired")
     worker.wake()
@@ -2409,6 +2621,8 @@ def _save_last_full_check(tenant: str | None, value: dict) -> None:
 
 
 MAX_CHECK_URLS = 5000
+LINK_START_WAIT = 5            # seconds a start waits for another start of the organisation (ADR 0060 §5)
+LINK_START_HOLD = 30           # a start's lock older than this belongs to a process that died
 
 
 @app.post("/portal/api/links/check")
@@ -2417,8 +2631,19 @@ MAX_CHECK_URLS = 5000
 def check_links():
     """Checks the few targets of one record (editor); answers when all are done."""
     urls = [u for u in (request.get_json(silent=True) or {}).get("urls") or [] if isinstance(u, str)][:MAX_LINKS]
+    _reserve_link_checks(len(set(urls)))
     results = linkcheck.check_many(urls)
     return jsonify({"results": [results[u] for u in dict.fromkeys(urls) if u in results]})
+
+
+def _reserve_link_checks(count: int) -> None:
+    """Counts the addresses of a check against the organisation's day (ADR 0060); ValidationError linkcheck.budget
+    {max, left} when they do not fit."""
+    try:
+        linkcheck.reserve(g.tenant, count)
+    except linkcheck.OverBudget as exc:
+        audit.info("user=%s action=linkcheck-refused reason=budget urls=%d left=%d", g.user, count, exc.left)
+        raise ValidationError("linkcheck.budget", max=exc.limit, left=exc.left) from None
 
 
 def run_link_job(job: dict, reporter: "jobs.Reporter") -> None:
@@ -2482,11 +2707,19 @@ def start_link_job():
         scope = "list"
     if len(urls) > MAX_CHECK_URLS:
         raise ValidationError("linkcheck.tooMany", max=MAX_CHECK_URLS)
-    if jobs.active("linkcheck", tenant=g.tenant):         # one check at a time per organisation (ADR 0029)
-        raise ValidationError("linkcheck.busy")
-    # addresses contain "." and are values, not field names
-    token = jobs.create("linkcheck", g.user, "queued", len(urls), scope=scope, tenant=g.tenant,
-                        urls=[{"url": url, "records": keys} for url, keys in urls.items()])
+    # One check at a time per organisation (ADR 0029): the test and the job's creation under one lock shared by every
+    # replica, so that two starts at once cannot both pass it (ADR 0060 §5); a lock still taken after
+    # LINK_START_WAIT seconds is another start of the organisation under way
+    try:
+        with store.lock(f"linkcheck-start:{g.tenant or '-'}", hold_seconds=LINK_START_HOLD, wait_seconds=LINK_START_WAIT):
+            if jobs.active("linkcheck", tenant=g.tenant):
+                raise ValidationError("linkcheck.busy")
+            _reserve_link_checks(len(urls))
+            # addresses contain "." and are values, not field names
+            token = jobs.create("linkcheck", g.user, "queued", len(urls), scope=scope, tenant=g.tenant,
+                                urls=[{"url": url, "records": keys} for url, keys in urls.items()])
+    except store.LockTimeout:
+        raise ValidationError("linkcheck.busy") from None
     worker.wake()
     return jsonify({"token": token, "total": len(urls)}), 202
 
@@ -2576,12 +2809,31 @@ def list_users():
 
 
 class NameLimit(Exception):
-    """Too many user names already taken were tried (name_refusals_counted()): 429 users.nameLimit."""
+    """Too many user names already taken were tried (name_refusals_counted()): 429 users.nameLimit, or
+    users.nameLimitDay with the hours until the oldest refusal of the day leaves the window."""
+
+    def __init__(self, hours: int = 0):
+        super().__init__(hours)
+        self.hours = hours
 
 
 @app.errorhandler(NameLimit)
-def name_limit(_exc):
+def name_limit(exc):
+    if exc.hours:
+        return message("users.nameLimitDay", 429, params={"hours": exc.hours})
     return message("users.nameLimit", 429, params={"minutes": LOCKOUT_SECONDS // 60})
+
+
+def name_refusals_today(admin: str) -> int:
+    """Hours until an organisation's administrator may try a name again when he has met NAME_REFUSALS_DAY refusals
+    for names held by other organisations in NAME_REFUSALS_DAY_SECONDS (counted from the operator's audit trail,
+    user-create-refused, which is kept longer than a day); 0 below the limit (ADR 0036 §2.5)."""
+    since = store.now() - timedelta(seconds=NAME_REFUSALS_DAY_SECONDS)
+    found = journal.refusals_since(admin, "user-create-refused", since, NAME_REFUSALS_DAY)
+    if len(found) < NAME_REFUSALS_DAY:
+        return 0
+    left = NAME_REFUSALS_DAY_SECONDS - (store.now() - found[-1]).total_seconds()
+    return max(1, math.ceil(left / 3600))
 
 
 @contextmanager
@@ -2590,7 +2842,9 @@ def name_refusals_counted(username: str):
     installation's sign-in names, so "already exists" may name an account of another organisation. Such refusals are
     counted per administrator: after NAME_REFUSALS in LOCKOUT_SECONDS no user is created (users.nameLimit, 429) until
     the oldest leaves the window, so that names cannot be tried in bulk; a refusal for a name held outside the
-    administrator's organisation goes into the operator's audit trail. Server administrators see every user."""
+    administrator's organisation goes into the operator's audit trail, and after NAME_REFUSALS_DAY of those in a day
+    no user is created either (users.nameLimitDay), so that names cannot be tried slowly. Server administrators see
+    every user."""
     if g.server_admin:
         yield
         return
@@ -2598,6 +2852,10 @@ def name_refusals_counted(username: str):
     if throttle.over(key, NAME_REFUSALS):
         audit.info("user=%s action=user-create-refused target=%s reason=limit", g.user, username)
         raise NameLimit()
+    hours = name_refusals_today(g.user)
+    if hours:
+        audit.info("user=%s action=user-create-refused target=%s reason=day-limit", g.user, username)
+        raise NameLimit(hours)
     try:
         yield
     except users.UserError as exc:
@@ -2781,17 +3039,42 @@ def recheck_domains() -> int:
     now = store.now()
     lapsed = [(d.get("tenant"), d["_id"], d.get("seenAt") or d.get("verifiedAt"), "")
               for d in domains.recheck_all(now)]
-    lapsed += [(p["tenant"], p["domain"], p["seen"], "sso ") for p in sso.recheck_proofs(now)]
+    lapsed += [(p["tenant"], p["domain"], p["seen"], "sso " if p["how"] == "dns" else "sso-approval ")
+               for p in sso.recheck_proofs(now)]
     for tenant, name, seen, kind in lapsed:
         seen_text = (store.iso(seen) or "-").replace("T", " ")[:16]
         with app.test_request_context():
             g.tenants = tenants.load()
+            if kind == "sso-approval ":         # an approval or a proof of the upgrade, given too long ago (§2.7)
+                log_event("domain-lapsed", tenant=tenant, actor_tenant=tenant, user="-",
+                          detail=f"sso {name} approval of {seen_text} lapsed after {domains.APPROVAL.days} days")
+                for user in monitor.recipients(tenant):
+                    notify.send(user, "alert-approval-lapsed", domain=name, record=f"{domains.TXT_NAME}.{name}",
+                                days=domains.APPROVAL.days, at=seen_text + " UTC")
+                continue
             log_event("domain-lapsed", tenant=tenant, actor_tenant=tenant, user="-",
                       detail=f"{kind}{name} record missing since {seen_text}")
             for user in monitor.recipients(tenant):
                 notify.send(user, "alert-domain-lapsed", domain=name, record=f"{domains.TXT_NAME}.{name}",
                             days=domains.LAPSE.days, seen=seen_text + " UTC")
     return len(lapsed)
+
+
+def retire_refused_stems() -> int:
+    """Housekeeping of the worker (hourly): a domain's stem saved before the rule refused it (ADR 0045 §2.7, F-027's
+    residual (3)) is removed, journalled in its scope's trail (domain-update, by "-") and logged; labels made from
+    then on carry the domain alone. Returns how many were removed."""
+    retired = domains.retire_refused_stems()
+    for item in retired:
+        log.warning("Domains: the stem %s of %s was removed: the installation's proxy gives that path to something "
+                    "other than the resolver, so codes printed under it never resolved; new labels carry the domain "
+                    "alone (Documentation/adr/0045-organisation-domains-resolver-only.md).", item["stem"], item["name"])
+        with app.test_request_context():
+            g.tenants = tenants.load()
+            log_event("domain-update", tenant=item["tenant"], actor_tenant=item["tenant"], user="-",
+                      detail=f'{item["name"]} stem={item["stem"]} removed: refused since ADR 0045, its codes never '
+                             f'reached the resolver')
+    return len(retired)
 
 
 # --------------------------------------------------------------------------- tenants (server administrators)
@@ -3079,6 +3362,50 @@ def gcp_lookup():
     return jsonify(found if found else {"table": None})
 
 
+@app.post("/portal/api/legacy-records")
+@require_login
+@server_admin_required
+def legacy_records():
+    """Records outside the rules (Documentation/adr/0056-records-outside-the-rules.md): what the resolver holds under
+    an anchor or with a target the data entry API now refuses (findings U-004 and U-003), read from GET
+    /summary?links=true across the installation. format "json" (default): the counts and the rows; "csv" or "xlsx":
+    the file, with the labels the browser sends in the user's language, a journal event legacy-export. Changes
+    nothing. Not during support access: the report is the whole installation's."""
+    if g.support:
+        return message("access.serverAdmin", 403)
+    data = request.get_json(silent=True) or {}
+    fmt = data.get("format") or "json"
+    if fmt not in ("json", "csv", "xlsx"):
+        raise ValidationError("legacy.format")
+    status, body = resolver("GET", "/summary?links=true")
+    if status == 404:
+        lines = []
+    elif status != 200 or not isinstance(body, dict):
+        raise UpstreamError("upstream.readFailed", 502, body)
+    else:
+        lines = body.get("data") or []
+    found = legacy.rows(lines, tenants.load(), targets.hosts(None)["hosts"])
+    numbers = legacy.counts(found)
+    if fmt == "json":
+        return jsonify({**numbers, "rows": found[:legacy.SCREEN_ROWS]})
+    refused = export_refused(len(found))
+    if refused:
+        return refused
+    labels = data.get("labels") if isinstance(data.get("labels"), dict) else {}
+    labels = {str(k): str(v) for k, v in labels.items()}
+    audit.info("user=%s action=legacy-export format=%s anchors=%d targets=%d", g.user, fmt, numbers["anchors"],
+               numbers["targets"])
+    log_event("legacy-export", tenant=None, detail=f'{fmt} anchors={numbers["anchors"]} targets={numbers["targets"]}')
+    stamp = time.strftime("%Y%m%d-%H%M")
+    if fmt == "csv":
+        out, mime = legacy.write_csv(found, labels), "text/csv; charset=utf-8"
+    else:
+        out, mime = legacy.write_xlsx(found, labels), \
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    return Response(out, mimetype=mime, headers={
+        "Content-Disposition": f'attachment; filename="records-outside-the-rules-{stamp}.{fmt}"'})
+
+
 @app.get("/portal/api/alerts")
 @require_login
 @admin_required
@@ -3223,7 +3550,7 @@ def audit_csv():
 
 # --------------------------------------------------------------------------- request log (ADR 0006)
 REQUEST_CSV_COLUMNS = ["at", "method", "form", "epc", "key", "value", "qualifiers", "attributes", "linkType", "status",
-                       "outcome", "level", "target", "ms", "language", "device", "referrer", "country", "browser",
+                       "outcome", "level", "notServed", "target", "ms", "language", "device", "referrer", "country", "browser",
                        "region", "city", "latitude", "longitude", "path"]
 
 
@@ -3278,7 +3605,7 @@ def list_requests():
     try:
         found = requestlog.list_events(request.args, scope, organisations=g.tenants if whole else None)
     except PyMongoError as exc:
-        return _log_unavailable(exc)
+        return _log_unavailable(exc)                # log only: a fixed message answers
     return jsonify(**found, days=requestlog.days_for(g.tenant, g.tenants), whole=whole)
 
 
@@ -3293,7 +3620,7 @@ def request_places():
     try:
         found = requestlog.places(request.args, scope)
     except PyMongoError as exc:
-        return _log_unavailable(exc)
+        return _log_unavailable(exc)                # log only: a fixed message answers
     return jsonify(**found, whole=whole)
 
 
@@ -3312,7 +3639,7 @@ def requests_csv():
                                        limit=requestlog.MAX_EXPORT if limit is None else min(requestlog.MAX_EXPORT, limit + 1),
                                        organisations=g.tenants if whole else None)
     except PyMongoError as exc:
-        return _log_unavailable(exc)
+        return _log_unavailable(exc)                # log only: a fixed message answers
     refused = export_refused(len(found["events"]))
     if refused:
         return refused
@@ -3342,7 +3669,7 @@ def requests_per_day():
     try:
         return jsonify(days=requestlog.per_day(scope, whole, days), timeZone=str(requestlog.zone()))
     except PyMongoError as exc:
-        return _log_unavailable(exc)
+        return _log_unavailable(exc)                # log only: a fixed message answers
 
 
 def _retention_editable(tenant_id: str | None) -> bool:
@@ -3375,7 +3702,7 @@ def request_retention():
                          for t in managed]
         total = requestlog.space() if server else None
     except PyMongoError as exc:
-        return _log_unavailable(exc)
+        return _log_unavailable(exc)                # log only: a fixed message answers
     limit = requestlog.max_bytes() if server else None
     return jsonify(enabled=bool(requestlog.log_days()), default=requestlog.log_days(), days=whole,
                    max=requestlog.MAX_DAYS, scopeDays=requestlog.days_for(g.tenant, g.tenants),
@@ -3429,7 +3756,7 @@ def tenant_api_calls():
     try:
         return jsonify(**requestlog.list_api_calls(request.args, g.tenant, whole, names, g.tenants), whole=whole)
     except PyMongoError as exc:
-        return _log_unavailable(exc)
+        return _log_unavailable(exc)                # log only: a fixed message answers
 
 
 # --------------------------------------------------------------------------- domains (ADR 0009)
@@ -3936,7 +4263,7 @@ def get_overview():
     try:
         return jsonify(overview_data(request.args.get("days"), organisation=request.args.get("tenant")))
     except PyMongoError as exc:
-        return _log_unavailable(exc)
+        return _log_unavailable(exc)                # log only: a fixed message answers
 
 
 @app.post("/portal/api/overview/export")
@@ -3953,7 +4280,7 @@ def export_overview():
     try:
         found = overview_data(data.get("days"), overview.TOP_EXPORT, organisation=data.get("tenant"))
     except PyMongoError as exc:
-        return _log_unavailable(exc)
+        return _log_unavailable(exc)                # log only: a fixed message answers
     stamp = time.strftime("%Y%m%d-%H%M")
     log_event("overview-export", detail=f'{data.get("format")} days={found["period"]["days"]}')
     if data.get("format") == "csv":
@@ -4125,7 +4452,7 @@ def label_response(anchor: str, args) -> Response:
 JOB_RUNNERS = {"import": run_import_job, "linkcheck": run_link_job, "mail": notify.run_mail_job}
 # What the worker runs about once an hour, outside any job (worker.HOUSEKEEPING_SECONDS)
 HOUSEKEEPING = [notify_expiring_keys, requestlog.aggregate, requestlog.fold_noise, requestlog.apply_retention,
-                requestlog.apply_size_limit, recheck_domains, journal.checkpoint, failcount.journal_closed_hours]
+                requestlog.apply_size_limit, recheck_domains, retire_refused_stems, journal.checkpoint, failcount.journal_closed_hours]
 # What the worker runs every PORTAL_MONITOR_MINUTES (Documentation/adr/0008-monitoring-and-alerts.md)
 MONITORING = [monitor.run]
 MONITOR_SECONDS = monitor.minutes() * 60

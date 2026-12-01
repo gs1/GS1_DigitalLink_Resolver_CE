@@ -13,6 +13,7 @@ import os
 import sys
 import tempfile
 import threading
+from datetime import timedelta
 
 from playwright.sync_api import sync_playwright
 from werkzeug.serving import make_server
@@ -129,6 +130,24 @@ with sync_playwright() as p:
     proof = page.locator(f".domain-card[data-scope='{acme['id']}'] .sso-proof[data-domain='acme.example']")
     check("…proved again: no longer lapsed", "Lapsed" not in proof.inner_text() and proof.locator("button").count() == 0,
           proof.inner_text())
+    def as_approval(**fields):                                             # an approval, ADR 0035 §2.7
+        portal.store.col("sso").update_one({"_id": acme["id"]}, {"$set": {"proofs": [{
+            "domain": "acme.example", "how": "admin", "by": "root", "at": portal.store.now() - timedelta(days=100),
+            **fields}]}})
+        page.reload(); page.wait_for_timeout(1200)
+        return page.locator(f".domain-card[data-scope='{acme['id']}'] .sso-proof[data-domain='acme.example']")
+    proof = as_approval()
+    check("an approval: until when it lasts, and the record that would make it lasting",
+          "Approved until" in proof.inner_text() and "_gs1resolver.acme.example" in proof.inner_text()
+          and proof.locator("button", has_text="Verify").count() == 1, proof.inner_text())
+    proof = as_approval(lapsedAt=portal.store.now())
+    check("…lapsed: its badge and its own message (approve again or publish the record)",
+          proof.locator(".badge-error", has_text="Lapsed").count() == 1 and "The approval of" in proof.inner_text()
+          and "approve it again" in proof.inner_text() and "Approved until" not in proof.inner_text(), proof.inner_text())
+    proof.locator("button", has_text="Verify").click(); page.wait_for_timeout(900)
+    proof = page.locator(f".domain-card[data-scope='{acme['id']}'] .sso-proof[data-domain='acme.example']")
+    check("…verified: a DNS proof, nothing more asked", "proved by DNS" in proof.inner_text()
+          and proof.locator("button").count() == 0 and "Approved until" not in proof.inner_text(), proof.inner_text())
     page.click("#user-button"); page.click("#menu-logout"); page.wait_for_timeout(800)
 
     # Signing in through the provider

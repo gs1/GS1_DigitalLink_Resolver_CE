@@ -166,6 +166,12 @@ TEXTS = {
                   "Para mantê-los funcionando, crie uma chave nova no portal (Chaves de API), coloque-a nesses "
                   "sistemas e revogue a antiga."),
     },
+    "import-stopped": {
+        "en-GB": ("Your import was stopped",
+                  "Hello,\n\nThe spreadsheet import you started in the link management portal was stopped before it finished, because your account changed: its role, organisation or state, or the session you applied it from was ended (a new password, a reset, or signing out elsewhere).\n\nRecords created: {created}\nRecords updated: {updated}\nRecords that failed: {failed}\nRecords not written: {left}\n\nThe records written stay. If you may still change records, open the portal and import the spreadsheet again. If you did not expect this, tell your administrator."),
+        "pt-BR": ("A sua importação foi interrompida",
+                  "Olá,\n\nA importação de planilha que você iniciou no portal de gestão de links foi interrompida antes de terminar, porque a sua conta mudou: o papel, a organização ou a situação, ou a sessão em que você a aplicou foi encerrada (uma senha nova, uma redefinição ou a saída das outras sessões).\n\nCadastros criados: {created}\nCadastros atualizados: {updated}\nCadastros com falha: {failed}\nCadastros não gravados: {left}\n\nOs cadastros gravados continuam. Se você ainda pode alterar cadastros, abra o portal e importe a planilha de novo. Se não esperava por isto, avise o seu administrador."),
+    },
     "import-finished": {
         "en-GB": ("Your import has finished",
                   "Hello,\n\n"
@@ -389,6 +395,30 @@ TEXTS = {
         "pt-BR": ("Resolvido: todas as cadeias da trilha de auditoria estão íntegras",
                   "Olá,\n\nA verificação de {at} encontrou íntegras todas as cadeias da trilha de auditoria do portal de {operator}. Uma cadeia quebrada tinha sido avisada em {since}.\n\nVocê recebe esta mensagem como administrador do servidor; pode desligar os alertas em Opções → E-mail."),
     },
+    "alert-secrets": {
+        "en-GB": ("Alert: an example password of .env.example is in use",
+                  "Hello,\n\nThe installation of {operator} still uses a password of .env.example, which is public (since {since}):\n\n{names}\n\nAnyone who can reach the service may use it. MONGO_URI: on the server, \"sudo scripts/rotate-secrets.sh mongo\" changes MongoDB's root password. PORTAL_ADMIN_PASSWORD: sign in as that user and change the password in Options. You will be reminded every week while one is in use.\n\nYou receive this message as a server administrator; you can switch alerts off in Options → E-mail."),
+        "pt-BR": ("Alerta: uma senha de exemplo do .env.example está em uso",
+                  "Olá,\n\nA instalação de {operator} ainda usa uma senha do .env.example, que é público (desde {since}):\n\n{names}\n\nQualquer pessoa que alcance o serviço pode usá-la. MONGO_URI: no servidor, \"sudo scripts/rotate-secrets.sh mongo\" troca a senha do root do MongoDB. PORTAL_ADMIN_PASSWORD: entre como esse usuário e troque a senha em Opções. Você será lembrado toda semana enquanto uma estiver em uso.\n\nVocê recebe esta mensagem como administrador do servidor; pode desligar os alertas em Opções → E-mail."),
+    },
+    "alert-secrets-ok": {
+        "en-GB": ("Resolved: no example password of .env.example is in use",
+                  "Hello,\n\nThe installation of {operator} no longer uses a password of .env.example. One had been reported on {since}.\n\nYou receive this message as a server administrator; you can switch alerts off in Options → E-mail."),
+        "pt-BR": ("Resolvido: nenhuma senha de exemplo do .env.example está em uso",
+                  "Olá,\n\nA instalação de {operator} não usa mais senhas do .env.example. Uma tinha sido avisada em {since}.\n\nVocê recebe esta mensagem como administrador do servidor; pode desligar os alertas em Opções → E-mail."),
+    },
+    "alert-hostname": {
+        "en-GB": ("Alert: the server's nginx repeats a made-up host name",
+                  "Hello,\n\nAsked for {url} under the made-up host name {forged}, the server of {operator} answered with an address on that name (since {since}):\n\n{location}\n\nA cache or a link in between could then send people to any site. On the server, run the installer again (sudo scripts/install.sh): it rewrites the site so that it always redirects to the installation's own name. You will be reminded every week while this lasts.\n\nYou receive this message as a server administrator; you can switch alerts off in Options → E-mail."),
+        "pt-BR": ("Alerta: o nginx do servidor repete um nome de host inventado",
+                  "Olá,\n\nAo pedir {url} com o nome de host inventado {forged}, o servidor de {operator} respondeu com um endereço nesse nome (desde {since}):\n\n{location}\n\nUm cache ou um link no caminho poderia então mandar as pessoas para qualquer site. No servidor, rode o instalador de novo (sudo scripts/install.sh): ele reescreve o site para que redirecione sempre ao nome da própria instalação. Você será lembrado toda semana enquanto isso durar.\n\nVocê recebe esta mensagem como administrador do servidor; pode desligar os alertas em Opções → E-mail."),
+    },
+    "alert-hostname-ok": {
+        "en-GB": ("Resolved: the server's nginx no longer repeats a made-up host name",
+                  "Hello,\n\nThe server of {operator} now answers a request under a made-up host name with the installation's own name. The problem had been reported on {since}.\n\nYou receive this message as a server administrator; you can switch alerts off in Options → E-mail."),
+        "pt-BR": ("Resolvido: o nginx do servidor não repete mais um nome de host inventado",
+                  "Olá,\n\nO servidor de {operator} agora responde a um pedido com nome de host inventado com o nome da própria instalação. O problema tinha sido avisado em {since}.\n\nVocê recebe esta mensagem como administrador do servidor; pode desligar os alertas em Opções → E-mail."),
+    },
     "alert-settings-stale": {
         "en-GB": ("Alert: the resolver cannot read the portal's settings",
                   "Hello,\n\nSince {since} the resolver of {operator} has not been able to read the portal's settings from the database for longer than its limit (RESOLVER_SETTINGS_MAX_AGE_S; 15 minutes unless set). Until it reads them again it sends no code to another resolver (prefix rules and the resolver of last resort) and shows the item's pages without the organisations' brands; it keeps the domains, the strict mode and the request log's retention it read last.\n\nAddress checked: {url}\n\nOn the server, \"docker compose logs --tail=100 web-service\" shows which settings and why (lines \"not read\"). You will receive a message when it reads them again, and a reminder every 24 hours meanwhile.\n\nYou receive this message as a server administrator; you can switch alerts off in Options → E-mail."),
@@ -414,6 +444,12 @@ TEXTS = {
                   "Se {domain} é um domínio dos seus QR codes, ele continua atendido, mas não é mais oferecido para novas etiquetas. Se ele dá acesso pelo login único, continua dando. Nos dois casos, outra organização desta instalação que comprovar o domínio passa a tê-lo.\n\n"
                   "Se ainda usam o domínio, publique o registro de novo (o valor está em Domínios ou em Login único) e clique em Verificar. Se não o usam mais, remova-o.\n\n"
                   "Você recebe esta mensagem como administrador; pode desligar os alertas em Opções → E-mail."),
+    },
+    "alert-approval-lapsed": {
+        "en-GB": ("Alert: the approval of {domain} for single sign-on has lapsed",
+                  "Hello,\n\nThe approval that lets {domain} sign people in to the portal of {operator} with single sign-on was given on {at}, without a DNS record, and has lapsed after {days} days.\n\nPeople with addresses at {domain} can still sign in. But another organisation of this installation that proves the domain now takes it over.\n\nTo keep the domain, publish the TXT record {record} (Single sign-on shows its value) and click Verify: the proof then lasts as long as the record. A server administrator can also approve the domain again. If you no longer use it, remove it.\n\nYou receive this message as an administrator; you can switch alerts off in Options → E-mail."),
+        "pt-BR": ("Alerta: a aprovação de {domain} para o login único caducou",
+                  "Olá,\n\nA aprovação que permite a {domain} dar acesso ao portal de {operator} pelo login único foi dada em {at}, sem registro DNS, e caducou depois de {days} dias.\n\nQuem tem endereço em {domain} continua entrando. Mas outra organização desta instalação que comprovar o domínio passa a tê-lo.\n\nPara manter o domínio, publique o registro TXT {record} (o valor está em Login único) e clique em Verificar: a comprovação passa a valer enquanto o registro existir. Um administrador do servidor também pode aprovar o domínio de novo. Se não o usam mais, remova-o.\n\nVocê recebe esta mensagem como administrador; pode desligar os alertas em Opções → E-mail."),
     },
     "forwarding-on": {
         "en-GB": ("Codes of prefix {prefix} are now sent to another resolver",

@@ -10,7 +10,8 @@ Event: {"at", "user", "action", "category", "tenant"?, "byOperator"?, "anchor"?,
         "expiresAt"?}
   record actions: create, update, delete (doc = the record after the change, or before a deletion),
   import (detail = counts); others: import-refused (a queued import stopped because its account may no longer write,
-  ADR 0041), login, login-failed, login-refused, logout, password-change, user-create,
+  ADR 0041), login, login-failed, login-refused, logout, sessions-end (the user ended other sessions of the
+  account, detail = how many; ADR 0066), password-change, user-create,
   user-update, user-reset, user-remove, user-create-refused (an organisation's administrator tried a user name
   held by another organisation; in the operator's trail, ADR 0036), export, tenant-create, tenant-update, tenant-remove, support-open,
   support-close, and with e-mail (Documentation/adr/0004-e-mail.md) password-recovery (a recovery link was
@@ -26,7 +27,7 @@ operator user (a server administrator) did to a tenant, so that the operator's t
 
 Retention by age, per category (Documentation/adr/0001-portal-state-in-mongodb.md, section 3.5):
   PORTAL_JOURNAL_SESSION_DAYS  login, login-failed, login-refused, logout,       default 180
-                               password-recovery
+                               password-recovery, sessions-end
   PORTAL_JOURNAL_RECORD_DAYS   create, update, delete, import                    default 0 (kept for ever)
   PORTAL_JOURNAL_ADMIN_DAYS    password-change, user-*, export and anything else  default 0 (kept for ever)
 An event is kept for the days of its category counted from the end of the day (UTC) it was made: expiresAt
@@ -67,7 +68,7 @@ log = logging.getLogger("portal.journal")
 
 RECORD_ACTIONS = ("create", "update", "delete")
 CATEGORIES = {
-    "session": ("login", "login-failed", "login-refused", "logout", "password-recovery"),
+    "session": ("login", "login-failed", "login-refused", "logout", "password-recovery", "sessions-end"),
     "record": ("create", "update", "delete", "import"),
 }
 RETENTION_VARIABLES = {"session": ("PORTAL_JOURNAL_SESSION_DAYS", 180),
@@ -396,6 +397,13 @@ def _output(doc: dict, with_doc: bool = True) -> dict:
     event = {k: doc[k] for k in OUTPUT_FIELDS if k in doc and (with_doc or k != "doc")}
     event["at"] = store.iso(doc.get("at"))
     return event
+
+
+def refusals_since(user: str, action: str, since: datetime, limit: int) -> list[datetime]:
+    """The times of a user's events of one action after `since`, newest first, at most `limit` (the daily limit of
+    names of other organisations tried, app.name_refusals_today())."""
+    return [doc["at"] for doc in _journal().find({"user": user, "action": action, "at": {"$gt": since}}, {"at": 1})
+            .sort("at", DESCENDING).limit(limit)]
 
 
 def for_record(anchor: str, qpath: str, tenant: str | None = None, limit: int = 20) -> list[dict]:

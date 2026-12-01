@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (20 November 2026) |
+| Status | **Accepted** (20 November 2026); §3 *the preview in the worker* and §4 *the preview still runs in the web process* answered by [ADR 0064](0064-import-preview-in-turn.md) (the preview in turn, its work linear in a key's records, 30 November 2026) |
 | Backlog item | 10.1, phase 1 of the security assessment ([ADR 0020](0020-security-assessment.md)); threat T-D6 and hazard H-17 of the [threat model](../threat-model.md) |
 | Decided by | the owner of the branch's standing instruction (take the recommended option and carry on): reading stops at the row limit, only the first columns of a row are read, an XLSX file is measured unpacked before it is opened; the preview stays in the request |
 

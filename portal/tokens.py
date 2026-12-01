@@ -44,7 +44,8 @@ def validity_hours(purpose: str) -> float:
 
 def issue(user: str, purpose: str) -> str:
     """A new token for the user (the earlier one of that purpose stops working); only its hash is stored."""
-    assert purpose in PURPOSES
+    if purpose not in PURPOSES:
+        raise ValueError(f"token purpose {purpose!r} unknown")
     token = secrets.token_urlsafe(32)
     now = store.now()
     _col().delete_many({"user": user, "purpose": purpose})

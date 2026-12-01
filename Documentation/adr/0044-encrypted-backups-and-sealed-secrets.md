@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (22 November 2026) |
+| Status | **Accepted** (22 November 2026); §2.3 added on 1 December 2026 (F-026's residuals (1), (2) and (5) of §4) |
 | Backlog item | 10.1, the security assessment ([ADR 0020](0020-security-assessment.md)); threats T-I4 and T-I2 of the [threat model](../threat-model.md) |
 | Decided by | the owner's standing instruction for the assessment's findings, the owner away: the recommended option taken. Not taken: `openssl enc` with a passphrase (no integrity: an archive changed by whoever holds the copy restores without a word); `gpg --symmetric` (the passphrase must sit on the server to encrypt, so the server's copy and the off-server copy fall together); leaving encryption to the off-server destination (the local archives and any copy made by hand stay readable); a key for the client secrets derived from the session key (`scripts/rotate-secrets.sh session` would then make every stored secret unreadable) |
 
@@ -65,6 +65,32 @@ ask its provider for tokens as the portal.
    sign-in stops with `sso.secretUnreadable` (recorded as the configuration's last error) and the Single sign-on screen
    shows *secret unreadable* in place of *secret stored*; the organisation's administrator enters it again.
 
+### 2.3 A backup in clear alerted, the backup key rotated, the pre-upgrade archive encrypted (1 December 2026)
+
+1. **The monitoring knows whether a backup was encrypted.** `resolver-backup.sh` records `encrypted` (`true` or
+   `false`) in `backup.last`; with `BACKUP_ENCRYPTION=off` the record also carries the reason, *the archives are
+   written unencrypted (BACKUP_ENCRYPTION=off)*. The portal's backup check (`monitor.check_backup()`) then alerts the
+   server administrators with the backup alert (*Daily backup needs attention*; the message names the reason),
+   reminded every 24 hours like a failed backup, and resolves it when an encrypted backup follows. A record without
+   the field (a script from before) is not judged.
+2. **`scripts/rotate-secrets.sh backup-key`** (only when named, like `journal` and `data`): a new age identity in
+   `BACKUP_KEY_FILE`, the former one appended to `BACKUP_KEY_FILE.previous` (mode 600, a dated comment before each);
+   no service is recreated. It says to copy the new key off the server at once, and to keep the `.previous` file and
+   its copy while archives encrypted to the former key exist (the local retention, longer at `BACKUP_COPY_TO`). The
+   next backups are encrypted to the new key alone; `restore-rehearsal.sh` decrypts with both files, so the archives
+   written before the rotation still restore. Without a key file (`BACKUP_RECIPIENTS` only) there is nothing to
+   rotate: the recipients are changed in `.env`.
+3. **The pre-upgrade archive is encrypted.** `upgrade-from-official.sh` installs age when it is missing (after the
+   confirmation; a failure stops it before anything changed), makes the backup key in `BACKUP_KEY_FILE` (default
+   `/etc/resolver-backup.key`) when there is none — the key the installer and the daily backups then keep — and
+   writes `pre-upgrade-<time>.archive.gz.age`. The way back it prints decrypts it on its way to `mongorestore`.
+
+Not taken: a separate alert message for a backup in clear (the backup alert and its reason are enough, with no new
+texts to translate); re-encrypting the archives already written to the new key (a rotation after a suspected leak
+would then decrypt every archive on the server it is meant to protect); rotating the key automatically on a
+schedule (losing the off-server copy of a key nobody noticed changing loses the backups); keeping the pre-upgrade
+archive unencrypted for a simpler way back.
+
 ## 3. Consequences
 
 - A backup, or its off-server copy, read without the backup key shows nothing; changed, it does not decrypt. The key
@@ -82,12 +108,13 @@ ask its provider for tokens as the portal.
 
 ## 4. Residuals
 
-1. The backup's result recorded for the monitoring does not say whether it was encrypted (`BACKUP_ENCRYPTION=off`
-   shows only in the log).
-2. Rotating the backup key is manual (a new key file; the former one kept for the archives encrypted to it).
+1. ~~The backup's result recorded for the monitoring does not say whether it was encrypted~~: recorded and alerted
+   (§2.3).
+2. ~~Rotating the backup key is manual~~: `rotate-secrets.sh backup-key` (§2.3). Copies of archives encrypted to the
+   former key, at `BACKUP_COPY_TO` or elsewhere, stay readable with it: a rotation does not undo a key that leaked.
 3. Other values stored for later use are not sealed: the portal stores no other third-party secret (API keys and
    passwords are hashed; the mail relay's password is in `.env`).
 4. The data key sits in `.env` or the configuration volume of the same server: sealing protects copies of the
    database, not a compromised server.
-5. `scripts/upgrade-from-official.sh` still writes its one pre-upgrade archive unencrypted (an official installation
-   has no backup key yet); it names the file, to be deleted once the upgrade works.
+5. ~~`scripts/upgrade-from-official.sh` still writes its one pre-upgrade archive unencrypted~~: encrypted to the
+   backup key, made when there is none (§2.3).

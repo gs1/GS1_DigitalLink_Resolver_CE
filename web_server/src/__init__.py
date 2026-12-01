@@ -15,6 +15,7 @@ import request_log
 import resolution
 import service_db
 import settings_age
+import web_logic
 import web_pages
 from web_namespace import web_namespace
 from mongo_db_init import mongo, init_mongo
@@ -56,6 +57,13 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         logger.warning("%s must be a whole number of milliseconds from %d to %d: %d is used.", db_budget.SETTING,
                        db_budget.MIN_MS, db_budget.MAX_MS, db_budget.DEFAULT_MS)
     logger.info("A request may spend %.1f s reading MongoDB", db_budget.seconds())
+    # the GS1 Digital Link Toolkit's processes (U-002, Documentation/adr/0047-toolkit-processes.md §2.8)
+    for name in web_logic.TOOLKIT_INVALID:
+        default, low, high = web_logic.TOOLKIT_SETTINGS[name]
+        logger.warning("%s must be a whole number from %d to %d: %d is used.", name, low, high, default)
+    logger.info("The GS1 Digital Link Toolkit: at most %d Node.js processes in each server process, a turn waited for "
+                "up to %.2f s, an answer for up to %.1f s", web_logic.TOOLKIT_PROCESSES, web_logic.TOOLKIT_WAIT,
+                web_logic.TOOLKIT_TIMEOUT)
     # how long the caches may go on with the portal's settings they cannot read again (finding F-033,
     # Documentation/adr/0053-settings-age.md)
     if settings_age.invalid():

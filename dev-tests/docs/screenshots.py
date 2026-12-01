@@ -63,6 +63,8 @@ threading.Thread(target=make_server("127.0.0.1", HOME_PORT, home_app, threaded=T
 # Added to every screenshot. The headers show the project's own logo since 20 October 2026 (until then the GS1 logo
 # the official project shipped, hidden here). The sidebar scrolls with the page in the pictures: a fixed one is drawn
 # once, over a full-page capture.
+IPHONE_AGENT = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "
+                "Version/18.1 Mobile/15E148 Safari/604.1")
 SHOT_STYLE = " .sidebar { position: absolute !important; min-height: 100% !important; }"
 
 
@@ -326,9 +328,17 @@ def guide_images(locale: str, folder: str, description: str) -> None:
         page.goto(BASE + "#audit"); page.wait_for_timeout(900)
         save(page, f"{folder}/audit.png", clip={"x": 0, "y": 0, "width": 1280, "height": 900})
         page.goto(BASE); page.wait_for_timeout(700)
+        phone = browser.new_context(locale=locale, user_agent=IPHONE_AGENT).new_page()     # a second session for the list
+        phone.goto(BASE); phone.fill("#username", "maria"); phone.fill("#password", "a-long-test-password")
+        phone.click("#login-submit"); phone.wait_for_timeout(800)
         page.click("#user-button"); page.click("#menu-options"); page.wait_for_timeout(400)
+        page.evaluate("document.querySelector('#sessions-form').hidden = true")
         save_element(page, f"{folder}/password.png", "#options-dialog", pad=4)
+        page.evaluate("document.querySelector('#sessions-form').hidden = false")
+        page.wait_for_selector("#sessions-list li:nth-child(2)")
+        save_element(page, f"{folder}/sessions.png", "#sessions-form", pad=4)
         page.click("#options-close")
+        phone.context.close()
 
         # Organisations and support access (last: an organisation takes its records away from maria)
         tenant_images(page, folder, locale)
@@ -460,7 +470,9 @@ def mail_images(browser, folder: str, locale: str) -> None:
         save_element(page, f"{folder}/users-invite.png", "#users-create", pad=10, extra_height=110)
         page.click("#user-button"); page.click("#menu-options"); page.wait_for_timeout(400)
         page.check("#prefs-jobs")
+        page.evaluate("document.querySelector('#sessions-form').hidden = true")   # its own picture: sessions.png
         save_element(page, f"{folder}/options-email.png", "#options-dialog", pad=4)
+        page.evaluate("document.querySelector('#sessions-form').hidden = false")
         ctx.close()
     finally:
         users.update("maria", email="")

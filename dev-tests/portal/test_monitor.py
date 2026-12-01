@@ -21,6 +21,7 @@ import ssl
 import sys
 import tempfile
 import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -55,6 +56,15 @@ import app as portal  # noqa: E402
 import gcp  # noqa: E402
 import mailtexts  # noqa: E402
 import monitor  # noqa: E402
+import requests  # noqa: E402
+
+
+def _no_network(url):
+    raise requests.ConnectionError(url)
+
+
+real_forged_answer = monitor.forged_answer
+monitor.forged_answer = _no_network      # the hostname check never leaves the test (its own section replaces this)
 import notify  # noqa: E402
 import requestlog  # noqa: E402
 import tenants  # noqa: E402
@@ -257,6 +267,32 @@ monitor._run(T + timedelta(minutes=25))
 job = MAIL.find_one({"template": "alert-backup-failed"})
 check("a failed run is an alert at once, the error in the message", state("backup") == "alert" and job
       and "the database dump failed" in job["text"], job and job["text"][:300])
+
+# a backup written in clear (ADR 0044 §2.5): an alert with the script's reason; encrypted again: resolved
+store.set_setting("backup.last", {"at": T + timedelta(minutes=27), "ok": True, "lastOk": T + timedelta(minutes=27),
+                                  "encrypted": True})
+monitor._run(T + timedelta(minutes=28))
+clear()
+store.set_setting("backup.last", {"at": T + timedelta(minutes=30), "ok": True, "file": "/var/backups/r3.archive.gz",
+                                  "size": "4.1M", "lastOk": T + timedelta(minutes=30), "encrypted": False,
+                                  "error": "the archives are written unencrypted (BACKUP_ENCRYPTION=off)"})
+monitor._run(T + timedelta(minutes=35))
+job = MAIL.find_one({"template": "alert-backup-failed"})
+detail = ALERTS.find_one({"_id": "backup"})["detail"]
+check("a good backup written unencrypted: alert (unencrypted), the reason in the message",
+      state("backup") == "alert" and detail["reason"] == "unencrypted" and detail["encrypted"] is False and job
+      and "BACKUP_ENCRYPTION=off" in job["text"], (detail, job and job["text"][:300]))
+store.set_setting("backup.last", {"at": T + timedelta(minutes=40), "ok": True, "file": "/var/backups/r4.archive.gz.age",
+                                  "size": "4.1M", "lastOk": T + timedelta(minutes=40), "encrypted": True})
+monitor._run(T + timedelta(minutes=45))
+check("…encrypted again: resolved, a message", state("backup") == "ok" and sent()[-1] == ("root", "alert-backup-ok"),
+      sent())
+store.set_setting("backup.last", {"at": T + timedelta(minutes=50), "ok": True, "lastOk": T + timedelta(minutes=50)})
+monitor._run(T + timedelta(minutes=55))
+check("a record without the field (a script from before): not judged, ok", state("backup") == "ok"
+      and ALERTS.find_one({"_id": "backup"})["detail"]["encrypted"] is None)
+store.set_setting("backup.last", {"at": T + timedelta(minutes=60), "ok": False, "error": "the database dump failed"})
+monitor._run(T + timedelta(minutes=65))
 
 # ================================================================== the certificate
 clear()
@@ -546,7 +582,8 @@ root = client("root", "root-password-long")
 op = root.get("/portal/api/overview").get_json()["operation"]
 check("overview of a server administrator: every active alert and the state of each check",
       sorted(a["kind"] for a in op["alerts"]) == ["404", "404", "backup", "resolver"]
-      and set(op["checks"]) == {"resolver", "settings", "backup", "certificate", "logspace", "gcptable", "journal"},
+      and set(op["checks"]) == {"resolver", "settings", "backup", "certificate", "logspace", "gcptable", "journal", "secrets",
+                                "hostname"},
       op.get("alerts"))
 # Operation is the server administrators' only (ADR 0013); everyone else's alerts come with record quality
 ana = client("ana", "ana-password-long")
@@ -594,19 +631,139 @@ monitor._run(S + timedelta(minutes=30))
 job = MAIL.find_one({"template": "alert-404-spike", "user": "ana"})
 check("…messages in the recipient's language", job and "códigos sem cadastro" in job["subject"], job and job["subject"])
 templates = [t for t in mailtexts.TEXTS if t.startswith("alert-")]
-check("sixteen alert messages", len(templates) == 16, templates)
+check("twenty-one alert messages", len(templates) == 21, templates)
 for template in templates:
     en, pt = mailtexts.TEXTS[template]["en-GB"], mailtexts.TEXTS[template]["pt-BR"]
     same = mailtexts.placeholders(en[0] + en[1]) == mailtexts.placeholders(pt[0] + pt[1])
     check(f"{template}: both languages with the same placeholders", same)
 i18n = open(os.path.join(PORTAL, "static", "i18n.js"), encoding="utf-8").read()
+# ================================================================== example secrets (ADR 0062)
+def secrets_round(hours):
+    return monitor._run(S + timedelta(days=20, hours=hours))
+
+
+os.environ["PORTAL_ADMIN_USERNAME"] = "root"
+store.col("settings").delete_one({"_id": "security.examples"})
+clear()
+check("example secrets: on a development machine, ok whatever is set",
+      monitor.check_secrets() == ("ok", {"names": [], "development": True}), monitor.check_secrets())
+os.environ["FQDN"] = "id.example.org"
+check("…on a real host, before portal-db-init has recorded anything: unknown",
+      monitor.check_secrets() == ("unknown", {"reason": "notRecorded"}), monitor.check_secrets())
+store.col("settings").insert_one({"_id": "security.examples", "value": {"names": ["MONGO_URI"], "at": NOW}})
+found = secrets_round(0)
+check("…MongoDB's example root password recorded by portal-db-init: an alert, a message to the server administrators",
+      found.get("secrets") == "alert" and state("secrets") == "alert" and sent("alert-secrets") == [("root", "alert-secrets")],
+      (found.get("secrets"), sent()))
+job = MAIL.find_one({"template": "alert-secrets"})
+check("…the message names the setting and how to change it, never a password",
+      job and "MONGO_URI" in job["text"] and "rotate-secrets.sh mongo" in job["text"] and "gs1resolver" not in job["text"],
+      job and job["text"][:400])
+check("…checked once an hour: not again within it", "secrets" not in secrets_round(0.5))
+store.col("settings").update_one({"_id": "security.examples"}, {"$set": {"value": {"names": [], "at": NOW}}})
+users.set_password("root", "change-me-please")
+found = secrets_round(1.1)
+check("…the first user's password still PORTAL_ADMIN_PASSWORD's example: the alert stays, naming it",
+      found.get("secrets") is None and state("secrets") == "alert"
+      and ALERTS.find_one({"_id": "secrets"})["detail"]["names"] == ["PORTAL_ADMIN_PASSWORD"],
+      ALERTS.find_one({"_id": "secrets"}))
+users.set_password("root", "root-password-long")
+found = secrets_round(2.2)
+check("…both changed: resolved, with a message", found.get("secrets") == "resolved" and sent()[-1] == ("root", "alert-secrets-ok"),
+      (found.get("secrets"), sent()[-2:]))
+check("…the check is listed among the monitoring's", "secrets" in monitor.CHECKS)
+os.environ["FQDN"] = "localhost"
+os.environ.pop("PORTAL_ADMIN_USERNAME", None)
+
+# ================================================================== the host's nginx and a made-up Host (ADR 0039 §2.4)
+class Answer:
+    def __init__(self, headers):
+        self.headers = headers
+
+
+ASKED = []
+
+
+def nginx(answers):
+    """monitor.forged_answer replaced: answers maps a scheme to the headers it gives, or to an exception."""
+    def fake(url):
+        ASKED.append(url)
+        found = answers[url.split(":", 1)[0]]
+        if isinstance(found, Exception):
+            raise found
+        return Answer(found)
+    monitor.forged_answer = fake
+
+
+def host_round(hours):
+    return monitor._run(S + timedelta(days=30, hours=hours))
+
+
+clear()
+os.environ["PORTAL_MONITOR_TLS_HOST"] = ""
+check("host name: a local installation is not checked", monitor.check_hostname() == ("unknown", {"reason": "notChecked"}))
+os.environ["PORTAL_MONITOR_TLS_HOST"] = "id.example.org"
+OLD_SITE = {"http": {"Location": "https://made-up-name.invalid/"}, "https": {}}
+nginx(OLD_SITE)
+ASKED.clear()
+found = host_round(0)
+check("host name: a site that redirects to the Host the client sent (before ADR 0039): an alert, a message",
+      found.get("hostname") == "alert" and state("hostname") == "alert" and sent("alert-hostname") == [("root", "alert-hostname")],
+      (found.get("hostname"), sent()))
+detail = ALERTS.find_one({"_id": "hostname"})["detail"]
+check("…both schemes asked at the installation's own address with the made-up name; the reflecting one named",
+      ASKED == ["http://id.example.org/", "https://id.example.org/"] and detail["reflected"] == ["http"]
+      and detail["location"] == "https://made-up-name.invalid/" and detail["host"] == "id.example.org", (ASKED, detail))
+job = MAIL.find_one({"template": "alert-hostname"})
+check("…the message names the address, the made-up name, the answer and the installer",
+      job and "Asked for https://id.example.org/ under the made-up host name made-up-name.invalid" in job["text"]
+      and "scripts/install.sh" in job["text"], job and job["text"][:400])
+check("…checked once an hour: not again within it", "hostname" not in host_round(0.5))
+nginx({"http": {}, "https": {"Link": '<https://MADE-UP-NAME.invalid/01/1>; rel="linkset"'}})
+found = host_round(1.1)
+check("…a Link header naming it, in any case, is the same alert (no new message)", found.get("hostname") is None
+      and state("hostname") == "alert" and ALERTS.find_one({"_id": "hostname"})["detail"]["reflected"] == ["https"])
+nginx({"http": {"Location": "https://id.example.org/"}, "https": {"Location": "/home/"}})
+found = host_round(2.2)
+check("…the installation's own name or a relative address: resolved, with a message",
+      found.get("hostname") == "resolved" and sent()[-1] == ("root", "alert-hostname-ok"), (found.get("hostname"), sent()[-2:]))
+nginx({"http": requests.ConnectionError(), "https": requests.Timeout()})
+check("…neither scheme answering: unknown (no message)", monitor.check_hostname() == (
+      "unknown", {"host": "id.example.org", "reason": "unreachable", "unreachable": ["http", "https"]}))
+nginx({"http": requests.ConnectionError(), "https": {"Location": "https://made-up-name.invalid/x"}})
+check("…one scheme answering is enough to tell", monitor.check_hostname()[0] == "alert")
+check("…the check is listed among the monitoring's", "hostname" in monitor.CHECKS)
+
+
+class EchoHost(BaseHTTPRequestHandler):
+    """A site of the old kind: a redirect to the Host the client sent, to the same server."""
+    def do_GET(self):  # noqa: N802
+        self.send_response(301)
+        self.send_header("Location", f"http://{self.headers['Host']}/home")
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+echo = HTTPServer(("127.0.0.1", 0), EchoHost)
+threading.Thread(target=echo.serve_forever, daemon=True).start()
+answer = real_forged_answer(f"http://127.0.0.1:{echo.server_port}/")
+echo.shutdown()
+check("…the real request sends the made-up name as its Host and does not follow the redirect",
+      answer.status_code == 301 and answer.headers["Location"] == "http://made-up-name.invalid/home",
+      (answer.status_code, dict(answer.headers)))
+nginx({"http": requests.ConnectionError(), "https": requests.ConnectionError()})
+os.environ["PORTAL_MONITOR_TLS_HOST"] = ""
+
 keys = ["prefs.alerts", "overview.op.alerts", "overview.op.noAlerts", "overview.alertSince", "overview.check.resolver",
         "overview.check.backup", "overview.check.certificate", "overview.check.backupAt", "overview.check.certExpires",
         "overview.state.ok", "overview.state.alert", "overview.state.unknown"] + \
        [f"overview.alert.{k}" for k in ("resolver", "backup", "certificate", "404", "logspace", "gcptable", "journal")] + \
        ["overview.check.logspace", "overview.check.spaceUse", "overview.check.noLimit", "alerts.kind.logspace",
         "overview.check.gcptable", "overview.check.gcpAge", "overview.check.gcpNone", "alerts.kind.gcptable", "gcp.old",
-        "overview.check.journal", "overview.check.journalAt", "overview.check.journalNone", "alerts.kind.journal"]
+        "overview.check.journal", "overview.check.journalAt", "overview.check.journalNone", "alerts.kind.journal",
+        "overview.check.secrets", "overview.alert.secrets", "alerts.kind.secrets"]
 missing = [k for k in keys if i18n.count(f'"{k}"') != 2]
 check("the screen's texts in both languages", not missing, missing)
 

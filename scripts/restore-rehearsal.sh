@@ -9,8 +9,9 @@
 #   sudo BACKUP_KEY_FILE=/media/key/resolver-backup.key scripts/restore-rehearsal.sh   # the key kept elsewhere
 #
 # An encrypted archive (*.age, Documentation/adr/0044-encrypted-backups-and-sealed-secrets.md) is decrypted on its way
-# into the container with the identity in BACKUP_KEY_FILE (default /etc/resolver-backup.key); an archive written
-# before encryption (*.archive.gz) is restored as it is.
+# into the container with the identity in BACKUP_KEY_FILE (default /etc/resolver-backup.key), and the former keys in
+# BACKUP_KEY_FILE.previous when there is one (scripts/rotate-secrets.sh backup-key); an archive written before
+# encryption (*.archive.gz) is restored as it is.
 # Exit status 0 when the archive restored and every database the installation needs is in it with documents (the
 # resolver's records, the portal's users); 1 otherwise. Settings can be overridden from the environment.
 set -euo pipefail
@@ -30,6 +31,7 @@ setting() {
 
 archive="${1:-}"
 if [[ -z $archive ]]; then
+  # shellcheck disable=SC2012  # the newest by time; the names are the backup script's own (resolver-<date>…)
   archive="$(ls -1t "$BACKUP_DIR"/resolver-*.archive.gz "$BACKUP_DIR"/resolver-*.archive.gz.age 2>/dev/null | head -n 1 || true)"
   [[ -n $archive ]] || { echo "ERROR: no archive in $BACKUP_DIR (run scripts/resolver-backup.sh first)"; exit 1; }
 fi
@@ -41,6 +43,8 @@ if [[ $archive == *.age ]]; then
   command -v age >/dev/null 2>&1 || { echo "ERROR: the archive is encrypted and age is not installed (sudo apt-get install age)"; exit 1; }
   [[ -r $key ]] || { echo "ERROR: the archive is encrypted and the backup key $key is not here: give its path with BACKUP_KEY_FILE (sudo BACKUP_KEY_FILE=/path/to/key $0)"; exit 1; }
   DECRYPT=(age -d -i "$key")
+  # the keys replaced by scripts/rotate-secrets.sh backup-key (ADR 0044 §2.5), for archives written before the rotation
+  [[ -r $key.previous ]] && DECRYPT+=(-i "$key.previous")
 fi
 portal_db="$(setting PORTAL_DB_NAME)"; portal_db="${portal_db:-resolver_portal}"
 records_db="resolver_ce"

@@ -263,6 +263,9 @@
       </fieldset>
 
       <div id="status" class="status" role="status" aria-live="polite" hidden></div>
+      <p id="status-actions" class="status-actions" hidden>
+        <button type="button" id="reopen" class="btn btn-secondary" data-i18n="record.reopen"></button>
+      </p>
     </form>
 
     <aside class="label-panel" data-i18n-attr="aria-label:preview.aria">
@@ -612,6 +615,17 @@
         <button type="submit" class="btn btn-secondary" id="prefs-save" data-i18n="prefs.save"></button>
       </div>
     </form>
+    <!-- The user's open sessions, and signing out everywhere else (Documentation/adr/0066-list-of-sessions.md) -->
+    <section class="dialog-body sessions-form" id="sessions-form" aria-labelledby="sessions-title">
+      <h3 id="sessions-title" data-i18n="sessions.title"></h3>
+      <p class="field-msg" data-i18n="sessions.lede"></p>
+      <ul class="sessions-list" id="sessions-list"></ul>
+      <p class="field-msg" id="sessions-none" hidden data-i18n="sessions.none"></p>
+      <div id="sessions-status" class="status" role="status" aria-live="polite" hidden></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" id="sessions-end-others" data-i18n="sessions.endOthers"></button>
+      </div>
+    </section>
   </dialog>
 
   <!-- User administration (administrators) -->
@@ -720,6 +734,32 @@
         <button type="submit" class="btn btn-primary" id="gcp-upload" data-i18n="gcp.upload"></button>
       </form>
       <div class="status" id="gcp-status" role="status" aria-live="polite" hidden></div>
+
+      <!-- Records outside the rules (Documentation/adr/0056-records-outside-the-rules.md) -->
+      <h2 data-i18n="legacy.title"></h2>
+      <p class="field-msg" data-i18n="legacy.intro"></p>
+      <div class="overview-actions legacy-actions">
+        <button type="button" class="btn btn-primary" id="legacy-check" data-i18n="legacy.check"></button>
+        <button type="button" class="btn btn-ghost needs-export" id="legacy-xlsx" data-i18n="overview.exportXlsx" hidden></button>
+        <button type="button" class="btn btn-ghost needs-export" id="legacy-csv" data-i18n="overview.exportCsv" hidden></button>
+      </div>
+      <div class="status" id="legacy-status" role="status" aria-live="polite" hidden></div>
+      <div class="table-wrap" id="legacy-table" hidden>
+        <table class="records-table users-table legacy-table">
+          <thead>
+            <tr>
+              <th scope="col" data-i18n="legacy.col.problem"></th>
+              <th scope="col" data-i18n="legacy.col.anchor"></th>
+              <th scope="col" data-i18n="legacy.col.qualifiers"></th>
+              <th scope="col" data-i18n="legacy.col.organisation"></th>
+              <th scope="col" data-i18n="legacy.col.linkType"></th>
+              <th scope="col" data-i18n="legacy.col.target"></th>
+            </tr>
+          </thead>
+          <tbody id="legacy-body"></tbody>
+        </table>
+      </div>
+      <p class="field-msg" id="legacy-more" hidden></p>
 
       <h2 data-i18n="tenants.listTitle"></h2>
       <div class="table-wrap">

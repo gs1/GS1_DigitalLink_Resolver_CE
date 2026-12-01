@@ -91,6 +91,11 @@ menu, or the portal's address itself, opens the editor. If you have no account, 
 forgotten your password, use **Forgotten your password?** when the page offers it (installations with e-mail,
 below); otherwise ask the administrator for a new temporary password.
 
+Some installations give the portal a name of its own (for example `https://portal.example.org/portal/`), apart from
+the resolver's. The portal then opens only there: the old address on the resolver's name takes you to it, and you sign
+in once more on the new name. Bookmark the new address. The logo in the header still leads to the resolver's home
+page, and the language you chose on one name may have to be chosen again on the other.
+
 - **Organisation account (single sign-on).** When your organisation has set it up, **Sign in with your
   organisation's account** asks for your work e-mail and takes you to your organisation's sign-in page (Microsoft,
   Google…); you come back signed in. Your portal user must already exist with that e-mail — ask your administrator
@@ -180,6 +185,18 @@ key) keeps everything as it was. What cannot be undone has a red button.
 12 characters) and **Repeat the new password**, then **Save password**. Every other session open with your
 account (another browser, another computer) is signed out; the current one stays open.
 
+### Your sessions
+
+![Options: your sessions](images/guide/sessions.png)
+
+**Options** also lists **Your sessions**: every browser where your account is signed in now, with the browser and
+system it was opened from (*Safari on iOS*), how you signed in (**Password** or **Organisation account**), when, and
+its last activity. The browser you are using comes first, marked **This browser**. **Sign out** on another line ends
+that session at once (whoever holds it goes back to the sign-in page); **Sign out of every other session** ends all of
+them but this one, and says how many; a spreadsheet import still running that was applied in an ended session stops
+too. If you do not recognise a session, end it and change your password. To end the
+session of this browser, use **Sign out** in the user menu.
+
 ### E-mail preferences
 
 ![Options: e-mail](images/guide/options-email.png)
@@ -188,7 +205,8 @@ With e-mail, **Options** also shows **E-mail**: the address messages go to (only
 the **Language of the messages** (at first the language of the page you sign in with) and the messages you want.
 Security notices are always sent; **When an import or link check I started has finished** is optional, useful for
 long imports and for **Check every record's links**. Administrators also choose **Monitoring alerts** (on until
-switched off): the resolver not answering, a daily backup that failed or is late, the HTTPS certificate about to
+switched off): the resolver not answering, a daily backup that failed, is late or was written unencrypted, the HTTPS
+certificate about to
 expire, and spikes of scans of codes nobody registered (an organisation's administrators receive these for its codes
 only); an organisation's administrators also receive, under the same choice, the DNS record of one of its domains gone
 missing and a forwarding rule of the server administrators that starts or stops sending its codes to another resolver
@@ -303,7 +321,8 @@ Each target is one web page or document. For each target fill in:
 - **Address (URL)** — the full address, starting with `https://`. Copy it from the browser's address bar;
   spaces, line breaks and invisible characters are refused, and so are a user name or password before the site's
   name (`https://name@…`), an IP address instead of the name, and names that only work inside a network
-  (`localhost`, a name without a dot, `.local`, `.internal`…). If the organisation lists the hosts its links may
+  (`localhost`, a name without a dot, `.local`, `.internal`…, and any the operator names as the installation's own
+  network's). If the organisation lists the hosts its links may
   point to (section 14, *Targets*), the address must be on one of them.
 - **Title** (optional) — a short name shown in lists of links and on the item's page. Left empty, the link gets its
   type's name in the link's language (Portuguese or English) — and a new one if you change the language later.
@@ -404,8 +423,19 @@ change records of the same identifier at the same moment: each change is applied
 lost. Should the identifier keep changing while the portal saves, nothing of your change is saved and the portal says
 *The records of this key were being changed by someone else at the same moment, and the resolver did not apply this
 change. Open the record again, check it and repeat the change.* The same applies to deleting a record and to fixing
-serial numbers. Two people saving the *same* record one after the other still leave the last one's version; the
-earlier one stays in the record's history (section 8).
+serial numbers.
+
+**Someone else saving the record you have open.** The editor remembers the version of the record you opened. If
+someone else saves or deletes that record before you save, your save is refused and nothing is saved: *Someone else
+saved or deleted this record after you opened it. Nothing was saved. Open the record again to see the current version,
+then make the change again.* The button **Open the record again** below the message shows their version (the portal
+asks first, because your unsaved changes are discarded; copy what you typed if you need it). The same applies to
+deleting a record you opened before someone else changed it, and to a new record that someone else created while you
+were filling it in. A spreadsheet import, and an organisation's system that does not send the record's version back
+(the tenant API's `ETag` and `If-Match`, [ADR 0058](adr/0058-record-revision.md)), still leave the last save's
+version; the earlier one stays in the record's history (section 8). A save that adds some targets and removes others
+is applied whole or not at all: if it is refused, the record stays as it was, never with the new targets beside the
+old ones ([ADR 0059](adr/0059-save-in-one-write.md)).
 
 ## 6. Other records of the same identifier
 
@@ -711,7 +741,11 @@ record; the **Default** column marks the target that opens first.
    identifier, an address without `https://`, an unknown language, two default targets…). A record with a
    **warning** on safety-critical links or a near-duplicate batch value (section 4, *Warnings on safety-critical
    links*) is marked ⚠ in its row with the reason, and the number of such records is shown above the table; it is
-   imported all the same. Nothing has been written yet.
+   imported all the same. Nothing has been written yet. If a record's default target differs from the one the
+   identifier's other records share, the reason names the first ten of them and how many more there are.
+   The portal checks one spreadsheet of an organisation at a time, and a few in the whole installation: if
+   another editor's preview is under way, the dialog waits a few seconds and may say *Other imports are being
+   checked at the moment. Try again in a few seconds.* — choose the file again.
 4. **Import records (n)** writes the valid records; records with errors are skipped. Correct the
    spreadsheet and import it again to include them.
 
@@ -729,8 +763,11 @@ The import is written in the name of the person who applied it, with what that p
 administrator removes or disables the account, disables the organisation, or makes the person a reader before the
 import ends, it stops before the next record: *The import stopped: the account that applied it was removed or
 disabled, its organisation was disabled, or it may no longer change records.* The records written before stay, and
-the audit trail shows *Import stopped: the account could no longer write* with how many were written and left. A
-GS1 Company Prefix taken from the person meanwhile fails the remaining records of that prefix, one by one.
+the audit trail shows *Import stopped: the account could no longer write* with how many were written and left. The
+same happens when the browser session the import was applied in is ended other than by signing out — a new password,
+an administrator's reset, *Sign out of every other session* or *Sign out* of that session in Options; signing out the
+usual way does not stop it. The person receives the e-mail *Your import was stopped* with the counts. A GS1 Company
+Prefix taken from the person meanwhile fails the remaining records of that prefix, one by one.
 
 A serial number is written as in the label — `(22)V1(10)B42(21)S1` — and imported the same way: the
 record is the serial number's, and the variant and batch are kept with it as information. When an import
@@ -761,10 +798,17 @@ The link checker asks each address whether it answers, without changing anything
 - **Import preview** — the option in the import dialog, with its own **Stop**: the import itself is still
   possible.
 
-One check of many addresses runs at a time for each organisation: while one is in the queue or running, **Check
+One check of many addresses runs at a time for each organisation — also when two people start one at the same
+moment: while one is in the queue or running, **Check
 links** or the import preview's check by anyone of the same organisation says *Another link check of your
 organisation is already under way. Wait for it to finish or stop it.* The checker never sends more than two
 requests to one site at once, so a check of every record may take longer when most targets are on one site.
+
+Each organisation may have a set number of addresses checked a day — 20,000 unless the operator chose another
+number ([ADR 0060](adr/0060-link-check-budget.md)) — counting every check: every record, the import preview and the
+editor's. A check that does not fit in what is left is not started and says *Your organisation's daily limit of link
+checks has been reached: … addresses a day, … left today*; try again the next day, or check fewer addresses (the
+editor's check of one record needs only its own targets).
 
 Problems reported: an error answer (404, 500…), a site that refuses automatic checks (open the address
 in a browser to confirm), a site that does not answer, a redirect to a page without HTTPS, an address without
@@ -788,6 +832,7 @@ task is:
 | The most rows per export in every organisation | — | yes | [Organisations](#organisations-server-administrators) |
 | Create, rename, disable, remove organisations; their GS1 Company Prefixes | — | yes | [Organisations](#organisations-server-administrators) and the organisation's page |
 | Upload GS1's GCP length table | — | yes | [Organisations](#organisations-server-administrators) |
+| Find records written before today's rules | — | yes | [Organisations](#organisations-server-administrators), *Records outside the rules* |
 | Single sign-on (OpenID Connect) | their own | any, and the operator's | [Organisation sign-in](#organisation-sign-in-administrators) |
 | API keys for the organisation's systems | their own | the operator's | [API keys](#api-keys-administrators) |
 | Own domains in the QR codes | their own | every one | [Domains](#domains-administrators) |
@@ -838,7 +883,9 @@ same address to a user of its own (someone who works with both); a recovery by t
 account. **User names** are unique in the whole installation, because they are what people type to sign in: when the
 portal answers that a user already exists, choose another name. An organisation's administrator who meets five names
 already taken within 15 minutes is asked to wait 15 minutes before creating users, and a name that belongs to another
-organisation is recorded in the server administrators' audit trail (*User name of another organisation tried*). You cannot disable, demote or remove
+organisation is recorded in the server administrators' audit trail (*User name of another organisation tried*); after
+twenty such names within a day, no user can be created until the oldest is a day old (the portal says how many hours).
+The operator can change both numbers. You cannot disable, demote or remove
 your own user, and the portal always keeps at least one active server administrator. Users created before roles
 existed are administrators.
 
@@ -865,7 +912,10 @@ your organisation (Microsoft Entra ID, Google Workspace, Okta, Keycloak — any 
    through the provider. A domain shown as *accepted at the upgrade, without proof* was set up before this check
    existed: verify it too. Keep the record: the portal looks at it every day, and a DNS proof whose record is missing
    for 7 days is shown as *Lapsed* — it still signs people in, but another organisation that proves the domain takes
-   it over, and the administrators receive an alert. Publish the record again and select **Verify**.
+   it over, and the administrators receive an alert. Publish the record again and select **Verify**. An approval
+   without DNS (and a domain accepted at the upgrade) shows *Approved until* a date a year after it was given: publish
+   the record and select **Verify** to make it lasting; otherwise it lapses on that date in the same way, and a server
+   administrator can approve it again. (The operator can change these periods: see the README's settings.)
 4. Each user signs in with **Sign in with your organisation's account** and their work e-mail. Only people who already
    have a portal user with that e-mail get in, with the role and prefixes you gave them. The first sign-in ties the
    portal user to the person's account at the provider; see *Forget organisation account* under [Users](#users).
@@ -904,7 +954,8 @@ is closed to the internet unless the server's operator opens it to listed addres
 only as `/AI/value` (one of the keys the portal offers and its value, with the qualifiers sent apart) and keeps a
 value's `_` as it is ([ADR 0049](adr/0049-data-entry-anchors.md)). Its error answers, like the resolver's, never
 repeat the internal cause of a failure: the server's operator finds it in the service's log
-([ADR 0050](adr/0050-error-answers.md)).
+([ADR 0050](adr/0050-error-answers.md)). A body it cannot use is answered 400 with the field to correct (`links[2].hreflang must be a list of texts`;
+[ADR 0067](adr/0067-data-entry-request-bodies.md)).
 
 **When a request is refused.** Answers carry a code your developers can look up in the technical description. A body
 that is not one JSON object is refused with `request.jsonInvalid`; a field holding a value of another kind than the API
@@ -940,6 +991,19 @@ belong to no organisation (the operator's).
   With a list, an organisation's prefix that disagrees with it is pointed out under its prefixes — longer than GS1's
   company prefix there, shorter than the prefixes it covers, or not a GS1 Company Prefix range —, here and on the
   organisation's page; it is still accepted.
+- **Records outside the rules**: records the resolver keeps from before today's rules, written through the official
+  data entry API — an identifier that is not a GS1 key with a value the portal accepts (a qualifier written into the
+  identifier, such as `/01/09506000134352_10_LOT`, an AI that is not a primary key, a wrong check digit, a `_`), or a
+  target that is not a public HTTPS address (`http:`, `javascript:`, an address inside a network), or a target outside
+  the list of hosts of the organisation that holds the identifier (*Targets* tab; the operator's list for codes no
+  organisation holds), when it has one. They are still
+  resolved as they are, and some never appear in *Registered records*. **Check the records** reads every record of the
+  installation (on a large one it takes as long as an export) and changes nothing: it says how many identifiers and
+  targets are outside the rules and shows the first 20, each with its problem, the organisation that holds its prefix,
+  and for a target its qualifiers, link type and address. **Export Excel** and **Export CSV** give every row (recorded
+  in the audit trail). Correct or delete each one through the data entry API, or in the portal when it lists the
+  record (its rules then apply to what you save); hand an organisation its own rows. Not available during support
+  access.
 - **Exports in every organisation**: the **most rows per export** any organisation's users and API keys may download —
   the record spreadsheet, the requests' CSV, the tenant API's record listing —, its administrators included. Empty (the
   default) is no limit. Each organisation sets limits per role below it on its page (**Exports**). Server
@@ -991,8 +1055,9 @@ requests the strict mode would withhold, and the records to open in the editor b
 line — the name only, such as `example.com`, without `https://`, a path or a port — and **Save hosts**: from then on a
 record is saved only when each of its links points to one of them or to a name under one (`shop.example.com` is under
 `example.com`; `example.com.other.net` is not). It applies in the editor, imports (each refused row is named), the
-tenant API and when a version is restored; records saved before do not change until they are edited, and the item's
-page is never refused. The audit trail records each change (*Link hosts changed*). On the operator's page the same tab
+tenant API and when a version is restored; records saved before do not change until they are edited (a server
+administrator's *Records outside the rules* lists those whose links point elsewhere), and the item's page is never
+refused. A list holds up to 50 hosts unless the operator sets another number. The audit trail records each change (*Link hosts changed*). On the operator's page the same tab
 sets the list for the codes no organisation holds; read only in support access. Whatever the list, no organisation's
 link may carry a user name or password, an IP address or a name that only exists inside a network. The server's older data entry API, when the operator opens it to a system, refuses the same addresses for every new link ([ADR 0048](adr/0048-data-entry-target-rule.md)).
 
@@ -1031,8 +1096,11 @@ the default to your organisation (contact, legal basis, the law that applies) be
 
 The default notice says that a scanner's address is not kept. The servers' technical logs keep it no more than the
 request log does: one line per request with the time, the first part of the path, the status and the time taken, and
-no address, query string or browser identification (the operator's setting `PROXY_ACCESS_LOG`). If the operator turns
-the full access log on for a diagnosis, it holds addresses for as long as it is on: say so in the notice meanwhile.
+no address, query string or browser identification (the operator's setting `PROXY_ACCESS_LOG`); the server's own web
+server keeps no access log for the installation's name or the organisations' domains. If the operator turns
+the full access log on for a diagnosis, it holds addresses for as long as it is on, and for up to the days of the
+operator's setting `LOG_MAX_DAYS` (14 by default) afterwards: say so in the notice meanwhile. The servers' output
+is never kept longer than those days.
 
 ### Forwarding (server administrators)
 
@@ -1082,15 +1150,17 @@ sees every domain of the installation with its organisation; during support acce
 
 **Add a domain**: its name, an optional path stem (one to three parts; a part of only 2 to 4 digits is refused,
 because it would read as a GS1 Application Identifier, and so is a first part the server uses for something else —
-`api…`, `swaggerui…`, `portal`, `home`, `.well-known`) and **how it reaches the resolver**:
+`api…`, `swaggerui…`, `portal`, `home`, `.well-known`; one saved before this rule is removed, and the history says
+so) and **how it reaches the resolver**:
 
 - **Points at this server** — in DNS, a CNAME (or A/AAAA) record from the domain to the resolver's address. Once the
   domain is verified, the server sets up its site and HTTPS certificate by itself within about 5 minutes; the card says
   *Certificate pending*, then *Served over HTTPS* with the certificate's end date, or *Certificate failed* with the
   reason and the next attempt (usually the DNS does not point here yet; the server tries again, waiting longer each
   time). The resolver answers on the domain only for your organisation's codes, and the domain serves nothing else:
-  the portal stays on the installation's address (a link to the portal on your domain leads there) and the official
-  data entry API is not offered on it.
+  the portal stays on the installation's address (a link to the portal on your domain leads there), so does the
+  home page (the domain's root leads to the installation's), and the official data entry API is not offered on it. The same holds for any other name that reaches the server: the portal's
+  pages answer on the installation's address only, so sign in there.
 - **My server redirects** — your own web server answers each scan with a redirect to the resolver, keeping the path
   (without the stem) and the query string. *How to set up each mode* shows the rule for nginx and Apache.
 
@@ -1223,14 +1293,18 @@ scan is answered within a few seconds (5 by default; [ADR 0052](adr/0052-databas
 **Code** (the identifier and the qualifiers in the scan: a serial number appears only as `/21/*`; `?17` means the QR
 code carried an expiry date, whose value is not kept), the **Outcome** (*Redirected*, *Code not registered*, *No link
 of that type*, *Withheld by the strict mode* (section 14, *Resolution*), *Choice of links*, *Linkset*, *Invalid request*, *Item page* — a view of the item's page reached by a
-scan —, *Click on the item page*…), the **Answer** (the link type asked, the level of the
+scan —, *Click on the item page*…) — with **not served: language** or **market** beside it when the link given is not in
+a language the phone asked for, or not marked for the market the scan named, because the record has none that is
+([ADR 0028](adr/0028-language-fallback.md)) —, the **Answer** (the link type asked, the level of the
 record that answered — the key's or a batch's — and the site the person was sent to), the **Device** class (phone,
 tablet, computer, automated) with the **browser** (Chrome, Safari, Firefox, Edge, Samsung Internet, Opera, *App* for
 scanner apps and the browsers inside apps such as Instagram's) and the site the person came from, the **Language** of
 the phone, the **Approximate location** (city, region — a state or province — and country; the city opens Google Maps
 on that city) and the time
 the resolver took, in milliseconds. Filter by date (**From**, **To**), **Code** (a GTIN, a GS1 Company Prefix or a
-Digital Link path such as `/01/…`), **Outcome** (*Not found (404)* gathers every kind of 404), **Device**,
+Digital Link path such as `/01/…`), **Outcome** (*Not found (404)* gathers every kind of 404; *Language or market not served* lists the scans answered with
+a link in another language or for another market — a leaflet missing in a language your customers use shows here),
+**Device**,
 **Browser** and **Country** (two letters, such as `BR`). **Export CSV** downloads what the filters show, up to 50,000
 requests, for Excel. The list holds people's requests with a GS1 code, valid or not: requests from automated clients
 (crawlers, scripts, command-line tools) and requests without a GS1 code (probes such as `/wp-login.php`) are counted —
@@ -1326,7 +1400,11 @@ organisation's users see its spikes of codes nobody registered).
 daily counts are complete, the installation's active alerts and the state of each check of the monitoring: the
 resolver through the proxy, the resolver's settings (whether it can still read what this portal sets), the daily
 backup, the HTTPS certificate, the request log's space, the GCP length table (the date and age of GS1's list in use)
-and the audit trail's integrity (when its chains were last verified). The server administrator can also choose an
+the audit trail's integrity (when its chains were last verified) and **Example passwords** (an alert while MongoDB's
+root password, or the first administrator's password, is still the public example of `.env.example`: change them as the
+alert's message says) and **Host name at the server's nginx** (an alert while the server's own web server answers a
+request under a made-up name by sending visitors to that name — a site written by an installer before 1 December 2026:
+run the installer again, as the message says). The server administrator can also choose an
 **Organisation** at the top of the page: the figures are then that organisation's, as its administrators see them (or
 the operator's codes); Operation stays the installation's.
 
@@ -1357,6 +1435,7 @@ the tenant API (`GET /portal/api/v1/stats`, API keys with the scope *Read statis
 | *This identifier is outside what your user can reach (its organisation or GS1 Company Prefixes).* | The identifier belongs to another organisation, or to a prefix your user is not given: ask an administrator. |
 | *Your user's organisation is disabled. Contact the server administrator.* | The organisation was disabled by the server administrator. |
 | *Too many user names already in use were tried. Try again in 15 minute(s).* | An organisation's administrator met five user names already taken within 15 minutes; wait, then choose names nobody uses (user names are unique in the installation). |
+| *Too many user names of other organisations were tried today. Try again in N hour(s).* | An organisation's administrator met twenty user names of other organisations within a day; wait the hours shown. A server administrator can create the user meanwhile. |
 | *Prefix N overlaps M, which belongs to the organisation X.* | Each prefix belongs to one organisation only: check the prefix with GS1. |
 | *Your role does not allow this action.* | Ask an administrator for the editor role. |
 | *The content does not fit version N with correction L.* | Choose a higher version or *Automatic*, a lower correction, or fewer attributes. |
@@ -1364,6 +1443,7 @@ the tenant API (`GET /portal/api/v1/stats`, API keys with the scope *Read statis
 | *Your session has ended. Please sign in again.* | Sign in; unsaved changes in the form are lost. |
 | *Too many unsuccessful attempts. Try again in N minute(s).* | Wait, or ask an administrator to reset your password. |
 | *Once unpacked, the file holds more than 32 MB, the limit for an import.* | The spreadsheet holds far more than its rows need (often a very large cell, image or hidden sheet): save only the import's columns in a new file, or split it. |
+| *Other imports are being checked at the moment. Try again in a few seconds.* | Another editor of your organisation, or several of other organisations, are previewing a spreadsheet: choose the file again in a few seconds. |
 | *Too many requests from your address. Wait a moment and try again.* | Wait a few seconds; if it happens often for everyone in your office, tell the operator (the limit per address can be raised). |
 | *If there is an account with this user name or e-mail address, a message … has been sent.* | Check your mailbox and its spam folder; nothing arrives if the account has no address: ask an administrator. |
 | *This link is no longer valid…* | Ask for a new one (**Forgotten your password?**, or the administrator for an invitation); only the newest link works, once. |

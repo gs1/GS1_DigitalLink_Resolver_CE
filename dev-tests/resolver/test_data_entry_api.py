@@ -19,7 +19,12 @@ checks, through Flask's test client:
   * the browser's rules (ADR 0038): the Swagger UI's policy (this origin only, never framed) and the policy of every
     other answer (nothing at all); the Swagger UI opened in Chromium starts and the policy refuses nothing;
   * a body that is not JSON (or, for PUT and DELETE, not an object) and a record without a link of its default link
-    type answer 400 and change nothing.
+    type answer 400 and change nothing;
+  * a record's revision (ADR 0058): the same function in the data entry API and the portal; If-Match and
+    If-None-Match on PUT, POST /new and both DELETEs (412 with nothing written, the new revision answered), checked
+    inside the conditional write (another writer between the read and the write: refused);
+  * a PUT's removeLinks (ADR 0059): the links named removed in the same write as the links sent, removedLinks
+    answered, a malformed list, a link both sent and named or a record left without links refused with 400.
 
   pip install -r data_entry_server/src/requirements.txt
   python dev-tests/resolver/test_data_entry_api.py
@@ -517,6 +522,199 @@ if mongomock:
 else:
     print("SKIP the database layer on mongomock (pip install mongomock)")
 
+# ---------------------------------------------------------------- a record's revision: If-Match / If-None-Match (ADR 0058)
+# A save from a record opened minutes before replaced another user's save in between (the residual of F-009 that ADR
+# 0027 left). The writes take an optional If-Match ("<revision>" or *) or If-None-Match: *, checked against the record
+# as read inside the conditional write; 412 with nothing written when they do not hold; the answer gives the new
+# revision.
+import revision  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("portal_revision", os.path.join(REPO, "portal", "revision.py"))
+portal_revision = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(portal_revision)
+
+
+def record_of(qualifiers):
+    """The record as GET gives it (the v3 entry with these qualifiers), or None."""
+    r = client.get("/api/01/09506000134352", headers=AUTH)
+    if r.status_code != 200:
+        return None
+    return next((e for e in r.get_json()["data"] if data_entry_logic._do_qualifiers_match(e.get("qualifiers") or [],
+                                                                                            qualifiers)), None)
+
+
+def rev_of(qualifiers):
+    return revision.of(record_of(qualifiers))
+
+
+def if_match(value):
+    return {**AUTH, "If-Match": f'"{value}"'}
+
+
+STORE.clear()
+post([entry(), entry(qualifiers=[{"10": "L1"}]), entry(qualifiers=[{"21": "S1"}], informativeQualifiers=[{"10": "L1"}])])
+samples = [record_of([]), record_of([{"10": "L1"}]), record_of([{"21": "S1"}])]
+check("revision: the data entry API's and the portal's functions give the same value for every record",
+      all(revision.of(e) == portal_revision.of(e) for e in samples) and len({revision.of(e) for e in samples}) == 3,
+      [(revision.of(e), portal_revision.of(e)) for e in samples])
+check("revision: 20 hexadecimal digits; none for a record that does not exist",
+      re.fullmatch(r"[0-9a-f]{20}", revision.of(samples[0]) or "") is not None and revision.of(None) is None,
+      revision.of(samples[0]))
+other_default = dict(samples[0], defaultLinktype="gs1:epil", anchor="/01/1")
+check("revision: the key's default link type and the anchor are not part of it; the description and links are",
+      revision.of(other_default) == revision.of(samples[0])
+      and revision.of(dict(samples[0], itemDescription="y")) != revision.of(samples[0])
+      and revision.of(dict(samples[0], links=[])) != revision.of(samples[0]), samples[0])
+check("revision: the headers read as the standard writes them (quotes, W/, lists, *)",
+      revision.tags('"a1"') == ["a1"] and revision.tags('W/"a1", "b2"') == ["a1", "b2"] and revision.tags("*") == ["*"]
+      and revision.tags("a1") == ["a1"] and revision.tags("") is None and revision.tags(None) is None)
+
+before = rev_of([])
+r = client.put("/api/01/09506000134352", json={"qualifiers": [], "links": SAFETY}, headers=if_match(before))
+check("PUT with If-Match of the record as read → 200, written, the new revision answered",
+      r.status_code == 200 and linktypes(KEY, []) == ["gs1:pip", "gs1:safetyInfo"]
+      and r.get_json().get("revision") == rev_of([]) != before, (r.status_code, r.get_data(as_text=True)[:200]))
+snapshot = copy.deepcopy(STORE)
+r = client.put("/api/01/09506000134352", json={"qualifiers": [], "links": LEAFLET}, headers=if_match(before))
+check("PUT with If-Match of an earlier revision → 412, nothing written, the current revision answered",
+      r.status_code == 412 and STORE == snapshot and r.get_json().get("revision") == rev_of([])
+      and "changed" in r.get_json().get("error", ""), (r.status_code, r.get_data(as_text=True)[:200]))
+r = client.put("/api/01/09506000134352", json={"qualifiers": [{"10": "L9"}], "links": LEAFLET}, headers=if_match(before))
+check("PUT with If-Match on a record that does not exist → 412 (not 404)", r.status_code == 412 and STORE == snapshot,
+      r.status_code)
+r = client.put("/api/01/09506000134352", json={"qualifiers": [], "links": LEAFLET},
+               headers={**AUTH, "If-Match": f'W/"{before}", "{rev_of([])}"'})
+check("PUT with a list naming the current revision (and W/) → 200", r.status_code == 200
+      and "gs1:epil" in linktypes(KEY, []), r.status_code)
+r = client.put("/api/01/09506000134352", json={"qualifiers": [], "links": PIP}, headers={**AUTH, "If-Match": "*"})
+check("PUT with If-Match: * on an existing record → 200", r.status_code == 200, r.status_code)
+snapshot = copy.deepcopy(STORE)
+r = client.put("/api/01/09506000134352", json={"qualifiers": [], "links": PIP}, headers={**AUTH, "If-None-Match": "*"})
+check("PUT with If-None-Match: * on an existing record → 412, nothing written", r.status_code == 412
+      and STORE == snapshot, r.status_code)
+r = client.put("/api/01/09506000134352", json={"qualifiers": [], "links": PIP}, headers=AUTH)
+check("PUT without the headers → 200 as before (the official API's behaviour)", r.status_code == 200, r.status_code)
+
+snapshot = copy.deepcopy(STORE)
+r = client.post("/api/new", json=entry(qualifiers=[{"10": "L1"}]), headers={**AUTH, "If-None-Match": "*"})
+check("POST /new with If-None-Match: * naming an existing record → 412, nothing written", r.status_code == 412
+      and STORE == snapshot, r.status_code)
+r = client.post("/api/new", json=entry(qualifiers=[{"10": "L7"}]), headers={**AUTH, "If-None-Match": "*"})
+check("POST /new with If-None-Match: * for a new record → written, its revision answered",
+      r.status_code == 200 and r.get_json().get("revision") == rev_of([{"10": "L7"}]) is not None,
+      (r.status_code, r.get_data(as_text=True)[:200]))
+r = client.post("/api/new", json=[entry("/01/09521234000037"), entry(qualifiers=[{"10": "L8"}]),
+                                  entry(qualifiers=[{"10": "L1"}])], headers={**AUTH, "If-None-Match": "*"})
+check("POST /new with a list and If-None-Match: * stops at the key holding a record that exists (412), nothing of "
+      "that key written, the keys before it written", r.status_code == 412 and record_of([{"10": "L8"}]) is None
+      and "01_09521234000037" in STORE and len(r.get_json().get("written", [])) == 1,
+      (r.status_code, r.get_data(as_text=True)[:200]))
+stale = rev_of([{"10": "L1"}])
+client.put("/api/01/09506000134352", json={"qualifiers": [{"10": "L1"}], "itemDescription": "Batch one"}, headers=AUTH)
+snapshot = copy.deepcopy(STORE)
+r = client.post("/api/new", json=entry(qualifiers=[{"10": "L1"}]), headers=if_match(stale))
+check("POST /new with If-Match of an earlier revision → 412, nothing written", r.status_code == 412
+      and STORE == snapshot, r.status_code)
+
+snapshot = copy.deepcopy(STORE)
+r = client.delete("/api/01/09506000134352", json={"qualifiers": [{"10": "L1"}], "links": PIP}, headers=if_match(stale))
+check("DELETE of links with If-Match of an earlier revision → 412, nothing removed", r.status_code == 412
+      and STORE == snapshot, r.status_code)
+client.put("/api/01/09506000134352", json={"qualifiers": [{"10": "L1"}], "links": LEAFLET}, headers=AUTH)
+current = rev_of([{"10": "L1"}])
+r = client.delete("/api/01/09506000134352", json={"qualifiers": [{"10": "L1"}], "links": LEAFLET},
+                  headers=if_match(current))
+check("DELETE of links with If-Match of the record as read → 200, removed, the new revision answered",
+      r.status_code == 200 and linktypes(KEY, [{"10": "L1"}]) == ["gs1:pip"]
+      and r.get_json().get("revision") == rev_of([{"10": "L1"}]) != current, (r.status_code, r.get_data(as_text=True)[:200]))
+snapshot = copy.deepcopy(STORE)
+r = client.delete("/api/01/09506000134352", json={"removeRecord": True, "qualifiers": [{"10": "L1"}]},
+                  headers=if_match(current))
+check("DELETE of a record with If-Match of an earlier revision → 412, the record kept", r.status_code == 412
+      and STORE == snapshot, r.status_code)
+r = client.delete("/api/01/09506000134352", json={"removeRecord": True, "qualifiers": [{"10": "L1"}]},
+                  headers=if_match(rev_of([{"10": "L1"}])))
+check("DELETE of a record with If-Match of the record as read → 200, removed, no revision left",
+      r.status_code == 200 and record_of([{"10": "L1"}]) is None and r.get_json().get("revision") is None,
+      (r.status_code, r.get_data(as_text=True)[:200]))
+r = client.delete("/api/01/09506000134352", json={"removeRecord": True, "qualifiers": [{"10": "L1"}]},
+                  headers={**AUTH, "If-Match": "*"})
+check("DELETE of a record already gone with If-Match: * → 412", r.status_code == 412, r.status_code)
+
+# the check and the write are one step: another writer between the read and the write fails the write, the
+# operation reads again and the check refuses
+client.put("/api/01/09506000134352", json={"qualifiers": [], "links": [dict(SAFETY[0], href="https://example.com/s0")]},
+           headers=AUTH)
+read_rev = rev_of([])
+db.read_document = racing(lambda: data_entry_logic.update_document(KEY, {"qualifiers": [], "itemDescription": "Theirs"}))
+r = client.put("/api/01/09506000134352", json={"qualifiers": [], "links": SAFETY}, headers=if_match(read_rev))
+db.read_document = real_read
+check("PUT with If-Match racing another writer on the same record → 412, the other writer's change kept, this one not",
+      r.status_code == 412 and record_of([])["itemDescription"] == "Theirs"
+      and [l["href"] for l in record_of([])["links"] if l["linktype"] == "gs1:safetyInfo"] == ["https://example.com/s0"],
+      (r.status_code, record_of([])))
+read_rev = rev_of([])
+db.read_document = racing(other_put([{"10": "L7"}], LEAFLET))
+r = client.put("/api/01/09506000134352", json={"qualifiers": [], "links": SAFETY}, headers=if_match(read_rev))
+db.read_document = real_read
+check("…racing another writer on another record of the key → read again, the record unchanged, written (200)",
+      r.status_code == 200 and "gs1:safetyInfo" in linktypes(KEY, []) and "gs1:epil" in linktypes(KEY, [{"10": "L7"}]),
+      (r.status_code, linktypes(KEY, [])))
+
+# ---------------------------------------------------------------- a PUT that also removes links (ADR 0059)
+# The portal's save that removed links was two calls, a PUT and then a DELETE of links: a failure or a conflict on the
+# second left the first applied (the second residual of F-009). A PUT's optional removeLinks names links removed in
+# the same conditional write.
+NAMED_LEAFLET = [{"linktype": "gs1:epil", "hreflang": ["en"]}]
+client.put("/api/01/09506000134352", json={"qualifiers": [], "links": LEAFLET}, headers=AUTH)
+r = client.put("/api/01/09506000134352", json={"qualifiers": [], "links": SAFETY, "removeLinks": NAMED_LEAFLET},
+               headers=AUTH)
+check("PUT with removeLinks → 200, the links sent merged and those named removed in one write, removedLinks 1, the "
+      "new revision answered", r.status_code == 200 and linktypes(KEY, []) == ["gs1:pip", "gs1:safetyInfo"]
+      and r.get_json().get("removedLinks") == 1 and r.get_json().get("revision") == rev_of([]),
+      (r.status_code, r.get_data(as_text=True)[:200], linktypes(KEY, [])))
+r = client.put("/api/01/09506000134352", json={"qualifiers": [], "links": SAFETY, "removeLinks": NAMED_LEAFLET},
+               headers=AUTH)
+check("…the same PUT again: 200, removedLinks 0 (a link already gone is not an error)", r.status_code == 200
+      and r.get_json().get("removedLinks") == 0, (r.status_code, r.get_data(as_text=True)[:200]))
+r = client.put("/api/01/09506000134352", json={"qualifiers": [], "links": SAFETY}, headers=AUTH)
+check("…a PUT without removeLinks answers no removedLinks (as before)", r.status_code == 200
+      and "removedLinks" not in r.get_json(), r.get_data(as_text=True)[:200])
+snapshot = copy.deepcopy(STORE)
+for name, body in [
+        ("not a list", {"removeLinks": {"linktype": "gs1:epil"}}),
+        ("a link without its linktype", {"removeLinks": [{"hreflang": ["en"]}]}),
+        ("an hreflang that is not a list of strings", {"removeLinks": [{"linktype": "gs1:epil", "hreflang": "en"}]}),
+        ("a link both sent and named", {"links": SAFETY, "removeLinks": [{"linktype": "gs1:safetyInfo",
+                                                                          "hreflang": ["en"]}]}),
+        ("every link of the record named", {"removeLinks": [{"linktype": "gs1:pip", "hreflang": ["en"]},
+                                                            {"linktype": "gs1:safetyInfo", "hreflang": ["en"]}]})]:
+    r = client.put("/api/01/09506000134352", json={"qualifiers": [], **body}, headers=AUTH)
+    check(f"PUT with removeLinks {name} → 400 saying why, nothing written", r.status_code == 400 and STORE == snapshot
+          and ("at least one link" in r.get_json().get("error", "") if name.startswith("every") else
+               "removeLinks" in r.get_json().get("error", "")), (r.status_code, r.get_data(as_text=True)[:200]))
+read_rev = rev_of([])
+r = client.put("/api/01/09506000134352", json={"qualifiers": [], "links": LEAFLET,
+                                               "removeLinks": [{"linktype": "gs1:safetyInfo", "hreflang": ["en"]}]},
+               headers=if_match("0" * 20))
+check("PUT with removeLinks and If-Match of an earlier revision → 412, nothing added and nothing removed",
+      r.status_code == 412 and STORE == snapshot, r.status_code)
+db.read_document = racing(other_put([], [dict(LEAFLET[0], linktype="gs1:faqs", href="https://example.com/faqs")]))
+r = client.put("/api/01/09506000134352", json={"qualifiers": [], "links": LEAFLET,
+                                               "removeLinks": [{"linktype": "gs1:safetyInfo", "hreflang": ["en"]}]},
+               headers=AUTH)
+db.read_document = real_read
+check("…racing another writer who adds a link: read again, both changes kept (the link named removed, theirs kept)",
+      r.status_code == 200 and linktypes(KEY, []) == ["gs1:epil", "gs1:faqs", "gs1:pip"], (r.status_code, linktypes(KEY, [])))
+read_rev = rev_of([])
+db.read_document = racing(lambda: data_entry_logic.update_document(KEY, {"qualifiers": [], "itemDescription": "Other"}))
+r = client.put("/api/01/09506000134352", json={"qualifiers": [], "links": SAFETY,
+                                               "removeLinks": [{"linktype": "gs1:faqs", "hreflang": ["en"]}]},
+               headers=if_match(read_rev))
+db.read_document = real_read
+check("…with If-Match, racing another writer on the same record → 412, nothing of this PUT applied",
+      r.status_code == 412 and linktypes(KEY, []) == ["gs1:epil", "gs1:faqs", "gs1:pip"], (r.status_code, linktypes(KEY, [])))
+
 # ---------------------------------------------------------------- values checked by the GS1 Barcode Syntax Engine (F11)
 ENGINE = os.environ.get("GS1_SYNTAX_ENGINE")
 if ENGINE:
@@ -683,6 +881,20 @@ check("targets: …the same private top-level names", target_rule.PRIVATE_TOP_NA
       target_rule.PRIVATE_TOP_NAMES ^ portal_gs1.PRIVATE_TOP_NAMES)
 check("targets: …a target with spaces around it refused, not trimmed (the portal trims what a person typed)",
       target_rule.target_problem(" https://example.com/p") == "urlChars")
+# ADR 0037 §2.4 (F-020's residual 5): the installation's own private names, TARGET_PRIVATE_NAMES, read by both rules
+PRIVATE = {"https://intra.example.com/p": "link.urlHost", "https://a.intra.example.com/p": "link.urlHost",
+           "https://INTRA.example.com./p": "link.urlHost", "https://corp.example.net/p": "link.urlHost",
+           "https://b.corp.example.net/p": "link.urlHost", "https://xn--bcher-kva.example/": "link.urlHost",
+           "https://bücher.example/": "link.urlHost", "https://xintra.example.com/p": None,
+           "https://intra.example.com.br/p": None, "https://example.com/p": None}
+os.environ["TARGET_PRIVATE_NAMES"] = "intra.example.com, *.corp.example.net Bücher.example bad/name"
+both = {u: (portal_code(u), target_rule.target_problem(u)) for u in PRIVATE}
+del os.environ["TARGET_PRIVATE_NAMES"]
+check("targets: TARGET_PRIVATE_NAMES: each name and every name under it refused by both rules (urlHost), others not",
+      all(p == PRIVATE[u] and (None if a is None else "link." + a) == PRIVATE[u] for u, (p, a) in both.items()), both)
+check("targets: …a value that is not a host name ignored; without the variable those names are public again",
+      portal_gs1.private_names() == () and portal_code("https://intra.example.com/p") is None
+      and target_rule.target_problem("https://intra.example.com/p") is None)
 
 # ---- Anchors and document ids (ADR 0049, finding U-004) ----
 # The official API stored an anchor of any shape under an id with every "/" turned into "_", skipped the registration
@@ -781,25 +993,13 @@ SECRET = "db-host.internal:27017 (secret detail)"
 
 
 def answers_from_exception(folder):
-    """Every return or abort() inside an 'except ... as e' block whose value uses e: an answer built from the
-    exception's text (the official code answered 'Database error: ' + str(e) and the like). A line marked
-    '# own message' (on it or just above) answers a refusal whose text the service's own code wrote; '# log only'
-    passes the exception to a function that only logs it."""
-    found = []
-    for path in sorted(glob.glob(os.path.join(REPO, folder, "*.py"))):
-        with open(path, encoding="utf-8") as fh:
-            source = fh.read()
-        tree, lines = ast.parse(source), [""] + source.splitlines()
-        for handler in ast.walk(tree):
-            if not isinstance(handler, ast.ExceptHandler) or not handler.name:
-                continue
-            for node in ast.walk(handler):
-                value = node.value if isinstance(node, ast.Return) else node if isinstance(node, ast.Call) \
-                    and getattr(node.func, "id", getattr(node.func, "attr", "")) == "abort" else None
-                if value is not None and any(isinstance(n, ast.Name) and n.id == handler.name for n in ast.walk(value)) \
-                        and not re.search("# (own message|log only)", lines[node.lineno] + lines[node.lineno - 1]):
-                    found.append(f"{os.path.basename(path)}:{node.lineno}")
-    return found
+    """Every answer built from an exception's text (the official code answered 'Database error: ' + str(e) and the like):
+    dev-tests/exception_answers.py, the rule shared with the portal's routes (ADR 0050 §2.5): a return, abort() or raise
+    in an except block using the exception, a name taken from it, or a traceback; '# own message' and '# log only'
+    mark the lines that may."""
+    sys.path.insert(0, os.path.join(REPO, "dev-tests"))
+    import exception_answers
+    return exception_answers.findings(os.path.join(REPO, folder))
 
 
 class LogLines(logging.Handler):

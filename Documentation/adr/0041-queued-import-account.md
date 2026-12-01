@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (22 November 2026) |
+| Status | **Accepted** (22 November 2026); §2.4 added on 1 December 2026 (F-024's residuals (1) to (3)) |
 | Backlog item | 10.1, phase 1 of the security assessment ([ADR 0020](0020-security-assessment.md)); threat T-T5 and the worker jobs (I1) of the [threat model](../threat-model.md); finding F-024 |
 | Decided by | the owner of the branch's standing instruction (take the recommended option and carry on): the worker reads the account again before each record of an import, as a request would, and stops the import when the account may no longer write. Cancelling queued imports from each place that changes an account, and keeping the role the account had on *Apply*, were not taken |
 
@@ -58,6 +58,28 @@ the import was for (the job's `tenant`, whatever the account is now), with the r
 still poll, shows the message with the number of records written (`params.done`). A refusal sends no e-mail: the
 account may be gone; the administrator who acted sees the event in the audit trail.
 
+### 2.4 Sessions ended, accounts made again, the user told (1 December 2026)
+
+F-024's residuals, the owner away, the recommended option taken:
+
+- **Sessions ended** (residual 1). Ending sessions other than by signing out — a new password, an administrator's
+  reset, *Sign out of every other session*, *Sign out* of one session on the list (ADR 0066) — writes on the account
+  `sessionsEnded` `{at, keep, only}` (`sessions._record_end()`: the session kept, or the one ended, by digest). The job
+  keeps the digest of the session that applied it (`session`) and when (`appliedAt`); `import_refusal()` stops the
+  import, reason `sessions`, when sessions were ended after it was applied and its session was among them
+  (`sessions.ended()`). Signing out the usual way does not stop it. Jobs applied before this change carry no session
+  and are not stopped this way. The reason comes after the others (removed, replaced, disabled, organisation, role),
+  which say more.
+- **An account made again** (residual 2). Each account gets a random `uid` when it is made; the job keeps it
+  (`accountUid`) and an account of the same name with another `uid` is *replaced*, whatever the second. Accounts made
+  before have none and are compared by creation date as before.
+- **The user told** (residual 3). A stopped import sends the user `import-stopped` (twelve languages; category
+  *security*, always sent): what was created, updated, failed and left, and what to do. A removed account is not
+  written to.
+
+Not taken: tying an import to its session for every way it may end (a normal sign-out would stop the import the user
+just applied); stopping link checks or messages (residual 4: they write no records).
+
 ## 3. Alternatives not taken
 
 - **Cancel queued imports where an account changes** (`users.update()`, `users.remove()`, `tenants.update()`): many
@@ -73,4 +95,6 @@ account may be gone; the administrator who acted sees the event in the audit tra
 - Residuals: an administrator ending a user's sessions or resetting a password does not stop a queued import (the
   account may still write); an account removed and made again in the same second with the same organisation is taken
   for the same account (creation dates are kept to the second); no message tells the user by e-mail that an import
-  stopped; link checks and messages (the other jobs) do not write records and are not checked.
+  stopped — all three closed by §2.4; link checks and messages (the other jobs) do not write records and are not
+  checked; `sessionsEnded` keeps the last end only, so a second end within one import's run may replace the first
+  before the worker reads it (the worker reads it before each record).

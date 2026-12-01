@@ -19,6 +19,10 @@
 #   data        PORTAL_DATA_KEY             seals the single sign-on client secrets (ADR 0044); only when named: the former
 #                                           key moves to PORTAL_DATA_KEY_PREVIOUS, and the portal seals the secrets again
 #                                           with the new one when it starts (a value made with an even older key is lost)
+#   backup-key  BACKUP_KEY_FILE             the age key the backups are encrypted to (ADR 0044 §2.5); only when named:
+#                                           a new key in the same file, the former one appended to <file>.previous
+#                                           (mode 600), which restore-rehearsal.sh also decrypts with; no service is
+#                                           recreated. Copy the new key off the server at once
 #
 # The services are recreated at the end (docker compose up -d): about a minute without the resolver, so run it at a
 # quiet hour. Take a backup first (scripts/resolver-backup.sh). Exit status 0 when every secret asked was rotated.
@@ -28,7 +32,7 @@ RESOLVER_DIR="${RESOLVER_DIR:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 cd "$RESOLVER_DIR"
 ENV_FILE=.env
 ALL=(token session portal-db resolver-db data-entry-db mongo)
-KNOWN=("${ALL[@]}" journal data)
+KNOWN=("${ALL[@]}" journal data backup-key)
 
 asked=("$@")
 (( ${#asked[@]} )) || asked=("${ALL[@]}")
@@ -57,8 +61,9 @@ cp -p "$ENV_FILE" "$ENV_FILE.bak-$stamp"
 chmod 600 "$ENV_FILE.bak-$stamp"
 echo "Previous settings kept in $ENV_FILE.bak-$stamp"
 
-rotated=() failed=0
+rotated=() failed=0 recreate=0 backup_key=""
 for name in "${asked[@]}"; do
+  [[ $name == backup-key ]] || recreate=1
   case $name in
     token)     put SESSION_TOKEN "$(random 32)"; rotated+=("SESSION_TOKEN (systems calling /api need the new value)") ;;
     session)   put PORTAL_SECRET_KEY "$(random 32)"; rotated+=("PORTAL_SECRET_KEY (portal users sign in again)") ;;
@@ -72,6 +77,27 @@ for name in "${asked[@]}"; do
       [[ -n $old ]] && put PORTAL_DATA_KEY_PREVIOUS "$old"
       put PORTAL_DATA_KEY "$(random 32)"
       rotated+=("PORTAL_DATA_KEY (the former one kept as PORTAL_DATA_KEY_PREVIOUS; the portal seals the stored secrets again at its start)") ;;
+    backup-key)
+      # a new identity in the key file; the former ones stay in <file>.previous for the archives encrypted to them
+      key="${BACKUP_KEY_FILE:-$(value BACKUP_KEY_FILE)}"; key="${key:-/etc/resolver-backup.key}"
+      if ! command -v age-keygen >/dev/null 2>&1; then
+        echo "SKIPPED backup-key: age is not installed (sudo apt-get install age)"; failed=1; continue
+      fi
+      if [[ ! -s $key ]]; then
+        echo "SKIPPED backup-key: no backup key in $key (the backups are encrypted to BACKUP_RECIPIENTS only, or no" \
+             "backup has run yet): nothing to rotate"; failed=1; continue
+      fi
+      fresh="$(mktemp -d)"
+      if ! age-keygen -o "$fresh/key" 2>/dev/null; then
+        rm -rf "$fresh"; echo "SKIPPED backup-key: age-keygen could not make a key; $key is unchanged"; failed=1; continue
+      fi
+      { printf '# former backup key, replaced on %s\n' "$(date -Is)"; cat "$key"; } >> "$key.previous"
+      chmod 600 "$key.previous"
+      cat "$fresh/key" > "$key"
+      chmod 600 "$key"
+      rm -rf "$fresh"
+      backup_key=$key
+      rotated+=("backup key $key (public key $(age-keygen -y "$key"); the former one appended to $key.previous)") ;;
     mongo)
       user="$(value MONGO_INITDB_ROOT_USERNAME)"; uri="$(value MONGO_URI)"
       if [[ -z $user || ! $uri =~ ^mongodb://[^:/@]+:[^@]*@ ]]; then
@@ -95,8 +121,17 @@ done
 
 if (( ${#rotated[@]} )); then
   echo "Rotated:"; printf '  %s\n' "${rotated[@]}"
-  echo "Recreating the services with the new values…"
-  docker compose up -d
-  echo "$(date -Is) OK: done. The previous values are only in $ENV_FILE.bak-$stamp: delete it once the installation works."
+  if [[ -n $backup_key ]]; then
+    echo "NOTICE: copy the new backup key $backup_key off this server now (a password manager): the next backups are"
+    echo "encrypted to it alone. Keep $backup_key.previous, and its copy off the server, while archives encrypted to the"
+    echo "former key exist (14 days here by default, longer at BACKUP_COPY_TO); scripts/restore-rehearsal.sh reads both."
+  fi
+  if (( recreate )); then
+    echo "Recreating the services with the new values…"
+    docker compose up -d
+    echo "$(date -Is) OK: done. The previous values are only in $ENV_FILE.bak-$stamp: delete it once the installation works."
+  else
+    echo "$(date -Is) OK: done. No service needed recreating."
+  fi
 fi
 exit "$failed"

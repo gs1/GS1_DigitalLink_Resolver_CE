@@ -425,6 +425,128 @@ status = web.get(f"/portal/api/import/status?token={p['token']}").get_json()
 check("an unexpected error: status failed with job.failed", status["state"] == "failed" and status["error"] == "job.failed",
       status)
 
+# ------------------------------------------------------------------ an import's preview in its turn (F-014, ADR 0064)
+def lock_ids():
+    return sorted(d["_id"] for d in store.col("settings").find({"_id": {"$regex": "^lock:import-preview"}}))
+
+
+def hold(name, seconds_ago=0):
+    store.col("settings").insert_one({"_id": f"lock:{name}", "owner": "someone else",
+                                      "since": store.now() - timedelta(seconds=seconds_ago)})
+
+
+portal.PREVIEW_WAIT = 0.3
+os.environ.pop("PORTAL_IMPORT_PREVIEWS", None)
+answers = {}
+for value, expected in (("", 2), ("many", 2), ("-1", 2), ("3", 3), ("0", 0)):
+    os.environ["PORTAL_IMPORT_PREVIEWS"] = value
+    answers[value] = portal.preview_slots() == expected
+os.environ.pop("PORTAL_IMPORT_PREVIEWS", None)
+check("PORTAL_IMPORT_PREVIEWS: 2 previews at once when empty or not a whole number (or negative), 0 for no limit",
+      all(answers.values()) and portal.preview_slots() == 2, answers)
+
+before = store.col("jobs").count_documents({})
+hold("import-preview:-")
+r = web.post("/portal/api/import/preview", json={"filename": "x.csv", "labels": {},
+                                                 "content": base64.b64encode(sheet(400, 2).encode()).decode()})
+check("a preview while another of the organisation is under way: 422 import.busy after the wait, no job prepared, "
+      "the other's turn left alone", r.status_code == 422 and r.get_json().get("code") == "import.busy"
+      and store.col("jobs").count_documents({}) == before and lock_ids() == ["lock:import-preview:-"], (r.get_json(), lock_ids()))
+store.col("settings").delete_many({"_id": {"$regex": "^lock:import-preview"}})
+
+hold("import-preview-slot:0")
+hold("import-preview-slot:1")
+r = web.post("/portal/api/import/preview", json={"filename": "x.csv", "labels": {},
+                                                 "content": base64.b64encode(sheet(400, 2).encode()).decode()})
+check("…while the installation's two slots are taken (other organisations): import.busy, no job, its "
+      "organisation's turn given back", r.status_code == 422 and r.get_json().get("code") == "import.busy"
+      and store.col("jobs").count_documents({}) == before
+      and lock_ids() == ["lock:import-preview-slot:0", "lock:import-preview-slot:1"], (r.get_json(), lock_ids()))
+os.environ["PORTAL_IMPORT_PREVIEWS"] = "0"
+p = preview(sheet(400, 2))
+check("…PORTAL_IMPORT_PREVIEWS=0: no slot needed, the preview runs", p.get("counts", {}).get("create") == 2, p)
+os.environ["PORTAL_IMPORT_PREVIEWS"] = "3"
+p = preview(sheet(400, 2))
+check("…three slots: the third one is taken and given back", p.get("counts", {}).get("create") == 2
+      and lock_ids() == ["lock:import-preview-slot:0", "lock:import-preview-slot:1"], (p, lock_ids()))
+os.environ.pop("PORTAL_IMPORT_PREVIEWS", None)
+store.col("settings").delete_one({"_id": "lock:import-preview-slot:1"})
+p = preview(sheet(400, 2))
+check("…one slot free: the preview runs in it and gives back the slot and the organisation's turn",
+      p.get("counts", {}).get("create") == 2 and lock_ids() == ["lock:import-preview-slot:0"], (p, lock_ids()))
+store.col("settings").delete_many({"_id": {"$regex": "^lock:import-preview"}})
+hold("import-preview-slot:0", seconds_ago=portal.PREVIEW_HOLD + 1)
+hold("import-preview-slot:1", seconds_ago=portal.PREVIEW_HOLD + 1)
+hold("import-preview:-", seconds_ago=portal.PREVIEW_HOLD + 1)
+p = preview(sheet(400, 2))
+check("…turns older than PREVIEW_HOLD (a process that died) are broken: the preview runs",
+      p.get("counts", {}).get("create") == 2 and lock_ids() == ["lock:import-preview-slot:1"], (p, lock_ids()))
+store.col("settings").delete_many({"_id": {"$regex": "^lock:import-preview"}})
+r = web.post("/portal/api/import/preview", json={"filename": "x.csv", "labels": {},
+                                                 "content": base64.b64encode((HEADER + "01;1;;x\n" * 5001).encode()).decode()})
+check("…a preview that fails (too many rows) gives back its turn and slot",
+      r.get_json().get("code") == "import.tooManyRows" and lock_ids() == [], (r.get_json(), lock_ids()))
+
+real_read, portal.PREVIEW_WAIT = portal.sheet.read_table, 0.2
+
+
+during = []
+
+
+def slow_read(*args):
+    during.append(lock_ids())
+    time.sleep(0.8)
+    return real_read(*args)
+
+
+portal.sheet.read_table = slow_read
+second = portal.app.test_client()
+second.post("/portal/api/login", json={"username": "maria", "password": "a-long-test-password"})
+results = []
+body = {"filename": "x.csv", "labels": {}, "content": base64.b64encode(sheet(410, 2).encode()).decode()}
+try:
+    first_thread = threading.Thread(target=lambda: results.append(web.post("/portal/api/import/preview", json=body)))
+    first_thread.start()
+    time.sleep(0.3)
+    results.append(second.post("/portal/api/import/preview", json=body))
+    first_thread.join(10)
+finally:
+    portal.sheet.read_table = real_read
+codes = sorted((x.status_code, (x.get_json() or {}).get("code")) for x in results)
+check("two previews of one organisation at once: the first runs, the second is told import.busy",
+      codes == [(200, None), (422, "import.busy")] and lock_ids() == [], (codes, lock_ids()))
+check("…the first holds its organisation's turn and a slot while it reads the file",
+      during == [["lock:import-preview-slot:0", "lock:import-preview:-"]], during)
+portal.PREVIEW_WAIT = 10
+
+# The other records a default conflict names: the first ten, then how many more (ADR 0064 §3)
+crowded = gtin(950)
+mock_data_entry.DB[f"01_{crowded}"] = {"default": "gs1:epil", "entries": [
+    {"qualifiers": [{"10": f"C{n}"}], "itemDescription": "x", "informative": [],
+     "links": [{"linktype": "gs1:epil", "href": f"https://example.org/c/{n}", "hreflang": ["en"], "title": ""}]}
+    for n in range(15)]}
+p = preview(HEADER + f"01;{crowded};10/NEW;New;gs1:pip;https://example.org/new;en\n")
+entries = next((e["params"]["entries"] for e in p.get("errors", []) if e["code"] == "default.sharedMismatch"), [])
+check("a record of a key of 15 records whose default differs: the error names ten of them and 'and 5 more'",
+      len(entries) == 11 and entries[0].get("path") == "/10/C0"
+      and entries[-1] == {"kind": "more", "value": 5}, entries)
+p = preview(HEADER + f"01;{crowded};10/C3;Changed;gs1:pip;https://example.org/c3;en\n")
+entries = next((e["params"]["entries"] for e in p.get("errors", []) if e["code"] == "default.sharedMismatch"), [])
+check("…a record of the key itself: the other 14, ten named and 'and 4 more', itself not among them",
+      len(entries) == 11 and entries[-1] == {"kind": "more", "value": 4}
+      and "/10/C3" not in [e.get("path") for e in entries], entries)
+r = web.post("/portal/api/record", json={"key": "01", "value": crowded, "qualifiers": {"10": "ED"}, "description": "x",
+                                         "defaultLinkType": "gs1:pip",
+                                         "links": [{"linkType": "gs1:pip", "url": "https://example.org/ed", "hreflang": ["en"]}]})
+entries = (r.get_json() or {}).get("params", {}).get("entries", [])
+check("…the editor's save says the same: ten named and 'and 5 more'",
+      r.status_code == 422 and r.get_json().get("code") == "default.sharedMismatch" and len(entries) == 11
+      and entries[-1] == {"kind": "more", "value": 5}, (r.status_code, r.get_json()))
+check("describe_entries(): ten or fewer named in full, no 'more'",
+      portal.describe_entries([{"qualifiers": []}] * 10) == [{"kind": "product"}] * 10
+      and portal.describe_entries([]) == [])
+del mock_data_entry.DB[f"01_{crowded}"]
+
 # ------------------------------------------------------------------ the account read again before each record (F-024)
 # Documentation/adr/0041-queued-import-account.md: a queued import writes only while its account is still the one that
 # prepared it, enabled, of an enabled organisation and an editor; its role, organisation and prefixes as they are now.
@@ -534,10 +656,10 @@ users.create("edda", "a-long-test-password", "editor", must_change=False)
 edda = signed_in("edda")
 token = applied(edda, sheet_of("9506001", 40, 2))
 users.remove("edda")
-time.sleep(1.1)                                 # creation dates are kept to the second
-users.create("edda", "a-long-test-password", "admin", must_change=False)
+users.create("edda", "a-long-test-password", "admin", must_change=False)     # within the same second: another uid
 w.run_once()
-check("F-024: an account of the same name made after the preview is another account: nothing written",
+check("F-024: an account of the same name made after the preview, even within the same second, is another account "
+      "(its uid): nothing written",
       refused_as(token, 0) and written("9506001", 40, 2) == [False] * 2
       and refusals()[-1]["detail"].startswith("reason=replaced "), (job(token), refusals()[-1]))
 
@@ -590,18 +712,80 @@ check("F-024: a prefix taken from the user during the import: the next records f
 # a job queued before the job kept its account's organisation and date still runs
 users.update("pia", prefixes=["9506002", "9506003"])
 token = applied(pia, sheet_of("9506003", 1, 2))
-store.col("jobs").update_one({"_id": token}, {"$unset": {"tenant": "", "accountCreated": ""}})
+OLD_FIELDS = {"tenant": "", "accountCreated": "", "accountUid": "", "session": "", "appliedAt": ""}
+store.col("jobs").update_one({"_id": token}, {"$unset": OLD_FIELDS})
 w.run_once()
 check("F-024: a job queued before this change (without the account's organisation and date) still runs",
       job(token)["state"] == "finished" and written("9506003", 1, 2) == [True, True], job(token))
 before = len(refusals())
 token = applied(pia, sheet_of("9506003", 10, 2))
-store.col("jobs").update_one({"_id": token}, {"$unset": {"tenant": "", "accountCreated": ""}})
+store.col("jobs").update_one({"_id": token}, {"$unset": OLD_FIELDS})
 users.update("pia", role="reader")
 w.run_once()
 check("F-024: ... and is refused like the others when its account may no longer write",
       refused_as(token, 0) and len(refusals()) == before + 1, job(token))
 users.update("pia", role="editor")
+
+# ADR 0041 §2.4 (F-024's residuals): the session that applied an import, ended other than by signing out, stops it;
+# the user is told by e-mail
+import notify  # noqa: E402
+import sessions as sessions_mod  # noqa: E402
+
+TOLD = []
+real_send = notify.send
+notify.send = lambda user, template, **params: TOLD.append((user, template, params)) or True
+pia_a, pia_b = signed_in("pia"), signed_in("pia")
+token = applied(pia_a, sheet_of("9506003", 20, 2))
+doc = job(token)
+check("F-024: the job keeps the account's uid, the applying session (its digest) and when it was applied",
+      doc.get("accountUid") == users.get("pia")["uid"] and len(doc.get("session") or "") == 64 and doc.get("appliedAt"),
+      {k: doc.get(k) for k in ("accountUid", "session", "appliedAt")})
+users.clear_password("pia")                     # an administrator's reset: every session ends
+w.run_once()
+check("F-024: an administrator's reset after Apply: nothing written, reason=sessions",
+      refused_as(token, 0) and written("9506003", 20, 2) == [False] * 2
+      and refusals()[-1]["detail"].startswith("reason=sessions "), (job(token), refusals()[-1]))
+check("F-024: …the user told by e-mail, with what was written and left (category security, always sent)",
+      TOLD and TOLD[-1][0] == "pia" and TOLD[-1][1] == "import-stopped" and TOLD[-1][2] == {
+          "created": 0, "updated": 0, "failed": 0, "left": 2} and notify.TEMPLATES["import-stopped"] == "security", TOLD)
+users.set_password("pia", "a-long-test-password")
+pia_a, pia_b = signed_in("pia"), signed_in("pia")
+token_a = applied(pia_a, sheet_of("9506003", 30, 2))
+token_b = applied(pia_b, sheet_of("9506003", 40, 2))
+r = pia_b.post("/portal/api/sessions/end-others", json={})
+w.run_once()
+w.run_once()
+check("F-024: signing out everywhere else: the import applied in the other session stops, this one's runs",
+      r.status_code == 200 and refused_as(token_a, 0) and job(token_b)["state"] == "finished"
+      and written("9506003", 30, 2) == [False] * 2 and written("9506003", 40, 2) == [True] * 2,
+      (r.status_code, job(token_a)["state"], job(token_b)["state"]))
+pia_a = signed_in("pia")
+token_a = applied(pia_a, sheet_of("9506003", 50, 2))
+token_b = applied(pia_b, sheet_of("9506003", 60, 2))
+ref_a = next(row["id"] for row in pia_a.get("/portal/api/sessions").get_json()["sessions"] if row["current"])
+r = pia_b.delete(f"/portal/api/sessions/{ref_a}")
+w.run_once()
+w.run_once()
+check("F-024: one other session signed out from the list: its import stops, the others run",
+      r.status_code == 200 and refused_as(token_a, 0) and job(token_b)["state"] == "finished", (r.status_code, job(token_a)))
+pia_a = signed_in("pia")
+token_a = applied(pia_a, sheet_of("9506003", 70, 2))
+pia_a.post("/portal/api/logout")
+w.run_once()
+check("F-024: signing out after Apply (the usual way) does not stop the import",
+      job(token_a)["state"] == "finished" and written("9506003", 70, 2) == [True] * 2, job(token_a))
+token_b = applied(pia_b, sheet_of("9506003", 80, 2))
+store.col("users").update_one({"_id": "pia"}, {"$set": {"sessionsEnded": {
+    "at": job(token_b)["appliedAt"] - timedelta(seconds=1), "keep": None, "only": None}}})
+w.run_once()
+check("F-024: sessions ended before the import was applied do not stop it",
+      job(token_b)["state"] == "finished", job(token_b))
+check("F-024: sessions.ended(): every session but the kept one, or that one only, after the time",
+      [sessions_mod.ended({"at": 5, "keep": "k", "only": None}, s, 4) for s in ("k", "x")] == [False, True]
+      and [sessions_mod.ended({"at": 5, "keep": None, "only": "o"}, s, 4) for s in ("o", "x")] == [True, False]
+      and not sessions_mod.ended({"at": 5, "keep": None, "only": None}, None, 4)
+      and not sessions_mod.ended({"at": 5, "keep": None, "only": None}, "x", 5))
+notify.send = real_send
 
 # ------------------------------------------------------------------ link checks through the API
 HITS = {"count": 0}
@@ -694,6 +878,67 @@ w.run_once()
 status = web.get(f"/portal/api/links/jobs/{token}").get_json()
 check("the next worker checks the whole list again (the cache answers what was done) and finishes",
       status["state"] == "finished" and status["done"] == 40 and status["problems"] == [], status)
+
+# the daily budget of addresses per organisation (ADR 0060): a check that does not fit is refused before it is queued
+used = linkcheck.used_today(None)
+os.environ["PORTAL_LINKCHECK_DAILY_LIMIT"] = str(used + 3)
+queued = store.col("jobs").count_documents({"type": "linkcheck"})
+r = web.post("/portal/api/links/jobs", json={"urls": [f"{BASE}/ok/b{n}" for n in range(5)]})
+check("over the day's budget: a link check refused (linkcheck.budget, with the limit and what is left), not queued",
+      r.status_code == 422 and r.get_json().get("code") == "linkcheck.budget"
+      and r.get_json().get("params") == {"max": used + 3, "left": 3}
+      and store.col("jobs").count_documents({"type": "linkcheck"}) == queued, (r.status_code, r.get_json()))
+r = web.post("/portal/api/links/jobs", json={"urls": [f"{BASE}/ok/b{n}" for n in range(3)]})
+w.run_once()
+check("…what is left can still be checked", r.status_code == 202 and linkcheck.used_today(None) == used + 3,
+      (r.status_code, linkcheck.used_today(None)))
+r = web.post("/portal/api/links/check", json={"urls": [BASE + "/ok/b9"]})
+check("…then a record's own check is refused too", r.status_code == 422 and r.get_json().get("code") == "linkcheck.budget"
+      and r.get_json()["params"]["left"] == 0, r.get_json())
+os.environ["PORTAL_LINKCHECK_DAILY_LIMIT"] = str(used + 10)
+r = web.post("/portal/api/links/check", json={"urls": [BASE + "/ok/b9", BASE + "/ok/b9", BASE + "/missing/b9"]})
+check("…a record's own check counts each address once", r.status_code == 200 and linkcheck.used_today(None) == used + 5,
+      (r.status_code, linkcheck.used_today(None)))
+os.environ.pop("PORTAL_LINKCHECK_DAILY_LIMIT", None)
+
+# one check per organisation, atomically (F-011 residual 2, ADR 0060 §5): two starts at once, one job
+real_active = jobs.active
+
+
+def slow_active(*args, **kwargs):
+    found = real_active(*args, **kwargs)
+    time.sleep(0.3)                                  # widens the gap between the test and the job's creation
+    return found
+
+
+jobs.active = slow_active
+answers = []
+try:
+    starters = [threading.Thread(target=lambda c=c, n=n: answers.append(
+        c.post("/portal/api/links/jobs", json={"urls": [f"{BASE}/ok/race{n}"]}))) for n, c in enumerate((web, other))]
+    for t in starters:
+        t.start()
+    for t in starters:
+        t.join()
+finally:
+    jobs.active = real_active
+codes = sorted((r.status_code, (r.get_json() or {}).get("code")) for r in answers)
+check("two link checks of one organisation started at once: one queued, the other linkcheck.busy",
+      codes == [(202, None), (422, "linkcheck.busy")]
+      and store.col("jobs").count_documents({"type": "linkcheck", "state": "queued"}) == 1, codes)
+w.run_once()
+store.col("settings").insert_one({"_id": "lock:linkcheck-start:-", "owner": "another start", "since": store.now()})
+portal.LINK_START_WAIT, before = 0.3, store.col("jobs").count_documents({"type": "linkcheck"})
+r = web.post("/portal/api/links/jobs", json={"urls": [BASE + "/ok/locked"]})
+check("…a start that waits too long for another start of the organisation: linkcheck.busy, nothing queued",
+      r.status_code == 422 and r.get_json().get("code") == "linkcheck.busy"
+      and store.col("jobs").count_documents({"type": "linkcheck"}) == before, (r.status_code, r.get_json()))
+store.col("settings").delete_one({"_id": "lock:linkcheck-start:-"})
+portal.LINK_START_WAIT = 5
+r = web.post("/portal/api/links/jobs", json={"urls": [BASE + "/ok/after"]})
+w.run_once()
+check("…the lock is given back after each start", r.status_code == 202
+      and store.col("settings").count_documents({"_id": "lock:linkcheck-start:-"}) == 0, (r.status_code, r.get_json()))
 
 # ------------------------------------------------------------------ stopping a job (its user's request)
 clear()

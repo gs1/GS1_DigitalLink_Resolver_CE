@@ -38,6 +38,10 @@
     "Una clave de API caduca pronto",
     "Hola:\n\nLa clave de API «{name}» ({id}) que creó para {scope} caduca el {expires} (UTC). A partir de entonces, los sistemas que la usan serán rechazados.\n\nPara que sigan funcionando, cree una nueva clave en el portal (Claves de API), configúrela en esos sistemas y revoque la antigua."
    ],
+   "import-stopped": [
+    "Su importación se detuvo",
+    "Hola:\n\nLa importación de hoja de cálculo que inició en el portal de gestión de enlaces se detuvo antes de terminar, porque su cuenta cambió: su función, organización o estado, o se cerró la sesión desde la que la aplicó (una contraseña nueva, un restablecimiento o el cierre de las demás sesiones).\n\nRegistros creados: {created}\nRegistros actualizados: {updated}\nRegistros con error: {failed}\nRegistros no escritos: {left}\n\nLos registros escritos se mantienen. Si todavía puede modificar registros, abra el portal e importe la hoja de nuevo. Si no lo esperaba, avise a su administrador."
+   ],
    "import-finished": [
     "Su importación ha terminado",
     "Hola:\n\nLa importación de hoja de cálculo que inició en el portal de gestión de enlaces ha terminado:\n\nRegistros creados: {created}\nRegistros actualizados: {updated}\nRegistros fallidos: {failed}\n\nLos detalles están en el portal mientras la página siga abierta, y en la pista de auditoría.\n\nRecibe este mensaje porque lo eligió en Opciones → Correo electrónico."
@@ -98,6 +102,22 @@
     "Resuelto: todas las cadenas de la pista de auditoría están íntegras",
     "Hola:\n\nLa verificación del {at} encontró íntegras todas las cadenas de la pista de auditoría del portal de {operator}. Se había notificado una cadena rota el {since}.\n\nRecibe este mensaje como administrador del servidor; puede desactivar las alertas en Opciones → Correo electrónico."
    ],
+   "alert-secrets": [
+    "Alerta: una contraseña de ejemplo de .env.example está en uso",
+    "Hola:\n\nLa instalación de {operator} todavía usa una contraseña de .env.example, que es público (desde el {since}):\n\n{names}\n\nCualquiera que alcance el servicio puede usarla. MONGO_URI: en el servidor, \"sudo scripts/rotate-secrets.sh mongo\" cambia la contraseña del usuario root de MongoDB. PORTAL_ADMIN_PASSWORD: inicie sesión como ese usuario y cambie la contraseña en Opciones. Se lo recordaremos cada semana mientras una esté en uso.\n\nRecibe este mensaje como administrador del servidor; puede desactivar las alertas en Opciones → Correo electrónico."
+   ],
+   "alert-secrets-ok": [
+    "Resuelto: ninguna contraseña de ejemplo de .env.example está en uso",
+    "Hola:\n\nLa instalación de {operator} ya no usa contraseñas de .env.example. Se había notificado una el {since}.\n\nRecibe este mensaje como administrador del servidor; puede desactivar las alertas en Opciones → Correo electrónico."
+   ],
+   "alert-hostname": [
+    "Alerta: el nginx del servidor repite un nombre de host inventado",
+    "Hola:\n\nAl pedir {url} con el nombre de host inventado {forged}, el servidor de {operator} respondió con una dirección en ese nombre (desde el {since}):\n\n{location}\n\nUna caché o un enlace intermedio podría entonces enviar a las personas a cualquier sitio. En el servidor, vuelva a ejecutar el instalador (sudo scripts/install.sh): reescribe el sitio para que redirija siempre al nombre propio de la instalación. Se le recordará cada semana mientras dure.\n\nRecibe este mensaje como administrador del servidor; puede desactivar las alertas en Opciones → Correo electrónico."
+   ],
+   "alert-hostname-ok": [
+    "Resuelto: el nginx del servidor ya no repite un nombre de host inventado",
+    "Hola:\n\nEl servidor de {operator} ahora responde a una solicitud con un nombre de host inventado con el nombre propio de la instalación. El problema se había notificado el {since}.\n\nRecibe este mensaje como administrador del servidor; puede desactivar las alertas en Opciones → Correo electrónico."
+   ],
    "alert-settings-stale": [
     "Alerta: el resolver no puede leer los ajustes del portal",
     "Hola:\n\nDesde el {since}, el resolver de {operator} no ha podido leer los ajustes del portal en la base de datos durante más tiempo que su límite (RESOLVER_SETTINGS_MAX_AGE_S; 15 minutos si no se define). Hasta que vuelva a leerlos, no envía ningún código a otro resolver (reglas por prefijo y resolver de último recurso) y muestra las páginas de los artículos sin las marcas de las organizaciones; conserva los dominios, el modo estricto y la conservación del registro de accesos que leyó por última vez.\n\nDirección comprobada: {url}\n\nEn el servidor, «docker compose logs --tail=100 web-service» muestra qué ajustes y por qué (líneas «not read»). Recibirá un mensaje cuando vuelva a leerlos y, mientras tanto, un recordatorio cada 24 horas.\n\nRecibe este mensaje como administrador del servidor; puede desactivar las alertas en Opciones → Correo electrónico."
@@ -109,6 +129,10 @@
    "alert-domain-lapsed": [
     "Alerta: falta el registro DNS que comprueba {domain}",
     "Hola:\n\nEl portal de {operator} no encuentra el registro TXT {record} desde hace {days} días: se vio por última vez el {seen}. El registro comprueba que ustedes controlan {domain}.\n\nSi {domain} es un dominio de sus códigos QR, sigue atendido, pero ya no se ofrece para nuevas etiquetas. Si da acceso con el inicio de sesión único, lo sigue dando. En ambos casos, otra organización de esta instalación que compruebe el dominio pasa a tenerlo.\n\nSi todavía usan el dominio, publiquen de nuevo el registro (su valor aparece en Dominios o en Inicio de sesión único) y pulsen Verificar. Si ya no lo usan, elimínenlo.\n\nRecibe este mensaje como administrador; puede desactivar las alertas en Opciones → Correo electrónico."
+   ],
+   "alert-approval-lapsed": [
+    "Alerta: ha caducado la aprobación de {domain} para el inicio de sesión único",
+    "Hola:\n\nLa aprobación que permite a {domain} dar acceso al portal de {operator} con el inicio de sesión único se dio el {at}, sin registro DNS, y ha caducado tras {days} días.\n\nQuienes tienen una dirección en {domain} siguen entrando. Pero otra organización de esta instalación que compruebe el dominio pasa a tenerlo.\n\nPara conservar el dominio, publiquen el registro TXT {record} (su valor aparece en Inicio de sesión único) y pulsen Verificar: la comprobación vale mientras exista el registro. Un administrador del servidor también puede aprobar el dominio de nuevo. Si ya no lo usan, elimínenlo.\n\nRecibe este mensaje como administrador; puede desactivar las alertas en Opciones → Correo electrónico."
    ],
    "forwarding-on": [
     "Los códigos del prefijo {prefix} se envían ahora a otro resolver",
@@ -166,6 +190,10 @@
    "api-key-expiring": [
     "Une clé d’API expire bientôt",
     "Bonjour,\n\nLa clé d’API « {name} » ({id}) que vous avez créée pour {scope} expire le {expires} (UTC). Les systèmes qui l’utilisent seront alors refusés.\n\nPour qu’ils continuent de fonctionner, créez une nouvelle clé dans le portail (Clés d’API), installez-la dans ces systèmes et révoquez l’ancienne."
+   ],
+   "import-stopped": [
+    "Votre importation a été arrêtée",
+    "Bonjour,\n\nL’importation de tableur que vous avez lancée dans le portail de gestion des liens a été arrêtée avant la fin, parce que votre compte a changé : son rôle, son organisation ou son état, ou la session depuis laquelle vous l’avez appliquée a été fermée (un nouveau mot de passe, une réinitialisation ou la déconnexion des autres sessions).\n\nEnregistrements créés : {created}\nEnregistrements mis à jour : {updated}\nEnregistrements en échec : {failed}\nEnregistrements non écrits : {left}\n\nLes enregistrements écrits restent. Si vous pouvez encore modifier des enregistrements, ouvrez le portail et importez de nouveau le tableur. Si vous ne vous y attendiez pas, prévenez votre administrateur."
    ],
    "import-finished": [
     "Votre import est terminé",
@@ -227,6 +255,22 @@
     "Résolu : toutes les chaînes du journal d’audit sont intactes",
     "Bonjour,\n\nLa vérification du {at} a trouvé intactes toutes les chaînes du journal d’audit du portail de {operator}. Une chaîne rompue avait été signalée le {since}.\n\nVous recevez ce message en tant qu'administrateur du serveur ; vous pouvez désactiver les alertes dans Options → E-mail."
    ],
+   "alert-secrets": [
+    "Alerte : un mot de passe d’exemple de .env.example est utilisé",
+    "Bonjour,\n\nL’installation de {operator} utilise encore un mot de passe de .env.example, qui est public (depuis le {since}) :\n\n{names}\n\nToute personne qui atteint le service peut l’utiliser. MONGO_URI : sur le serveur, « sudo scripts/rotate-secrets.sh mongo » change le mot de passe de l’utilisateur root de MongoDB. PORTAL_ADMIN_PASSWORD : connectez-vous avec cet utilisateur et changez le mot de passe dans Options. Un rappel vous sera envoyé chaque semaine tant qu’il est utilisé.\n\nVous recevez ce message en tant qu'administrateur du serveur ; vous pouvez désactiver les alertes dans Options → E-mail."
+   ],
+   "alert-secrets-ok": [
+    "Résolu : aucun mot de passe d’exemple de .env.example n’est utilisé",
+    "Bonjour,\n\nL’installation de {operator} n’utilise plus de mot de passe de .env.example. Un avait été signalé le {since}.\n\nVous recevez ce message en tant qu'administrateur du serveur ; vous pouvez désactiver les alertes dans Options → E-mail."
+   ],
+   "alert-hostname": [
+    "Alerte : le nginx du serveur répète un nom d’hôte inventé",
+    "Bonjour,\n\nInterrogé sur {url} avec le nom d’hôte inventé {forged}, le serveur de {operator} a répondu par une adresse sur ce nom (depuis le {since}) :\n\n{location}\n\nUn cache ou un lien intermédiaire pourrait alors envoyer les personnes vers n’importe quel site. Sur le serveur, relancez l’installateur (sudo scripts/install.sh) : il réécrit le site pour qu’il redirige toujours vers le nom propre de l’installation. Un rappel vous sera envoyé chaque semaine tant que cela dure.\n\nVous recevez ce message en tant qu’administrateur du serveur ; vous pouvez désactiver les alertes dans Options → E-mail."
+   ],
+   "alert-hostname-ok": [
+    "Résolu : le nginx du serveur ne répète plus un nom d’hôte inventé",
+    "Bonjour,\n\nLe serveur de {operator} répond désormais à une requête avec un nom d’hôte inventé par le nom propre de l’installation. Le problème avait été signalé le {since}.\n\nVous recevez ce message en tant qu’administrateur du serveur ; vous pouvez désactiver les alertes dans Options → E-mail."
+   ],
    "alert-settings-stale": [
     "Alerte : le résolveur ne peut pas lire les paramètres du portail",
     "Bonjour,\n\nDepuis le {since}, le résolveur de {operator} n’a pas pu lire les paramètres du portail dans la base de données pendant plus longtemps que sa limite (RESOLVER_SETTINGS_MAX_AGE_S ; 15 minutes si elle n’est pas définie). Tant qu’il ne les a pas relus, il n’envoie aucun code à un autre résolveur (règles par préfixe et résolveur de dernier recours) et affiche les pages des articles sans les marques des organisations ; il conserve les domaines, le mode strict et la durée de conservation du journal des accès lus en dernier.\n\nAdresse vérifiée : {url}\n\nSur le serveur, « docker compose logs --tail=100 web-service » indique quels paramètres et pourquoi (lignes « not read »). Vous recevrez un message lorsqu’il les relira, et un rappel toutes les 24 heures d’ici là.\n\nVous recevez ce message en tant qu’administrateur du serveur ; vous pouvez désactiver les alertes dans Options → E-mail."
@@ -238,6 +282,10 @@
    "alert-domain-lapsed": [
     "Alerte : l’enregistrement DNS qui prouve {domain} est introuvable",
     "Bonjour,\n\nLe portail de {operator} ne trouve plus l’enregistrement TXT {record} depuis {days} jours : il a été vu pour la dernière fois le {seen}. Cet enregistrement prouve que vous contrôlez {domain}.\n\nSi {domain} est un domaine de vos codes QR, il est toujours servi mais n’est plus proposé pour les nouvelles étiquettes. S’il donne accès par l’authentification unique, il le fait toujours. Dans les deux cas, une autre organisation de cette installation qui prouve le domaine le reprend.\n\nSi vous utilisez encore le domaine, publiez de nouveau l’enregistrement (sa valeur figure dans Domaines ou Authentification unique) et cliquez sur Vérifier. Sinon, supprimez-le.\n\nVous recevez ce message en tant qu’administrateur ; vous pouvez désactiver les alertes dans Options → E-mail."
+   ],
+   "alert-approval-lapsed": [
+    "Alerte : l’approbation de {domain} pour l’authentification unique est caduque",
+    "Bonjour,\n\nL’approbation qui permet à {domain} de donner accès au portail de {operator} par l’authentification unique a été donnée le {at}, sans enregistrement DNS, et est devenue caduque après {days} jours.\n\nLes personnes ayant une adresse sur {domain} peuvent toujours se connecter. Mais une autre organisation de cette installation qui prouve le domaine le reprend désormais.\n\nPour garder le domaine, publiez l’enregistrement TXT {record} (sa valeur figure dans Authentification unique) et cliquez sur Vérifier : la preuve vaut alors tant que l’enregistrement existe. Un administrateur du serveur peut aussi approuver de nouveau le domaine. Si vous ne l’utilisez plus, supprimez-le.\n\nVous recevez ce message en tant qu’administrateur ; vous pouvez désactiver les alertes dans Options → E-mail."
    ],
    "forwarding-on": [
     "Les codes du préfixe {prefix} sont désormais envoyés à un autre résolveur",
@@ -295,6 +343,10 @@
    "api-key-expiring": [
     "Ein API-Schlüssel läuft bald ab",
     "Guten Tag,\n\nder API-Schlüssel „{name}“ ({id}), den Sie für {scope} erstellt haben, läuft am {expires} (UTC) ab. Die Systeme, die ihn verwenden, werden dann abgewiesen.\n\nDamit sie weiter funktionieren, erstellen Sie im Portal (API-Schlüssel) einen neuen Schlüssel, hinterlegen Sie ihn in diesen Systemen und widerrufen Sie den alten."
+   ],
+   "import-stopped": [
+    "Ihr Import wurde angehalten",
+    "Hallo,\n\nDer Tabellenimport, den Sie im Linkverwaltungsportal gestartet haben, wurde vor dem Ende angehalten, weil sich Ihr Konto geändert hat: seine Rolle, Organisation oder sein Status, oder die Sitzung, in der Sie ihn angewendet haben, wurde beendet (ein neues Passwort, ein Zurücksetzen oder das Abmelden der anderen Sitzungen).\n\nErstellte Einträge: {created}\nAktualisierte Einträge: {updated}\nFehlgeschlagene Einträge: {failed}\nNicht geschriebene Einträge: {left}\n\nDie geschriebenen Einträge bleiben. Wenn Sie weiterhin Einträge ändern dürfen, öffnen Sie das Portal und importieren Sie die Tabelle erneut. Wenn Sie das nicht erwartet haben, informieren Sie Ihren Administrator."
    ],
    "import-finished": [
     "Ihr Import ist abgeschlossen",
@@ -356,6 +408,22 @@
     "Behoben: alle Ketten des Aktivitätsprotokolls sind unversehrt",
     "Hallo,\n\nDie Prüfung vom {at} hat alle Ketten des Aktivitätsprotokolls des Portals von {operator} unversehrt gefunden. Eine unterbrochene Kette war am {since} gemeldet worden.\n\nSie erhalten diese Nachricht als Serveradministrator; Sie können Warnungen unter Optionen → E-Mail ausschalten."
    ],
+   "alert-secrets": [
+    "Warnung: Ein Beispielpasswort aus .env.example wird verwendet",
+    "Hallo,\n\ndie Installation von {operator} verwendet noch ein Passwort aus .env.example, die öffentlich ist (seit {since}):\n\n{names}\n\nJeder, der den Dienst erreicht, kann es verwenden. MONGO_URI: Auf dem Server ändert „sudo scripts/rotate-secrets.sh mongo“ das Passwort des MongoDB-Root-Benutzers. PORTAL_ADMIN_PASSWORD: Melden Sie sich als dieser Benutzer an und ändern Sie das Passwort unter Optionen. Sie werden jede Woche erinnert, solange eines verwendet wird.\n\nSie erhalten diese Nachricht als Serveradministrator; Sie können Warnungen unter Optionen → E-Mail ausschalten."
+   ],
+   "alert-secrets-ok": [
+    "Behoben: Kein Beispielpasswort aus .env.example wird mehr verwendet",
+    "Hallo,\n\ndie Installation von {operator} verwendet keine Passwörter aus .env.example mehr. Eines war am {since} gemeldet worden.\n\nSie erhalten diese Nachricht als Serveradministrator; Sie können Warnungen unter Optionen → E-Mail ausschalten."
+   ],
+   "alert-hostname": [
+    "Warnung: Das nginx des Servers wiederholt einen erfundenen Hostnamen",
+    "Hallo,\n\nAuf die Anfrage nach {url} mit dem erfundenen Hostnamen {forged} antwortete der Server von {operator} mit einer Adresse unter diesem Namen (seit {since}):\n\n{location}\n\nEin Cache oder ein Link dazwischen könnte Menschen so auf eine beliebige Website schicken. Führen Sie auf dem Server das Installationsprogramm erneut aus (sudo scripts/install.sh): Es schreibt die Site neu, sodass sie immer auf den eigenen Namen der Installation umleitet. Sie werden jede Woche erinnert, solange dies andauert.\n\nSie erhalten diese Nachricht als Serveradministrator; Sie können Warnungen unter Optionen → E-Mail abschalten."
+   ],
+   "alert-hostname-ok": [
+    "Behoben: Das nginx des Servers wiederholt keinen erfundenen Hostnamen mehr",
+    "Hallo,\n\nDer Server von {operator} beantwortet eine Anfrage mit einem erfundenen Hostnamen jetzt mit dem eigenen Namen der Installation. Das Problem war am {since} gemeldet worden.\n\nSie erhalten diese Nachricht als Serveradministrator; Sie können Warnungen unter Optionen → E-Mail abschalten."
+   ],
    "alert-settings-stale": [
     "Warnung: Der Resolver kann die Einstellungen des Portals nicht lesen",
     "Guten Tag,\n\nseit {since} konnte der Resolver von {operator} die Einstellungen des Portals länger als seine Grenze (RESOLVER_SETTINGS_MAX_AGE_S; 15 Minuten, wenn nicht gesetzt) nicht aus der Datenbank lesen. Bis er sie wieder liest, sendet er keinen Code an einen anderen Resolver (Regeln nach Präfix und Resolver der letzten Instanz) und zeigt die Artikelseiten ohne die Marken der Organisationen; die zuletzt gelesenen Domains, den strengen Modus und die Aufbewahrung des Zugriffsprotokolls behält er bei.\n\nGeprüfte Adresse: {url}\n\nAuf dem Server zeigt „docker compose logs --tail=100 web-service“, welche Einstellungen und warum (Zeilen „not read“). Sie erhalten eine Nachricht, sobald er sie wieder liest, und bis dahin alle 24 Stunden eine Erinnerung.\n\nSie erhalten diese Nachricht als Serveradministrator; Sie können Warnungen unter Optionen → E-Mail ausschalten."
@@ -367,6 +435,10 @@
    "alert-domain-lapsed": [
     "Warnung: Der DNS-Eintrag, der {domain} nachweist, fehlt",
     "Hallo,\n\nDas Portal von {operator} findet den TXT-Eintrag {record} seit {days} Tagen nicht mehr: Er wurde zuletzt am {seen} gesehen. Der Eintrag weist nach, dass Sie {domain} kontrollieren.\n\nIst {domain} eine Domain Ihrer QR-Codes, wird sie weiter bedient, aber nicht mehr für neue Etiketten angeboten. Ermöglicht sie die Anmeldung per Single Sign-on, tut sie das weiterhin. In beiden Fällen übernimmt eine andere Organisation dieser Installation, die die Domain nachweist, sie.\n\nWenn Sie die Domain noch nutzen, veröffentlichen Sie den Eintrag erneut (den Wert zeigen Domains oder Single Sign-on) und klicken Sie auf Verifizieren. Andernfalls entfernen Sie sie.\n\nSie erhalten diese Nachricht als Administrator; Sie können Warnungen unter Optionen → E-Mail ausschalten."
+   ],
+   "alert-approval-lapsed": [
+    "Warnung: Die Genehmigung von {domain} für Single Sign-on ist abgelaufen",
+    "Hallo,\n\nDie Genehmigung, mit der {domain} die Anmeldung am Portal von {operator} per Single Sign-on ermöglicht, wurde am {at} ohne DNS-Eintrag erteilt und ist nach {days} Tagen abgelaufen.\n\nPersonen mit Adressen unter {domain} können sich weiterhin anmelden. Eine andere Organisation dieser Installation, die die Domain nachweist, übernimmt sie jetzt jedoch.\n\nUm die Domain zu behalten, veröffentlichen Sie den TXT-Eintrag {record} (den Wert zeigt Single Sign-on) und klicken Sie auf Verifizieren: Der Nachweis gilt dann, solange der Eintrag besteht. Ein Serveradministrator kann die Domain auch erneut genehmigen. Wenn Sie sie nicht mehr nutzen, entfernen Sie sie.\n\nSie erhalten diese Nachricht als Administrator; Sie können Warnungen unter Optionen → E-Mail ausschalten."
    ],
    "forwarding-on": [
     "Codes des Präfixes {prefix} werden jetzt an einen anderen Resolver gesendet",
@@ -424,6 +496,10 @@
    "api-key-expiring": [
     "Una chiave API sta per scadere",
     "Buongiorno,\n\nla chiave API \"{name}\" ({id}) che ha creato per {scope} scade il {expires} (UTC). Da quel momento i sistemi che la usano verranno rifiutati.\n\nPer mantenerli in funzione, crei una nuova chiave nel portale (Chiavi API), la inserisca in quei sistemi e revochi quella vecchia."
+   ],
+   "import-stopped": [
+    "La sua importazione è stata interrotta",
+    "Salve,\n\nL'importazione del foglio di calcolo che ha avviato nel portale di gestione dei link è stata interrotta prima della fine, perché il suo account è cambiato: il ruolo, l'organizzazione o lo stato, oppure la sessione da cui l'ha applicata è stata chiusa (una nuova password, un ripristino o l'uscita dalle altre sessioni).\n\nRecord creati: {created}\nRecord aggiornati: {updated}\nRecord non riusciti: {failed}\nRecord non scritti: {left}\n\nI record scritti restano. Se può ancora modificare i record, apra il portale e importi di nuovo il foglio. Se non se lo aspettava, avvisi il suo amministratore."
    ],
    "import-finished": [
     "La Sua importazione è terminata",
@@ -485,6 +561,22 @@
     "Risolto: tutte le catene del registro di audit sono integre",
     "Buongiorno,\n\nLa verifica del {at} ha trovato integre tutte le catene del registro di audit del portale di {operator}. Una catena interrotta era stata segnalata il {since}.\n\nRiceve questo messaggio come amministratore del server; può disattivare gli avvisi in Opzioni → E-mail."
    ],
+   "alert-secrets": [
+    "Avviso: è in uso una password di esempio di .env.example",
+    "Salve,\n\nl’installazione di {operator} usa ancora una password di .env.example, che è pubblico (dal {since}):\n\n{names}\n\nChiunque raggiunga il servizio può usarla. MONGO_URI: sul server, «sudo scripts/rotate-secrets.sh mongo» cambia la password dell’utente root di MongoDB. PORTAL_ADMIN_PASSWORD: acceda con quell’utente e cambi la password in Opzioni. Riceverà un promemoria ogni settimana finché ne resta una in uso.\n\nRiceve questo messaggio come amministratore del server; può disattivare gli avvisi in Opzioni → E-mail."
+   ],
+   "alert-secrets-ok": [
+    "Risolto: nessuna password di esempio di .env.example è in uso",
+    "Salve,\n\nl’installazione di {operator} non usa più password di .env.example. Ne era stata segnalata una il {since}.\n\nRiceve questo messaggio come amministratore del server; può disattivare gli avvisi in Opzioni → E-mail."
+   ],
+   "alert-hostname": [
+    "Avviso: il nginx del server ripete un nome host inventato",
+    "Salve,\n\nInterrogato su {url} con il nome host inventato {forged}, il server di {operator} ha risposto con un indirizzo su quel nome (dal {since}):\n\n{location}\n\nUna cache o un link intermedio potrebbe così mandare le persone su qualsiasi sito. Sul server, esegua di nuovo il programma di installazione (sudo scripts/install.sh): riscrive il sito in modo che reindirizzi sempre al nome proprio dell'installazione. Riceverà un promemoria ogni settimana finché il problema persiste.\n\nRiceve questo messaggio come amministratore del server; può disattivare gli avvisi in Opzioni → E-mail."
+   ],
+   "alert-hostname-ok": [
+    "Risolto: il nginx del server non ripete più un nome host inventato",
+    "Salve,\n\nIl server di {operator} ora risponde a una richiesta con un nome host inventato con il nome proprio dell'installazione. Il problema era stato segnalato il {since}.\n\nRiceve questo messaggio come amministratore del server; può disattivare gli avvisi in Opzioni → E-mail."
+   ],
    "alert-settings-stale": [
     "Avviso: il resolver non riesce a leggere le impostazioni del portale",
     "Buongiorno,\n\ndal {since} il resolver di {operator} non è riuscito a leggere le impostazioni del portale nel database per un tempo superiore al suo limite (RESOLVER_SETTINGS_MAX_AGE_S; 15 minuti se non impostato). Finché non le rilegge, non invia alcun codice a un altro resolver (regole per prefisso e resolver di ultima istanza) e mostra le pagine degli articoli senza i marchi delle organizzazioni; mantiene i domini, la modalità rigorosa e la conservazione del registro degli accessi letti per ultimi.\n\nIndirizzo verificato: {url}\n\nSul server, \"docker compose logs --tail=100 web-service\" mostra quali impostazioni e perché (righe \"not read\"). Riceverà un messaggio quando le rileggerà e, nel frattempo, un promemoria ogni 24 ore.\n\nRiceve questo messaggio in qualità di amministratore del server; può disattivare gli avvisi in Opzioni → E-mail."
@@ -496,6 +588,10 @@
    "alert-domain-lapsed": [
     "Avviso: manca il record DNS che dimostra {domain}",
     "Buongiorno,\n\nIl portale di {operator} non trova il record TXT {record} da {days} giorni: è stato rilevato per l'ultima volta il {seen}. Il record dimostra che controllate {domain}.\n\nSe {domain} è un dominio dei vostri codici QR, è ancora servito ma non è più proposto per le nuove etichette. Se consente l'accesso con il single sign-on, continua a farlo. In entrambi i casi un'altra organizzazione di questa installazione che dimostra il dominio lo rileva.\n\nSe usate ancora il dominio, pubblicate di nuovo il record (il valore è in Domini o in Single sign-on) e fate clic su Verifica. Se non lo usate più, rimuovetelo.\n\nRiceve questo messaggio in qualità di amministratore; può disattivare gli avvisi in Opzioni → E-mail."
+   ],
+   "alert-approval-lapsed": [
+    "Avviso: l'approvazione di {domain} per il single sign-on è scaduta",
+    "Buongiorno,\n\nL'approvazione che consente a {domain} di dare accesso al portale di {operator} con il single sign-on è stata data il {at}, senza record DNS, ed è scaduta dopo {days} giorni.\n\nChi ha un indirizzo su {domain} può ancora accedere. Ma un'altra organizzazione di questa installazione che dimostra il dominio ora lo rileva.\n\nPer mantenere il dominio, pubblicate il record TXT {record} (il valore è in Single sign-on) e fate clic su Verifica: la prova vale finché il record esiste. Anche un amministratore del server può approvare di nuovo il dominio. Se non lo usate più, rimuovetelo.\n\nRiceve questo messaggio in qualità di amministratore; può disattivare gli avvisi in Opzioni → E-mail."
    ],
    "forwarding-on": [
     "I codici del prefisso {prefix} ora vengono inviati a un altro resolver",
@@ -553,6 +649,10 @@
    "api-key-expiring": [
     "Bir API anahtarının süresi yakında doluyor",
     "Merhaba,\n\n{scope} için oluşturduğunuz \"{name}\" ({id}) API anahtarının süresi {expires} (UTC) tarihinde doluyor. Onu kullanan sistemler o zaman reddedilecek.\n\nÇalışmaya devam etmeleri için portalda (API anahtarları) yeni bir anahtar oluşturun, bu sistemlere girin ve eskisini iptal edin."
+   ],
+   "import-stopped": [
+    "İçe aktarmanız durduruldu",
+    "Merhaba,\n\nBağlantı yönetim portalında başlattığınız tablo içe aktarması bitmeden durduruldu, çünkü hesabınız değişti: rolü, kuruluşu veya durumu ya da içe aktarmayı uyguladığınız oturum sonlandırıldı (yeni bir parola, bir sıfırlama veya diğer oturumlardan çıkış).\n\nOluşturulan kayıtlar: {created}\nGüncellenen kayıtlar: {updated}\nBaşarısız kayıtlar: {failed}\nYazılmayan kayıtlar: {left}\n\nYazılan kayıtlar kalır. Hâlâ kayıt değiştirebiliyorsanız portalı açın ve tabloyu yeniden içe aktarın. Bunu beklemiyorsanız yöneticinize bildirin."
    ],
    "import-finished": [
     "İçe aktarmanız tamamlandı",
@@ -614,6 +714,22 @@
     "Çözüldü: denetim kaydının tüm zincirleri sağlam",
     "Merhaba,\n\n{at} tarihli doğrulama, {operator} portalının denetim kaydındaki tüm zincirleri sağlam buldu. Kırık bir zincir {since} tarihinde bildirilmişti.\n\nBu iletiyi sunucu yöneticisi olarak alıyorsunuz; uyarıları Seçenekler → E-posta'dan kapatabilirsiniz."
    ],
+   "alert-secrets": [
+    "Uyarı: .env.example dosyasındaki örnek bir parola kullanılıyor",
+    "Merhaba,\n\n{operator} kurulumu hâlâ herkese açık olan .env.example dosyasındaki bir parolayı kullanıyor ({since} tarihinden beri):\n\n{names}\n\nHizmete erişebilen herkes bunu kullanabilir. MONGO_URI: sunucuda \"sudo scripts/rotate-secrets.sh mongo\" MongoDB root kullanıcısının parolasını değiştirir. PORTAL_ADMIN_PASSWORD: bu kullanıcıyla oturum açın ve parolayı Seçenekler'de değiştirin. Biri kullanımda olduğu sürece her hafta hatırlatılacaksınız.\n\nBu iletiyi sunucu yöneticisi olarak alıyorsunuz; uyarıları Seçenekler → E-posta'dan kapatabilirsiniz."
+   ],
+   "alert-secrets-ok": [
+    "Çözüldü: .env.example dosyasındaki örnek parolalar artık kullanılmıyor",
+    "Merhaba,\n\n{operator} kurulumu artık .env.example dosyasındaki parolaları kullanmıyor. Biri {since} tarihinde bildirilmişti.\n\nBu iletiyi sunucu yöneticisi olarak alıyorsunuz; uyarıları Seçenekler → E-posta'dan kapatabilirsiniz."
+   ],
+   "alert-hostname": [
+    "Uyarı: sunucunun nginx'i uydurma bir ana bilgisayar adını tekrarlıyor",
+    "Merhaba,\n\n{url} adresi uydurma ana bilgisayar adı {forged} ile istendiğinde, {operator} sunucusu bu ada ait bir adresle yanıt verdi ({since} tarihinden beri):\n\n{location}\n\nAradaki bir önbellek veya bağlantı böylece insanları herhangi bir siteye gönderebilir. Sunucuda kurulum programını yeniden çalıştırın (sudo scripts/install.sh): site, her zaman kurulumun kendi adına yönlendirecek şekilde yeniden yazılır. Bu durum sürdükçe her hafta hatırlatılacaksınız.\n\nBu iletiyi sunucu yöneticisi olarak alıyorsunuz; uyarıları Seçenekler → E-posta bölümünden kapatabilirsiniz."
+   ],
+   "alert-hostname-ok": [
+    "Çözüldü: sunucunun nginx'i artık uydurma bir ana bilgisayar adını tekrarlamıyor",
+    "Merhaba,\n\n{operator} sunucusu artık uydurma ana bilgisayar adlı bir isteğe kurulumun kendi adıyla yanıt veriyor. Sorun {since} tarihinde bildirilmişti.\n\nBu iletiyi sunucu yöneticisi olarak alıyorsunuz; uyarıları Seçenekler → E-posta bölümünden kapatabilirsiniz."
+   ],
    "alert-settings-stale": [
     "Uyarı: çözümleyici portalın ayarlarını okuyamıyor",
     "Merhaba,\n\n{operator} kuruluşunun çözümleyicisi {since} tarihinden beri portalın ayarlarını veritabanından sınırından (RESOLVER_SETTINGS_MAX_AGE_S; ayarlanmadıysa 15 dakika) daha uzun süredir okuyamıyor. Onları yeniden okuyana kadar hiçbir kodu başka bir çözümleyiciye göndermiyor (öneke göre kurallar ve son çare çözümleyici) ve ürün sayfalarını kuruluşların markaları olmadan gösteriyor; en son okuduğu alan adlarını, katı modu ve erişim kaydının saklama süresini koruyor.\n\nKontrol edilen adres: {url}\n\nSunucuda \"docker compose logs --tail=100 web-service\" hangi ayarların okunamadığını ve nedenini gösterir (\"not read\" satırları). Ayarları yeniden okuduğunda bir ileti, bu arada her 24 saatte bir hatırlatma alacaksınız.\n\nBu iletiyi sunucu yöneticisi olarak alıyorsunuz; uyarıları Seçenekler → E-posta'dan kapatabilirsiniz."
@@ -625,6 +741,10 @@
    "alert-domain-lapsed": [
     "Uyarı: {domain} alan adını kanıtlayan DNS kaydı bulunamıyor",
     "Merhaba,\n\n{operator} portalı {record} TXT kaydını {days} gündür bulamıyor: kayıt en son {seen} tarihinde görüldü. Bu kayıt, {domain} alan adını sizin kontrol ettiğinizi kanıtlar.\n\n{domain} QR kodlarınızın bir alan adıysa hâlâ hizmet veriyor, ancak artık yeni etiketler için sunulmuyor. Çoklu oturum açma ile giriş sağlıyorsa sağlamaya devam ediyor. Her iki durumda da bu kurulumda alan adını kanıtlayan başka bir kuruluş onu devralır.\n\nAlan adını hâlâ kullanıyorsanız kaydı yeniden yayımlayın (değeri Alan adları veya Çoklu oturum açma ekranında görünür) ve Doğrula'ya tıklayın. Artık kullanmıyorsanız kaldırın.\n\nBu iletiyi yönetici olarak alıyorsunuz; uyarıları Seçenekler → E-posta'dan kapatabilirsiniz."
+   ],
+   "alert-approval-lapsed": [
+    "Uyarı: {domain} alan adının çoklu oturum açma onayının süresi doldu",
+    "Merhaba,\n\n{domain} alan adının {operator} portalına çoklu oturum açma ile giriş sağlamasına izin veren onay {at} tarihinde DNS kaydı olmadan verildi ve {days} gün sonra süresi doldu.\n\n{domain} adresine sahip kişiler hâlâ giriş yapabilir. Ancak bu kurulumda alan adını kanıtlayan başka bir kuruluş artık onu devralır.\n\nAlan adını korumak için {record} TXT kaydını yayımlayın (değeri Çoklu oturum açma ekranında görünür) ve Doğrula'ya tıklayın: kanıt, kayıt var oldukça geçerli olur. Bir sunucu yöneticisi de alan adını yeniden onaylayabilir. Artık kullanmıyorsanız kaldırın.\n\nBu iletiyi yönetici olarak alıyorsunuz; uyarıları Seçenekler → E-posta'dan kapatabilirsiniz."
    ],
    "forwarding-on": [
     "{prefix} önekli kodlar artık başka bir çözümleyiciye gönderiliyor",
@@ -682,6 +802,10 @@
    "api-key-expiring": [
     "API密钥即将到期",
     "您好：\n\n您为{scope}创建的API密钥“{name}”（{id}）将于{expires}（UTC）到期。届时使用该密钥的系统将被拒绝访问。\n\n为保证这些系统正常运行，请在门户中（API密钥）创建新密钥，将其配置到这些系统中，然后撤销旧密钥。"
+   ],
+   "import-stopped": [
+    "您的导入已被停止",
+    "您好：\n\n您在链接管理门户中启动的电子表格导入在完成前被停止，因为您的账户发生了变化：其角色、组织或状态有变，或者您应用导入时所用的会话已被结束（新密码、重置或退出其他会话）。\n\n已创建记录：{created}\n已更新记录：{updated}\n失败记录：{failed}\n未写入记录：{left}\n\n已写入的记录保留。如果您仍可修改记录，请打开门户并重新导入该表格。如果这出乎您的意料，请告知您的管理员。"
    ],
    "import-finished": [
     "您的导入已完成",
@@ -743,6 +867,22 @@
     "已解决：审计日志的所有链均完整",
     "您好：\n\n{at} 的验证发现 {operator} 门户审计日志的所有链均完整。此前已于 {since} 报告过一条断开的链。\n\n您以服务器管理员身份收到此邮件；可以在“选项 → 电子邮件”中关闭告警。"
    ],
+   "alert-secrets": [
+    "警报：正在使用 .env.example 中的示例密码",
+    "您好：\n\n{operator} 的安装仍在使用公开的 .env.example 中的密码（自 {since} 起）：\n\n{names}\n\n任何能访问该服务的人都可以使用它。MONGO_URI：在服务器上运行“sudo scripts/rotate-secrets.sh mongo”可更改 MongoDB root 用户的密码。PORTAL_ADMIN_PASSWORD：以该用户登录，并在“选项”中更改密码。只要仍在使用，每周都会提醒您。\n\n您以服务器管理员身份收到此邮件；可以在“选项 → 电子邮件”中关闭告警。"
+   ],
+   "alert-secrets-ok": [
+    "已解决：不再使用 .env.example 中的示例密码",
+    "您好：\n\n{operator} 的安装已不再使用 .env.example 中的密码。此前已于 {since} 通知过一次。\n\n您以服务器管理员身份收到此邮件；可以在“选项 → 电子邮件”中关闭告警。"
+   ],
+   "alert-hostname": [
+    "警报：服务器的 nginx 会重复虚构的主机名",
+    "您好：\n\n以虚构的主机名 {forged} 请求 {url} 时，{operator} 的服务器返回了该名称下的地址（自 {since} 起）：\n\n{location}\n\n中间的缓存或链接可能因此把人们引向任意网站。请在服务器上重新运行安装程序（sudo scripts/install.sh）：它会重写站点，使其始终重定向到本安装自己的名称。在问题持续期间，每周都会提醒您。\n\n您以服务器管理员身份收到此消息；可在“选项 → 电子邮件”中关闭警报。"
+   ],
+   "alert-hostname-ok": [
+    "已解决：服务器的 nginx 不再重复虚构的主机名",
+    "您好：\n\n{operator} 的服务器现在以本安装自己的名称回应使用虚构主机名的请求。该问题曾于 {since} 报告。\n\n您以服务器管理员身份收到此消息；可在“选项 → 电子邮件”中关闭警报。"
+   ],
    "alert-settings-stale": [
     "告警：解析器无法读取门户的设置",
     "您好：\n\n自{since}起，{operator}的解析器无法从数据库读取门户的设置，且持续时间已超过其上限（RESOLVER_SETTINGS_MAX_AGE_S；未设置时为15分钟）。在重新读取之前，它不会将任何代码发送到其他解析器（按前缀的规则和最后求助解析器），商品页面也不显示各组织的品牌；它保留最后一次读取的域名、严格模式和访问日志保留期限。\n\n检查的地址：{url}\n\n在服务器上，“docker compose logs --tail=100 web-service”可显示哪些设置及原因（含“not read”的行）。解析器重新读取设置时您将收到通知，在此期间每24小时会收到一次提醒。\n\n您以服务器管理员身份收到此邮件；可以在“选项 → 电子邮件”中关闭告警。"
@@ -754,6 +894,10 @@
    "alert-domain-lapsed": [
     "告警：证明 {domain} 的 DNS 记录已找不到",
     "您好：\n\n{operator}的门户已有{days}天找不到 TXT 记录 {record}：最近一次看到该记录是{seen}。该记录证明您控制着 {domain}。\n\n如果 {domain} 是您二维码的域名，它仍在提供服务，但不再用于新标签。如果它用于单点登录，则仍可登录。无论哪种情况，本安装中证明该域名的其他组织都可以接管它。\n\n如果您仍在使用该域名，请重新发布该记录（其值显示在“域名”或“单点登录”页面）并点击“验证”。如果不再使用，请将其删除。\n\n您以管理员身份收到此邮件；可以在“选项 → 电子邮件”中关闭告警。"
+   ],
+   "alert-approval-lapsed": [
+    "告警：{domain} 的单点登录批准已失效",
+    "您好：\n\n允许 {domain} 通过单点登录访问{operator}门户的批准于 {at} 在没有 DNS 记录的情况下给出，已在 {days} 天后失效。\n\n使用 {domain} 地址的人员仍可登录。但本安装中证明该域名的其他组织现在可以接管它。\n\n如需保留该域名，请发布 TXT 记录 {record}（其值显示在“单点登录”页面）并点击“验证”：只要该记录存在，证明就一直有效。服务器管理员也可以再次批准该域名。如果不再使用，请将其删除。\n\n您以管理员身份收到此邮件；可以在“选项 → 电子邮件”中关闭告警。"
    ],
    "forwarding-on": [
     "前缀 {prefix} 的代码现在被转发到另一个解析器",
@@ -811,6 +955,10 @@
    "api-key-expiring": [
     "APIキーの有効期限が近づいています",
     "こんにちは。\n\nあなたが {scope} 用に作成したAPIキー「{name}」（{id}）は、{expires}（UTC）に有効期限が切れます。その後、このキーを使用しているシステムは拒否されます。\n\nシステムを引き続き動作させるには、ポータル（APIキー）で新しいキーを作成してそれらのシステムに設定し、古いキーを失効させてください。"
+   ],
+   "import-stopped": [
+    "インポートが停止されました",
+    "こんにちは。\n\nリンク管理ポータルで開始したスプレッドシートのインポートは、完了前に停止されました。アカウントが変更されたためです（役割、組織、状態の変更、またはインポートを適用したセッションの終了：新しいパスワード、リセット、他のセッションからのサインアウト）。\n\n作成したレコード：{created}\n更新したレコード：{updated}\n失敗したレコード：{failed}\n書き込まれなかったレコード：{left}\n\n書き込まれたレコードはそのまま残ります。引き続きレコードを変更できる場合は、ポータルを開いてスプレッドシートを再度インポートしてください。心当たりがない場合は、管理者に知らせてください。"
    ],
    "import-finished": [
     "インポートが完了しました",
@@ -872,6 +1020,22 @@
     "解決：監査証跡のすべてのチェーンが完全です",
     "こんにちは。\n\n{at} の検証で、{operator} のポータルの監査証跡のすべてのチェーンが完全であることが確認されました。破損したチェーンは {since} に報告されていました。\n\nこのメッセージはサーバー管理者としてお送りしています。アラートは「オプション → メール」で無効にできます。"
    ],
+   "alert-secrets": [
+    "警告：.env.example のサンプルパスワードが使われています",
+    "こんにちは。\n\n{operator} のインストールは、公開されている .env.example のパスワードをまだ使っています（{since} から）：\n\n{names}\n\nこのサービスに到達できる人なら誰でも使えます。MONGO_URI：サーバーで「sudo scripts/rotate-secrets.sh mongo」を実行すると MongoDB の root ユーザーのパスワードが変わります。PORTAL_ADMIN_PASSWORD：そのユーザーでサインインし、オプションでパスワードを変更してください。使われている間は毎週お知らせします。\n\nこのメッセージはサーバー管理者としてお送りしています。アラートは「オプション → メール」で無効にできます。"
+   ],
+   "alert-secrets-ok": [
+    "解決：.env.example のサンプルパスワードは使われていません",
+    "こんにちは。\n\n{operator} のインストールは、.env.example のパスワードをもう使っていません。{since} に一度お知らせしていました。\n\nこのメッセージはサーバー管理者としてお送りしています。アラートは「オプション → メール」で無効にできます。"
+   ],
+   "alert-hostname": [
+    "警告：サーバーの nginx が架空のホスト名を繰り返しています",
+    "こんにちは。\n\n架空のホスト名 {forged} で {url} を要求したところ、{operator} のサーバーはその名前のアドレスで応答しました（{since} 以降）：\n\n{location}\n\n途中のキャッシュやリンクにより、利用者が任意のサイトに送られるおそれがあります。サーバーでインストーラーを再実行してください（sudo scripts/install.sh）。サイトが書き直され、常にインストール自身の名前にリダイレクトするようになります。この状態が続く間、毎週お知らせします。\n\nサーバー管理者としてこのメッセージを受け取っています。警告は［オプション］→［メール］でオフにできます。"
+   ],
+   "alert-hostname-ok": [
+    "解決：サーバーの nginx は架空のホスト名を繰り返さなくなりました",
+    "こんにちは。\n\n{operator} のサーバーは、架空のホスト名による要求に対し、インストール自身の名前で応答するようになりました。この問題は {since} に報告されていました。\n\nサーバー管理者としてこのメッセージを受け取っています。警告は［オプション］→［メール］でオフにできます。"
+   ],
    "alert-settings-stale": [
     "アラート：リゾルバーがポータルの設定を読み込めません",
     "こんにちは。\n\n{since} 以降、{operator} のリゾルバーは、上限（RESOLVER_SETTINGS_MAX_AGE_S。未設定の場合は15分）を超えてデータベースからポータルの設定を読み込めていません。再び読み込むまで、コードを別のリゾルバーに送らず（プレフィックスによるルールと最後の手段のリゾルバー）、アイテムページを組織のブランドなしで表示します。最後に読み込んだドメイン、厳格モード、アクセスログの保存期間は維持します。\n\nチェックしたアドレス：{url}\n\nサーバー上で「docker compose logs --tail=100 web-service」を実行すると、どの設定がなぜ読み込めないかがわかります（「not read」の行）。再び読み込むとメッセージが届きます。それまでの間は24時間ごとにリマインダーが届きます。\n\nこのメッセージはサーバー管理者としてお送りしています。アラートは「オプション → メール」で無効にできます。"
@@ -883,6 +1047,10 @@
    "alert-domain-lapsed": [
     "アラート：{domain} を証明する DNS レコードが見つかりません",
     "こんにちは。\n\n{operator} のポータルは {days} 日間 TXT レコード {record} を見つけられていません。最後に確認した日時は {seen} です。このレコードは、{domain} を管理していることを証明するものです。\n\n{domain} が QR コードのドメインであれば、引き続き応答しますが、新しいラベルには提示されません。シングルサインオンに使われているなら、引き続きサインインできます。いずれの場合も、このドメインを証明したこのインストールの別の組織が引き継ぎます。\n\nドメインを引き続き使う場合は、レコードを再度公開し（値は「ドメイン」または「シングルサインオン」に表示されます）、「検証」をクリックしてください。使わない場合は削除してください。\n\nこのメッセージは管理者としてお送りしています。アラートは「オプション → メール」で無効にできます。"
+   ],
+   "alert-approval-lapsed": [
+    "アラート：シングルサインオン用の {domain} の承認が失効しました",
+    "こんにちは。\n\n{domain} が {operator} のポータルにシングルサインオンでサインインできるようにする承認は、DNS レコードなしで {at} に付与され、{days} 日後に失効しました。\n\n{domain} のアドレスを持つ人は引き続きサインインできます。ただし、このドメインを証明したこのインストールの別の組織が、今後は引き継ぎます。\n\nドメインを維持するには、TXT レコード {record} を公開し（値は「シングルサインオン」に表示されます）、「検証」をクリックしてください。レコードがある限り証明は有効です。サーバー管理者がドメインを再承認することもできます。使わない場合は削除してください。\n\nこのメッセージは管理者としてお送りしています。アラートは「オプション → メール」で無効にできます。"
    ],
    "forwarding-on": [
     "プレフィックス {prefix} のコードは他のリゾルバーに送られるようになりました",
@@ -940,6 +1108,10 @@
    "api-key-expiring": [
     "API 키가 곧 만료됩니다",
     "안녕하십니까?\n\n{scope}용으로 생성하신 API 키 \"{name}\"({id})이(가) {expires}(UTC)에 만료됩니다. 만료되면 이 키를 사용하는 시스템은 거부됩니다.\n\n계속 작동하게 하려면 포털(API 키)에서 새 키를 생성하여 해당 시스템에 적용한 후 이전 키를 폐기하십시오."
+   ],
+   "import-stopped": [
+    "가져오기가 중지되었습니다",
+    "안녕하세요.\n\n링크 관리 포털에서 시작한 스프레드시트 가져오기가 끝나기 전에 중지되었습니다. 계정이 변경되었기 때문입니다: 역할, 조직 또는 상태가 바뀌었거나, 가져오기를 적용한 세션이 종료되었습니다(새 비밀번호, 재설정 또는 다른 세션에서 로그아웃).\n\n생성된 레코드: {created}\n업데이트된 레코드: {updated}\n실패한 레코드: {failed}\n기록되지 않은 레코드: {left}\n\n기록된 레코드는 그대로 남습니다. 아직 레코드를 변경할 수 있다면 포털을 열고 스프레드시트를 다시 가져오십시오. 예상하지 못한 일이라면 관리자에게 알리십시오."
    ],
    "import-finished": [
     "가져오기가 완료되었습니다",
@@ -1001,6 +1173,22 @@
     "해결됨: 감사 기록의 모든 체인이 온전합니다",
     "안녕하세요.\n\n{at}의 검증에서 {operator} 포털 감사 기록의 모든 체인이 온전한 것으로 확인되었습니다. 손상된 체인은 {since}에 보고되었습니다.\n\n서버 관리자이시므로 이 메시지가 발송되었습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
    ],
+   "alert-secrets": [
+    "경고: .env.example의 예시 비밀번호가 사용 중입니다",
+    "안녕하세요.\n\n{operator}의 설치가 공개된 .env.example의 비밀번호를 아직 사용하고 있습니다({since}부터):\n\n{names}\n\n서비스에 접근할 수 있는 누구나 이를 사용할 수 있습니다. MONGO_URI: 서버에서 \"sudo scripts/rotate-secrets.sh mongo\"를 실행하면 MongoDB root 사용자의 비밀번호가 바뀝니다. PORTAL_ADMIN_PASSWORD: 해당 사용자로 로그인하여 옵션에서 비밀번호를 바꾸십시오. 사용 중인 동안 매주 알려 드립니다.\n\n서버 관리자이시므로 이 메시지가 발송되었습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
+   ],
+   "alert-secrets-ok": [
+    "해결됨: .env.example의 예시 비밀번호를 더 이상 사용하지 않습니다",
+    "안녕하세요.\n\n{operator}의 설치가 더 이상 .env.example의 비밀번호를 사용하지 않습니다. {since}에 한 번 알려 드렸습니다.\n\n서버 관리자이시므로 이 메시지가 발송되었습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
+   ],
+   "alert-hostname": [
+    "경고: 서버의 nginx가 임의로 만든 호스트 이름을 되풀이합니다",
+    "안녕하세요.\n\n임의로 만든 호스트 이름 {forged}(으)로 {url}을(를) 요청했을 때 {operator}의 서버가 그 이름의 주소로 응답했습니다({since}부터):\n\n{location}\n\n중간의 캐시나 링크로 인해 사람들이 아무 사이트로나 보내질 수 있습니다. 서버에서 설치 프로그램을 다시 실행하십시오(sudo scripts/install.sh). 사이트가 항상 설치 자체의 이름으로 리디렉션하도록 다시 작성됩니다. 이 상태가 계속되는 동안 매주 알려 드립니다.\n\n서버 관리자로서 이 메시지를 받고 있습니다. 경고는 옵션 → 이메일에서 끌 수 있습니다."
+   ],
+   "alert-hostname-ok": [
+    "해결됨: 서버의 nginx가 더 이상 임의로 만든 호스트 이름을 되풀이하지 않습니다",
+    "안녕하세요.\n\n{operator}의 서버가 이제 임의로 만든 호스트 이름의 요청에 설치 자체의 이름으로 응답합니다. 이 문제는 {since}에 보고되었습니다.\n\n서버 관리자로서 이 메시지를 받고 있습니다. 경고는 옵션 → 이메일에서 끌 수 있습니다."
+   ],
    "alert-settings-stale": [
     "알림: 리졸버가 포털의 설정을 읽을 수 없습니다",
     "안녕하십니까?\n\n{since}부터 {operator}의 리졸버가 한도(RESOLVER_SETTINGS_MAX_AGE_S, 설정하지 않으면 15분)보다 오래 데이터베이스에서 포털의 설정을 읽지 못하고 있습니다. 다시 읽을 때까지 어떤 코드도 다른 리졸버로 보내지 않으며(접두사별 규칙과 최후 수단 리졸버), 품목 페이지를 조직의 브랜드 없이 표시합니다. 마지막으로 읽은 도메인, 엄격 모드, 접속 기록 보존 기간은 유지합니다.\n\n점검한 주소: {url}\n\n서버에서 \"docker compose logs --tail=100 web-service\"로 어떤 설정을 왜 읽지 못하는지 확인할 수 있습니다(\"not read\" 줄). 다시 읽으면 메시지를 보내 드리며, 그동안 24시간마다 알림을 보내 드립니다.\n\n서버 관리자이시므로 이 메시지가 발송되었습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
@@ -1012,6 +1200,10 @@
    "alert-domain-lapsed": [
     "알림: {domain}을(를) 증명하는 DNS 레코드를 찾을 수 없습니다",
     "안녕하세요.\n\n{operator} 포털이 {days}일 동안 TXT 레코드 {record}을(를) 찾지 못했습니다. 마지막으로 확인한 시점은 {seen}입니다. 이 레코드는 귀하가 {domain}을(를) 관리하고 있음을 증명합니다.\n\n{domain}이(가) QR 코드의 도메인이라면 계속 응답하지만 새 라벨에는 더 이상 제공되지 않습니다. 싱글 사인온 로그인에 사용된다면 계속 로그인할 수 있습니다. 두 경우 모두 이 설치에서 도메인을 증명한 다른 조직이 도메인을 인수합니다.\n\n도메인을 계속 사용한다면 레코드를 다시 게시하고(값은 도메인 또는 싱글 사인온 화면에 표시됨) 확인을 누르세요. 더 이상 사용하지 않는다면 삭제하세요.\n\n관리자이시므로 이 메시지가 발송되었습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
+   ],
+   "alert-approval-lapsed": [
+    "알림: 싱글 사인온용 {domain} 승인이 만료되었습니다",
+    "안녕하세요.\n\n{domain}이(가) 싱글 사인온으로 {operator} 포털에 로그인할 수 있게 하는 승인은 DNS 레코드 없이 {at}에 부여되었으며 {days}일 후 만료되었습니다.\n\n{domain} 주소를 가진 사람은 계속 로그인할 수 있습니다. 하지만 이제 이 설치에서 도메인을 증명한 다른 조직이 도메인을 인수합니다.\n\n도메인을 유지하려면 TXT 레코드 {record}을(를) 게시하고(값은 싱글 사인온 화면에 표시됨) 확인을 누르세요. 레코드가 있는 동안 증명이 유지됩니다. 서버 관리자가 도메인을 다시 승인할 수도 있습니다. 더 이상 사용하지 않는다면 삭제하세요.\n\n관리자이시므로 이 메시지가 발송되었습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
    ],
    "forwarding-on": [
     "접두사 {prefix}의 코드가 이제 다른 리졸버로 전달됩니다",
@@ -1069,6 +1261,10 @@
    "api-key-expiring": [
     "एक API कुंजी जल्द समाप्त होगी",
     "नमस्ते,\n\nआपके द्वारा {scope} के लिए बनाई गई API कुंजी “{name}” ({id}) {expires} (UTC) को समाप्त हो रही है। उसके बाद इसका उपयोग करने वाले सिस्टम अस्वीकार कर दिए जाएँगे।\n\nउन्हें चालू रखने के लिए, पोर्टल (API कुंजियाँ) में नई कुंजी बनाएँ, उसे उन सिस्टम में डालें और पुरानी कुंजी निरस्त करें।"
+   ],
+   "import-stopped": [
+    "आपका आयात रोक दिया गया",
+    "नमस्ते,\n\nलिंक प्रबंधन पोर्टल में आपके द्वारा शुरू किया गया स्प्रेडशीट आयात पूरा होने से पहले रोक दिया गया, क्योंकि आपका खाता बदल गया: उसकी भूमिका, संगठन या स्थिति, या वह सत्र जिससे आपने इसे लागू किया था समाप्त कर दिया गया (नया पासवर्ड, रीसेट, या अन्य सत्रों से साइन आउट)।\n\nबनाए गए रिकॉर्ड: {created}\nअपडेट किए गए रिकॉर्ड: {updated}\nविफल रिकॉर्ड: {failed}\nन लिखे गए रिकॉर्ड: {left}\n\nलिखे गए रिकॉर्ड बने रहते हैं। यदि आप अब भी रिकॉर्ड बदल सकते हैं, तो पोर्टल खोलें और स्प्रेडशीट फिर से आयात करें। यदि आपको इसकी अपेक्षा नहीं थी, तो अपने व्यवस्थापक को बताएँ।"
    ],
    "import-finished": [
     "आपका आयात पूरा हो गया है",
@@ -1130,6 +1326,22 @@
     "हल हुआ: ऑडिट ट्रेल की सभी श्रृंखलाएँ अखंड हैं",
     "नमस्ते,\n\n{at} के सत्यापन में {operator} के पोर्टल की ऑडिट ट्रेल की सभी श्रृंखलाएँ अखंड मिलीं। एक टूटी हुई श्रृंखला की सूचना {since} को दी गई थी।\n\nआपको यह संदेश सर्वर व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
    ],
+   "alert-secrets": [
+    "चेतावनी: .env.example का एक उदाहरण पासवर्ड उपयोग में है",
+    "नमस्ते,\n\n{operator} की स्थापना अब भी .env.example का एक पासवर्ड उपयोग कर रही है, जो सार्वजनिक है ({since} से):\n\n{names}\n\nसेवा तक पहुँच सकने वाला कोई भी इसका उपयोग कर सकता है। MONGO_URI: सर्वर पर \"sudo scripts/rotate-secrets.sh mongo\" MongoDB के root उपयोगकर्ता का पासवर्ड बदलता है। PORTAL_ADMIN_PASSWORD: उस उपयोगकर्ता से साइन इन करें और विकल्प में पासवर्ड बदलें। जब तक कोई उपयोग में है, आपको हर सप्ताह याद दिलाया जाएगा।\n\nआपको यह संदेश सर्वर व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
+   ],
+   "alert-secrets-ok": [
+    "हल हुआ: .env.example का कोई उदाहरण पासवर्ड अब उपयोग में नहीं है",
+    "नमस्ते,\n\n{operator} की स्थापना अब .env.example के पासवर्ड उपयोग नहीं करती। एक की सूचना {since} को दी गई थी।\n\nआपको यह संदेश सर्वर व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
+   ],
+   "alert-hostname": [
+    "चेतावनी: सर्वर का nginx एक बनावटी होस्ट नाम दोहराता है",
+    "नमस्ते,\n\nबनावटी होस्ट नाम {forged} के साथ {url} माँगने पर {operator} के सर्वर ने उसी नाम पर एक पते के साथ उत्तर दिया ({since} से):\n\n{location}\n\nबीच का कोई कैश या लिंक तब लोगों को किसी भी साइट पर भेज सकता है। सर्वर पर इंस्टॉलर फिर से चलाएँ (sudo scripts/install.sh): यह साइट को फिर से लिखता है ताकि वह हमेशा इंस्टॉलेशन के अपने नाम पर रीडायरेक्ट करे। जब तक यह बना रहेगा, आपको हर सप्ताह याद दिलाया जाएगा।\n\nआपको यह संदेश सर्वर व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ई-मेल में चेतावनियाँ बंद कर सकते हैं।"
+   ],
+   "alert-hostname-ok": [
+    "हल हुआ: सर्वर का nginx अब बनावटी होस्ट नाम नहीं दोहराता",
+    "नमस्ते,\n\n{operator} का सर्वर अब बनावटी होस्ट नाम वाले अनुरोध का उत्तर इंस्टॉलेशन के अपने नाम से देता है। समस्या {since} को बताई गई थी।\n\nआपको यह संदेश सर्वर व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ई-मेल में चेतावनियाँ बंद कर सकते हैं।"
+   ],
    "alert-settings-stale": [
     "अलर्ट: रिज़ॉल्वर पोर्टल की सेटिंग पढ़ नहीं पा रहा है",
     "नमस्ते,\n\n{since} से {operator} का रिज़ॉल्वर अपनी सीमा (RESOLVER_SETTINGS_MAX_AGE_S; तय न होने पर 15 मिनट) से अधिक समय से डेटाबेस से पोर्टल की सेटिंग नहीं पढ़ पाया है। जब तक वह इन्हें फिर से नहीं पढ़ता, वह कोई भी कोड किसी दूसरे रिज़ॉल्वर को नहीं भेजता (प्रीफ़िक्स के अनुसार नियम और अंतिम विकल्प रिज़ॉल्वर) और आइटम पेज संगठनों के ब्रांड के बिना दिखाता है; वह अंतिम बार पढ़े गए डोमेन, सख़्त मोड और एक्सेस लॉग की अवधि बनाए रखता है।\n\nजाँचा गया पता: {url}\n\nसर्वर पर, \"docker compose logs --tail=100 web-service\" दिखाता है कि कौन-सी सेटिंग और क्यों (\"not read\" वाली पंक्तियाँ)। जब यह इन्हें फिर से पढ़ेगा तो आपको संदेश मिलेगा, और तब तक हर 24 घंटे में एक रिमाइंडर।\n\nआपको यह संदेश सर्वर व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
@@ -1141,6 +1353,10 @@
    "alert-domain-lapsed": [
     "अलर्ट: {domain} को प्रमाणित करने वाला DNS रिकॉर्ड नहीं मिल रहा",
     "नमस्ते,\n\n{operator} के पोर्टल को {days} दिनों से TXT रिकॉर्ड {record} नहीं मिल रहा: इसे पिछली बार {seen} को देखा गया था। यह रिकॉर्ड प्रमाणित करता है कि {domain} आपके नियंत्रण में है।\n\nयदि {domain} आपके QR कोड का डोमेन है, तो यह अभी भी सेवा देता है पर अब नए लेबलों के लिए उपलब्ध नहीं है। यदि यह सिंगल साइन-ऑन से साइन-इन कराता है, तो अब भी कराता है। दोनों ही स्थितियों में, इस इंस्टॉलेशन का कोई अन्य संगठन जो डोमेन प्रमाणित करे, उसे ले लेता है।\n\nयदि आप अभी भी डोमेन का उपयोग करते हैं, तो रिकॉर्ड फिर से प्रकाशित करें (उसका मान डोमेन या सिंगल साइन-ऑन में दिखता है) और सत्यापित करें पर क्लिक करें। यदि अब उपयोग नहीं करते, तो उसे हटा दें।\n\nआपको यह संदेश व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
+   ],
+   "alert-approval-lapsed": [
+    "अलर्ट: सिंगल साइन-ऑन के लिए {domain} की स्वीकृति समाप्त हो गई",
+    "नमस्ते,\n\nवह स्वीकृति, जिससे {domain} सिंगल साइन-ऑन द्वारा {operator} के पोर्टल में साइन-इन कराता है, {at} को बिना DNS रिकॉर्ड के दी गई थी और {days} दिनों बाद समाप्त हो गई है।\n\n{domain} पते वाले लोग अब भी साइन इन कर सकते हैं। पर अब इस इंस्टॉलेशन का कोई अन्य संगठन जो डोमेन प्रमाणित करे, उसे ले लेता है।\n\nडोमेन रखने के लिए TXT रिकॉर्ड {record} प्रकाशित करें (उसका मान सिंगल साइन-ऑन में दिखता है) और सत्यापित करें पर क्लिक करें: तब प्रमाण तब तक मान्य रहता है जब तक रिकॉर्ड मौजूद है। कोई सर्वर व्यवस्थापक भी डोमेन को फिर से स्वीकृत कर सकता है। यदि अब उपयोग नहीं करते, तो उसे हटा दें।\n\nआपको यह संदेश व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
    ],
    "forwarding-on": [
     "प्रीफ़िक्स {prefix} के कोड अब दूसरे रिज़ॉल्वर को भेजे जाते हैं",
@@ -1198,6 +1414,10 @@
    "api-key-expiring": [
     "تنتهي صلاحية مفتاح API قريبًا",
     "مرحبًا،\n\nتنتهي صلاحية مفتاح API «{name}» ‏({id}) الذي أنشأته لـ {scope} في {expires} ‏(UTC). وعندئذٍ ستُرفض الأنظمة التي تستخدمه.\n\nلكي تستمر في العمل، أنشئ مفتاحًا جديدًا في البوابة (مفاتيح API)، وضَعه في تلك الأنظمة، ثم ألغِ المفتاح القديم."
+   ],
+   "import-stopped": [
+    "تم إيقاف عملية الاستيراد",
+    "مرحبًا،\n\nتم إيقاف استيراد جدول البيانات الذي بدأته في بوابة إدارة الروابط قبل اكتماله، لأن حسابك تغيّر: دوره أو مؤسسته أو حالته، أو أُنهيت الجلسة التي طبّقته منها (كلمة مرور جديدة أو إعادة تعيين أو تسجيل الخروج من الجلسات الأخرى).\n\nالسجلات المنشأة: {created}\nالسجلات المحدَّثة: {updated}\nالسجلات التي فشلت: {failed}\nالسجلات غير المكتوبة: {left}\n\nتبقى السجلات المكتوبة. إذا كان لا يزال بإمكانك تغيير السجلات، فافتح البوابة واستورد جدول البيانات مرة أخرى. وإذا لم تكن تتوقع ذلك، فأبلغ مسؤولك."
    ],
    "import-finished": [
     "انتهى الاستيراد الذي بدأته",
@@ -1259,6 +1479,22 @@
     "تم الحل: جميع سلاسل سجل التدقيق سليمة",
     "مرحبًا،\n\nوجد التحقق الذي جرى في {at} جميع سلاسل سجل التدقيق في بوابة {operator} سليمة. وكان قد أُبلغ عن سلسلة مقطوعة في {since}.\n\nتتلقى هذه الرسالة بصفتك مسؤول خادم؛ ويمكنك إيقاف التنبيهات في الخيارات ← البريد الإلكتروني."
    ],
+   "alert-secrets": [
+    "تنبيه: كلمة مرور نموذجية من .env.example قيد الاستخدام",
+    "مرحبًا،\n\nلا تزال منشأة {operator} تستخدم كلمة مرور من .env.example، وهو ملف عام (منذ {since}):\n\n{names}\n\nيمكن لأي شخص يصل إلى الخدمة استخدامها. MONGO_URI: على الخادم، يغيّر الأمر \"sudo scripts/rotate-secrets.sh mongo\" كلمة مرور مستخدم root في MongoDB. PORTAL_ADMIN_PASSWORD: سجّل الدخول بهذا المستخدم وغيّر كلمة المرور في الخيارات. سنذكّرك كل أسبوع ما دامت إحداها قيد الاستخدام.\n\nتتلقى هذه الرسالة بصفتك مسؤول خادم؛ ويمكنك إيقاف التنبيهات في الخيارات ← البريد الإلكتروني."
+   ],
+   "alert-secrets-ok": [
+    "تم الحل: لم تعد أي كلمة مرور نموذجية من .env.example قيد الاستخدام",
+    "مرحبًا،\n\nلم تعد منشأة {operator} تستخدم كلمات مرور من .env.example. وكان قد أُبلغ عن إحداها في {since}.\n\nتتلقى هذه الرسالة بصفتك مسؤول خادم؛ ويمكنك إيقاف التنبيهات في الخيارات ← البريد الإلكتروني."
+   ],
+   "alert-hostname": [
+    "تنبيه: nginx الخادم يكرّر اسم مضيف مختلَقًا",
+    "مرحبًا،\n\nعند طلب {url} باسم المضيف المختلَق {forged}، أجاب خادم {operator} بعنوان على ذلك الاسم (منذ {since}):\n\n{location}\n\nقد تُرسل ذاكرة تخزين مؤقت أو رابط في الطريق الأشخاصَ عندئذٍ إلى أي موقع. شغّل المثبّت مرة أخرى على الخادم (sudo scripts/install.sh): فهو يعيد كتابة الموقع بحيث يعيد التوجيه دائمًا إلى اسم التثبيت نفسه. ستتلقى تذكيرًا كل أسبوع ما دام ذلك مستمرًا.\n\nتتلقى هذه الرسالة بصفتك مسؤول الخادم؛ ويمكنك إيقاف التنبيهات من الخيارات ← البريد الإلكتروني."
+   ],
+   "alert-hostname-ok": [
+    "تم الحل: لم يعد nginx الخادم يكرّر اسم مضيف مختلَقًا",
+    "مرحبًا،\n\nيجيب خادم {operator} الآن عن طلب باسم مضيف مختلَق باسم التثبيت نفسه. وكان قد أُبلغ عن المشكلة في {since}.\n\nتتلقى هذه الرسالة بصفتك مسؤول الخادم؛ ويمكنك إيقاف التنبيهات من الخيارات ← البريد الإلكتروني."
+   ],
    "alert-settings-stale": [
     "تنبيه: لا يستطيع المحلِّل قراءة إعدادات البوابة",
     "مرحبًا،\n\nمنذ {since}، لم يتمكن محلِّل {operator} من قراءة إعدادات البوابة من قاعدة البيانات لمدة تتجاوز حده (RESOLVER_SETTINGS_MAX_AGE_S؛ 15 دقيقة إن لم يُضبط). وإلى أن يقرأها مجددًا، لن يرسل أي رمز إلى محلِّل آخر (القواعد حسب البادئة والمحلّل الأخير)، وسيعرض صفحات المنتجات دون علامات المؤسسات التجارية؛ ويحتفظ بالنطاقات والوضع الصارم ومدة الاحتفاظ بسجل الوصول التي قرأها آخر مرة.\n\nالعنوان الذي تم فحصه: {url}\n\nعلى الخادم، يُظهر الأمر «docker compose logs --tail=100 web-service» الإعدادات المعنية والسبب (الأسطر «not read»). ستتلقى رسالة عندما يقرأها مجددًا، وتذكيرًا كل 24 ساعة في الأثناء.\n\nتتلقى هذه الرسالة بصفتك مسؤول خادم؛ ويمكنك إيقاف التنبيهات في الخيارات ← البريد الإلكتروني."
@@ -1270,6 +1506,10 @@
    "alert-domain-lapsed": [
     "تنبيه: سجل DNS الذي يثبت {domain} غير موجود",
     "مرحبًا،\n\nلم تعثر بوابة {operator} على سجل TXT {record} منذ {days} أيام: شوهد آخر مرة في {seen}. يثبت هذا السجل أنك تتحكم في {domain}.\n\nإذا كان {domain} نطاقًا لرموز QR الخاصة بك، فلا يزال يُخدَم لكنه لم يعد متاحًا للملصقات الجديدة. وإذا كان يتيح تسجيل الدخول الموحّد، فلا يزال يتيحه. وفي الحالتين تتولاه أي مؤسسة أخرى في هذا التثبيت تثبت النطاق.\n\nإذا كنت لا تزال تستخدم النطاق، فانشر السجل من جديد (تظهر قيمته في النطاقات أو تسجيل الدخول الموحّد) وانقر تحقّق. وإذا لم تعد تستخدمه، فاحذفه.\n\nتتلقى هذه الرسالة بصفتك مسؤولًا؛ ويمكنك إيقاف التنبيهات في الخيارات ← البريد الإلكتروني."
+   ],
+   "alert-approval-lapsed": [
+    "تنبيه: انتهت صلاحية الموافقة على {domain} لتسجيل الدخول الموحّد",
+    "مرحبًا،\n\nمُنحت الموافقة التي تتيح لـ {domain} تسجيل الدخول إلى بوابة {operator} عبر تسجيل الدخول الموحّد في {at} دون سجل DNS، وانتهت صلاحيتها بعد {days} يومًا.\n\nلا يزال بإمكان من لديهم عناوين في {domain} تسجيل الدخول. لكن أي مؤسسة أخرى في هذا التثبيت تثبت النطاق تتولاه الآن.\n\nللاحتفاظ بالنطاق، انشر سجل TXT {record} (تظهر قيمته في تسجيل الدخول الموحّد) وانقر تحقّق: يبقى الإثبات صالحًا ما دام السجل موجودًا. ويمكن لمسؤول الخادم أيضًا الموافقة على النطاق من جديد. وإذا لم تعد تستخدمه، فاحذفه.\n\nتتلقى هذه الرسالة بصفتك مسؤولًا؛ ويمكنك إيقاف التنبيهات في الخيارات ← البريد الإلكتروني."
    ],
    "forwarding-on": [
     "رموز البادئة {prefix} تُرسَل الآن إلى محلِّل آخر",

@@ -23,7 +23,7 @@ import re
 import sys
 import threading
 import time
-import xml.etree.ElementTree as ET
+import xml.etree.ElementTree as ET  # nosec B405  # see parse(): a list a server administrator uploads, size-limited
 import zlib
 from datetime import datetime, timezone
 
@@ -119,7 +119,9 @@ def parse(data: bytes) -> Table:
     date = None
     depth = 0
     try:
-        for event, element in ET.iterparse(io.BytesIO(data), events=("start", "end")):
+        # The list is uploaded by a server administrator, at most MAX_XML_BYTES; ElementTree resolves no external
+        # entity and expat (2.4.1 and later) refuses entity expansion attacks
+        for event, element in ET.iterparse(io.BytesIO(data), events=("start", "end")):  # nosec B314  # as above
             if event == "start":
                 depth += 1
                 if depth == 1:

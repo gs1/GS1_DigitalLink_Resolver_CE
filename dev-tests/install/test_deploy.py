@@ -111,6 +111,18 @@ def backup_checks() -> None:
         syntax = subprocess.run([node, "--check", str(js)], capture_output=True, text=True)
         check(syntax.returncode == 0 and "backup.last" in script_js, "backup: the record's mongosh script is valid JavaScript",
               syntax.stderr[-300:])
+        # run with a stand-in db: the field "encrypted" from BACKUP_ENCRYPTED (ADR 0044 §2.3)
+        seen = {}
+        for given in ("1", "0", ""):
+            runner = js.parent / "record-run.js"
+            runner.write_text("let written = null;\nconst db = {settings: {findOne() { return null; }, "
+                              "replaceOne(q, doc) { written = doc; }}};\n" + script_js
+                              + "\nconsole.log(JSON.stringify(written.value.encrypted));\n")
+            out = subprocess.run([node, str(runner)], capture_output=True, text=True,
+                                 env={**os.environ, "BACKUP_OK": "1", "BACKUP_ENCRYPTED": given})
+            seen[given] = out.stdout.strip()
+        check(seen == {"1": "true", "0": "false", "": "null"},
+              "backup: the record's field encrypted is true, false, or null when the script gives none", seen)
     else:
         check(bool(script_js), "backup: the record's mongosh script is found", text[-300:])
     for outcome, docker in (("fails", 'echo "error parsing command line options" >&2; exit 2'),
@@ -151,6 +163,8 @@ def backup_checks() -> None:
             noted = recorded.read_text() if recorded.exists() else ""
             check("BACKUP_OK=1" in noted and f"BACKUP_FILE={backups / archives[0]}" in noted if archives else False,
                   "backup: a good run is recorded with its file", noted[:300])
+            check("BACKUP_ENCRYPTED=1" in noted and "BACKUP_ERROR= " in noted + " ",
+                  "backup: a good run's record says its archives are encrypted (ADR 0044 §2.5)", noted[:400])
         shutil.rmtree(work, ignore_errors=True)
 
 
@@ -249,12 +263,18 @@ def backup_encryption_checks() -> None:
     (work / ".env").unlink()
     # BACKUP_ENCRYPTION=off: the former archives, with a warning
     shutil.rmtree(work / "backups")
+    (work / "recorded").unlink(missing_ok=True)
     off = run_backup(work, bin_dir, BACKUP_ENCRYPTION="off")
     left = files(work)
     check(off.returncode == 0 and "WARNING: BACKUP_ENCRYPTION=off" in off.stdout and not key.exists()
           and any(n.endswith(".archive.gz") for n in left) and not any(n.endswith(".age") for n in left)
           and (work / "backups" / [n for n in left if n.endswith(".archive.gz")][0]).read_text() == "ARCHIVE-BYTES",
           "backup encryption: BACKUP_ENCRYPTION=off writes them unencrypted and warns", (off.stdout[-200:], left))
+    noted = (work / "recorded").read_text() if (work / "recorded").exists() else ""
+    check("BACKUP_OK=1" in noted and "BACKUP_ENCRYPTED=0" in noted
+          and "BACKUP_ERROR=the archives are written unencrypted (BACKUP_ENCRYPTION=off)" in noted,
+          "backup encryption: a run with BACKUP_ENCRYPTION=off is recorded as unencrypted, for the portal's alert "
+          "(ADR 0044 §2.5)", noted[:400])
     wrong = run_backup(work, bin_dir, BACKUP_ENCRYPTION="gpg")
     check(wrong.returncode == 1 and "BACKUP_ENCRYPTION must be age or off" in wrong.stdout,
           "backup encryption: another BACKUP_ENCRYPTION is refused", wrong.stdout[-200:])
@@ -418,7 +438,8 @@ def rehearsal_checks() -> None:
     for case, restored, restore_exit in (("good", restored_ok, 0), ("no users", "resolver_ce.gs1resolver 120", 0),
                                          ("restore fails", restored_ok, 1), ("no archive", restored_ok, 0),
                                          ("encrypted", restored_ok, 0), ("encrypted, no key", restored_ok, 0),
-                                         ("encrypted, another key", restored_ok, 0)):
+                                         ("encrypted, another key", restored_ok, 0),
+                                         ("encrypted, former key", restored_ok, 0)):
         work = Path(tempfile.mkdtemp(prefix="rehearsal-test-"))
         bin_dir, backups, calls, given = work / "bin", work / "backups", work / "calls", work / "stdin"
         bin_dir.mkdir()
@@ -445,10 +466,14 @@ esac
                                input=b"NEWEST-ENCRYPTED", capture_output=True)
             else:
                 (backups / "resolver-2026-10-14_0230.archive.gz").write_text("NEWEST-ARCHIVE")
+        if case == "encrypted, former key":     # rotated since (ADR 0044 §2.5): the archive's key in <file>.previous
+            shutil.copy(other, work / "current.key")
+            (work / "current.key.previous").write_text("# former backup key\n" + key.read_text())
         env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "RESOLVER_DIR": str(work),
                "BACKUP_DIR": str(backups), "REHEARSAL_WAIT_SECONDS": "4",
                "BACKUP_KEY_FILE": str({"encrypted, no key": work / "absent.key",
-                                       "encrypted, another key": other}.get(case, key))}
+                                       "encrypted, another key": other,
+                                       "encrypted, former key": work / "current.key"}.get(case, key))}
         run = subprocess.run(["bash", str(script)], capture_output=True, text=True, timeout=60, env=env)
         log = calls.read_text() if calls.exists() else ""
         if case == "good":
@@ -476,6 +501,10 @@ esac
             check(run.returncode == 0 and "OK: the archive restores" in run.stdout and ", encrypted)" in run.stdout
                   and given.exists() and given.read_bytes() == b"NEWEST-ENCRYPTED",
                   "rehearsal: the newest archive, encrypted, decrypted with BACKUP_KEY_FILE on its way to mongorestore",
+                  (run.returncode, run.stdout[-300:]))
+        elif case == "encrypted, former key":
+            check(run.returncode == 0 and given.exists() and given.read_bytes() == b"NEWEST-ENCRYPTED",
+                  "rehearsal: an archive encrypted to a key rotated since decrypts with BACKUP_KEY_FILE.previous",
                   (run.returncode, run.stdout[-300:]))
         elif case == "encrypted, no key":
             check(run.returncode == 1 and f"the backup key {work / 'absent.key'} is not here" in run.stdout
@@ -555,18 +584,44 @@ case "$*" in
 esac
 """)
         (bin_dir / "docker").chmod(0o755)
+        key = work / "keys" / "resolver-backup.key"
+        path = f"{bin_dir}:{os.environ['PATH']}"
+        if case == "key kept":
+            key.parent.mkdir()
+            subprocess.run(["age-keygen", "-o", str(key)], capture_output=True)
+        if case == "no age":
+            # every tool but age and age-keygen; apt-get cannot install it
+            lean = work / "lean"
+            lean.mkdir()
+            for folder in os.environ["PATH"].split(":"):
+                for tool in Path(folder).glob("*") if Path(folder).is_dir() else []:
+                    if tool.name not in ("age", "age-keygen") and not (lean / tool.name).exists():
+                        (lean / tool.name).symlink_to(tool)
+            (bin_dir / "apt-get").write_text(f"#!/bin/bash\necho \"apt-get $*\" >> {calls}\nexit 100\n")
+            (bin_dir / "apt-get").chmod(0o755)
+            path = f"{bin_dir}:{lean}"
         run = subprocess.run(["bash", str(script), *args], cwd=official, capture_output=True, text=True, timeout=120,
-                             env={**git_env, "PATH": f"{bin_dir}:{os.environ['PATH']}", "BACKUP_DIR": str(backups),
+                             env={**git_env, "PATH": path, "BACKUP_DIR": str(backups), "BACKUP_KEY_FILE": str(key),
                                   "UPGRADE_REPOSITORY": str(expansion), "UPGRADE_LOG": str(work / "upgrade.log")})
         branch = git(official, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
         return run, work, official, branch, (calls.read_text() if calls.exists() else ""), backups
 
     run, work, official, branch, calls, backups = upgrade("good")
-    archives = list(backups.glob("pre-upgrade-*.archive.gz")) if backups.exists() else []
+    archives = list(backups.glob("pre-upgrade-*.archive.gz.age")) if backups.exists() else []
+    key = work / "keys" / "resolver-backup.key"
     check(run.returncode == 0 and "Upgrade done" in run.stdout, "upgrade: an official installation is upgraded",
           (run.returncode, run.stdout[-600:]))
-    check(len(archives) == 1 and archives[0].read_text() == "DUMP-ARCHIVE\n" and archives[0].stat().st_mode & 0o777 == 0o600,
-          "upgrade: a full backup first (mongodump, gzip), readable by its owner only", archives)
+    check(len(archives) == 1 and archives[0].stat().st_mode & 0o777 == 0o600 and key.exists()
+          and decrypt(archives[0], key) == b"DUMP-ARCHIVE\n" and b"DUMP-ARCHIVE" not in archives[0].read_bytes()
+          and not list(backups.glob("*.archive.gz")),
+          "upgrade: a full backup first (mongodump, gzip), encrypted with age to the backup key (ADR 0044 §2.5), readable "
+          "by its owner only", archives)
+    check(key.stat().st_mode & 0o777 == 0o600 and f"NOTICE: a backup key was created in {key}" in run.stdout
+          and "off this server" in run.stdout,
+          "upgrade: the backup key made (mode 600) when there is none, with the advice to keep a copy off the server",
+          run.stdout[-800:])
+    check(f"age -d -i {key} {archives[0]} | docker compose exec -T database-service" in run.stdout if archives else False,
+          "upgrade: the way back decrypts the backup with the key on its way to mongorestore", run.stdout[-800:])
     lines = calls.splitlines()
     order = [next((i for i, l in enumerate(lines) if key in l), -1) for key in ("mongodump", "compose down", "install")]
     check(order[0] >= 0 and order == sorted(order) and "compose down --remove-orphans" in calls and " -v" not in calls,
@@ -589,6 +644,23 @@ esac
           "upgrade: --check only checks and counts", (run.returncode, run.stdout[-300:], calls))
     shutil.rmtree(work, ignore_errors=True)
 
+    run, work, official, branch, calls, backups = upgrade("key kept")
+    key = work / "keys" / "resolver-backup.key"
+    archives = list(backups.glob("pre-upgrade-*.archive.gz.age")) if backups.exists() else []
+    check(run.returncode == 0 and "NOTICE" not in run.stdout and len(archives) == 1
+          and decrypt(archives[0], key) == b"DUMP-ARCHIVE\n",
+          "upgrade: a backup key already there is used and kept (the installer and the daily backups share it)",
+          run.stdout[-300:])
+    shutil.rmtree(work, ignore_errors=True)
+
+    run, work, official, branch, calls, backups = upgrade("no age")
+    check(run.returncode == 1 and "age could not be installed" in run.stdout and "apt-get install -y age" in calls
+          and branch == "main" and "compose down" not in calls and "mongodump" not in calls
+          and not (backups.exists() and list(backups.iterdir())),
+          "upgrade: age missing and not installable: refused before the backup, nothing changed",
+          (run.returncode, run.stdout[-300:], calls[-300:]))
+    shutil.rmtree(work, ignore_errors=True)
+
     run, work, official, branch, calls, backups = upgrade("own env")
     env = (official / ".env").read_text()
     check(run.returncode == 0 and env.count("MONGO_INITDB_ROOT_PASSWORD=") == 1 and "S3cret-pass" in env
@@ -598,10 +670,10 @@ esac
 
     for case, message in (("already", "already runs the GS1 Digital Link Resolver Suite"), ("changed", "commit or put them aside"),
                           ("stopped", "database service is not running"), ("refused", "did not accept the credentials"),
-                          ("dump fails", "mongodump failed")):
+                          ("dump fails", "mongodump or age failed")):
         run, work, official, branch, calls, backups = upgrade(case)
         check(run.returncode == 1 and message in run.stdout and branch == "main" and "compose down" not in calls
-              and not list(backups.glob("*.gz") if backups.exists() else []),
+              and not list(backups.glob("*.gz*") if backups.exists() else []),
               f"upgrade: {case}: refused, nothing changed", (run.returncode, run.stdout[-300:], calls))
         shutil.rmtree(work, ignore_errors=True)
 
@@ -626,7 +698,7 @@ def rotation_checks() -> None:
                 f"PORTAL_DB_PASSWORD='{old['PORTAL_DB_PASSWORD']}'\nFQDN='id.example.org'\n"
                 f"RESOLVER_DB_PASSWORD='{old['RESOLVER_DB_PASSWORD']}'\nDATA_ENTRY_DB_PASSWORD='{old['DATA_ENTRY_DB_PASSWORD']}'\n")
 
-    def rotate(args, database_accepts=True):
+    def rotate(args, database_accepts=True, key_file=None):
         work = Path(tempfile.mkdtemp(prefix="rotate-test-"))
         bin_dir, calls, stdin = work / "bin", work / "calls", work / "stdin"
         bin_dir.mkdir()
@@ -640,8 +712,11 @@ esac
         (bin_dir / "docker").chmod(0o755)
         (work / ".env").write_text(env_text)
         (work / ".env").chmod(0o600)
-        run = subprocess.run(["bash", str(script), *args], capture_output=True, text=True, timeout=60,
-                             env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "RESOLVER_DIR": str(work)})
+        env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "RESOLVER_DIR": str(work)}
+        env.pop("BACKUP_KEY_FILE", None)
+        if key_file:
+            env["BACKUP_KEY_FILE"] = str(key_file)
+        run = subprocess.run(["bash", str(script), *args], capture_output=True, text=True, timeout=60, env=env)
         new = dict(line.split("=", 1) for line in (work / ".env").read_text().splitlines() if "=" in line)
         new = {k: v.strip("'") for k, v in new.items()}
         backups = list(work.glob(".env.bak-*"))
@@ -702,6 +777,52 @@ esac
           run.stdout[-300:])
     shutil.rmtree(work, ignore_errors=True)
     env_text = env_text_all
+    # the backup key (ADR 0044 §2.5): only when named, a new identity, the former one kept in <file>.previous
+    keys = Path(tempfile.mkdtemp(prefix="rotate-key-test-"))
+    key = keys / "resolver-backup.key"
+    subprocess.run(["age-keygen", "-o", str(key)], capture_output=True)
+    key.chmod(0o600)
+    former = key.read_text()
+    former_public = subprocess.run(["age-keygen", "-y", str(key)], capture_output=True, text=True).stdout.strip()
+    sealed = keys / "older.archive.gz.age"
+    subprocess.run(["age", "-r", former_public, "-o", str(sealed)], input=b"OLDER-ARCHIVE", capture_output=True)
+    run, new, backups, calls, given, work = rotate([], key_file=key)
+    check(run.returncode == 0 and key.read_text() == former and not Path(f"{key}.previous").exists(),
+          "rotation: the backup key is not rotated unless named", run.stdout[-200:])
+    shutil.rmtree(work, ignore_errors=True)
+    run, new, backups, calls, given, work = rotate(["backup-key"], key_file=key)
+    previous = Path(f"{key}.previous")
+    public = subprocess.run(["age-keygen", "-y", str(key)], capture_output=True, text=True).stdout.strip()
+    printed = run.stdout + run.stderr
+    check(run.returncode == 0 and key.read_text() != former and public.startswith("age1") and public != former_public
+          and oct(key.stat().st_mode & 0o777) == "0o600" and previous.exists()
+          and oct(previous.stat().st_mode & 0o777) == "0o600" and former in previous.read_text()
+          and new["SESSION_TOKEN"] == old["SESSION_TOKEN"],
+          "rotation: backup-key gives a new key in the same file (mode 600) and appends the former to <file>.previous "
+          "(mode 600), nothing else rotated", (run.returncode, run.stdout[-300:]))
+    check("compose up -d" not in calls and "No service needed recreating" in run.stdout
+          and f"copy the new backup key {key} off this server now" in run.stdout and public in run.stdout
+          and "AGE-SECRET-KEY" not in printed,
+          "rotation: backup-key recreates no service, says to copy the new key off the server, prints the public key "
+          "only", printed[-500:])
+    reopened = subprocess.run(["age", "-d", "-i", str(key), "-i", str(previous), str(sealed)], capture_output=True)
+    check(reopened.stdout == b"OLDER-ARCHIVE"
+          and subprocess.run(["age", "-d", "-i", str(key), str(sealed)], capture_output=True).returncode != 0,
+          "rotation: an archive encrypted before opens with the key file and <file>.previous, not with the new key alone")
+    shutil.rmtree(work, ignore_errors=True)
+    previous.chmod(0o644)     # copied back by hand with another mode
+    run, new, backups, calls, given, work = rotate(["backup-key"], key_file=key)
+    check(run.returncode == 0 and previous.read_text().count("AGE-SECRET-KEY") == 2
+          and oct(previous.stat().st_mode & 0o777) == "0o600",
+          "rotation: a second rotation keeps both former keys in <file>.previous, made mode 600 again",
+          (previous.read_text().count("AGE"), oct(previous.stat().st_mode)))
+    shutil.rmtree(work, ignore_errors=True)
+    run, new, backups, calls, given, work = rotate(["backup-key"], key_file=keys / "absent.key")
+    check(run.returncode == 1 and "SKIPPED backup-key: no backup key in" in run.stdout
+          and not (keys / "absent.key").exists() and "compose up -d" not in calls,
+          "rotation: backup-key without a key file (BACKUP_RECIPIENTS only) skipped, status 1", run.stdout[-300:])
+    shutil.rmtree(work, ignore_errors=True)
+    shutil.rmtree(keys, ignore_errors=True)
     run, new, backups, calls, given, work = rotate(["everything"])
     check(run.returncode == 2 and not backups and new["SESSION_TOKEN"] == old["SESSION_TOKEN"],
           "rotation: an unknown name refused before anything changes", run.stdout[-200:])
@@ -724,6 +845,7 @@ def domains_script_checks() -> None:
     bin_dir.mkdir()
     (work / "scripts" / "templates").mkdir(parents=True)
     shutil.copy(REPO / "scripts" / "templates" / "nginx-site-http.conf", work / "scripts" / "templates")
+    shutil.copy(REPO / "scripts" / "access-log-off.awk", work / "scripts")
     cert = work / "fullchain.pem"
     subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", str(work / "key.pem"),
                     "-out", str(cert), "-days", "30", "-subj", "/CN=id.acme.example"], capture_output=True, check=True)
@@ -742,10 +864,13 @@ def domains_script_checks() -> None:
                   f'case "$*" in *"db.domains.find("*) cat {listing} ;; esac',
         "nginx": f'echo "nginx $*" >> {calls}',
         "systemctl": f'echo "systemctl $*" >> {calls}',
-        # certbot adds the HTTPS server to the site, as the real one does; it fails for the domains not pointing here
+        # certbot adds the HTTPS server to the site, as the real one does, and a server for the redirect to HTTPS
+        # without "access_log off;"; it fails for the domains not pointing here
         "certbot": f'echo "certbot $*" >> {calls}; d=$(echo "$*" | sed -n "s/.*-d \\([^ ]*\\).*/\\1/p"); '
                    f'case $d in id.acme.example) ;; *) exit 1 ;; esac; '
-                   f'echo "    ssl_certificate {cert};" >> {available}/gs1resolver-domain-$d',
+                   f'echo "    ssl_certificate {cert};" >> {available}/gs1resolver-domain-$d; '
+                   f'printf "server {{\\n    listen 80;\\n    server_name %s;\\n    return 404; # managed by Certbot\\n}}\\n" '
+                   f'"$d" >> {available}/gs1resolver-domain-$d',
     }
     for name, body in stand_ins.items():
         (bin_dir / name).write_text("#!/bin/bash\n" + body + "\n")
@@ -784,6 +909,13 @@ def domains_script_checks() -> None:
           "custom domains: apply writes a site from the installer's template and enables it", (result.stdout, text[:300]))
     check(re.search(r"server_name id\.acme\.example;\n(?:\s*#[^\n]*\n)*\s*access_log off;", text),
           "custom domains: the site keeps no access log (ADR 0043)", text[:400])
+    after_certbot = log[log.find("certbot --nginx -d id.acme.example"):]
+    check(text.count("server_name id.acme.example;") == 2 and text.count("access_log off;") == 2
+          and "    server_name id.acme.example;\n    access_log off;\n    return 404; # managed by Certbot" in text
+          and "id.acme.example: the site keeps no access log now (ADR 0043)" in result.stdout
+          and "nginx -t" in after_certbot and "systemctl reload nginx" in after_certbot,
+          "custom domains: the server Certbot adds for the redirect to HTTPS gets access_log off after the run's "
+          "certificates, nginx tested and reloaded (ADR 0043)", (text[-300:], result.stdout[-400:], after_certbot[-300:]))
     check("certbot --nginx -d id.acme.example --non-interactive --agree-tos -m ops@example.org" in log
           and "certbot --nginx -d shop.beta.example" in log and "nginx -t" in log and "systemctl reload nginx" in log,
           "custom domains: nginx checked and reloaded, Certbot asked for each certificate", log[-600:])
@@ -867,6 +999,7 @@ def domain_rule_checks() -> None:
     for folder in (bin_dir, available, enabled, work / "scripts" / "templates"):
         folder.mkdir(parents=True)
     shutil.copy(REPO / "scripts" / "templates" / "nginx-site-http.conf", work / "scripts" / "templates")
+    shutil.copy(REPO / "scripts" / "access-log-off.awk", work / "scripts")
     stand_ins = {
         "docker": f'case "$*" in *"db.domains.find("*) cat {listing} ;; esac',
         "nginx": f'echo "nginx $*" >> {calls}; [ ! -e {nginx_fails} ]',
@@ -912,13 +1045,18 @@ def domain_rule_checks() -> None:
     listing.write_text("id.acme.example\t0\t0\t\t0\n")
     result, log = run("apply")
     text_rule = rule_text()
-    check(text_rule.count("location ") == 4
+    check(text_rule.count("location ") == 7
           and "location = /portal { return 302 https://resolver.example.org/portal/; }" in text_rule
           and "location ^~ /portal/ { return 302 https://resolver.example.org$request_uri; }" in text_rule
           and "location ^~ /api { return 404; }" in text_rule and "location ^~ /swaggerui { return 404; }" in text_rule
           and "adr/0045" in text_rule,
           "domain rule: the portal's addresses redirected to https://FQDN (lower case), /api and /swaggerui refused, the "
           "prefixes of the installation's proxy", text_rule)
+    check("location = / { return 302 https://resolver.example.org/; }" in text_rule
+          and "location = /home { return 302 https://resolver.example.org/home/; }" in text_rule
+          and "location ^~ /home/ { return 302 https://resolver.example.org$request_uri; }" in text_rule,
+          "domain rule: the home page (the root, /home and /home/...) redirected to https://FQDN (ADR 0045 §2.8)",
+          text_rule)
     new = site("id.acme.example").read_text() if site("id.acme.example").exists() else ""
     check(before_each_location(new) and "server_name id.acme.example;" in new,
           "domain rule: a new organisation's site includes the rule before its location", new[-500:])
@@ -926,6 +1064,12 @@ def domain_rule_checks() -> None:
           "domain rule: the first rule tested by nginx and loaded", (result.stdout[-300:], log))
     installer = (REPO / "scripts" / "templates" / "nginx-site-http.conf").read_text() \
         + (REPO / "scripts" / "templates" / "nginx-site-https.conf").read_text()
+    unchanged = [name for name in ("nginx-site-http.conf", "nginx-site-https.conf")
+                 if subprocess.run(["awk", "-f", str(REPO / "scripts" / "access-log-off.awk"),
+                                    str(REPO / "scripts" / "templates" / name)], capture_output=True,
+                                   text=True).stdout != (REPO / "scripts" / "templates" / name).read_text()]
+    check(not unchanged, "access log: the installer's templates already carry access_log off in every server (the awk "
+          "program leaves them as they are)", unchanged)
     check("gs1resolver-domain-paths" not in installer and "/portal" not in installer,
           "domain rule: the installation's own name keeps the portal (the installer's templates do not include the rule)")
 
@@ -944,21 +1088,40 @@ def domain_rule_checks() -> None:
     check("old.example: the site still serves the portal and the data entry API (run apply)" in result.stdout
           and "id.acme.example: the site still serves" not in result.stdout,
           "domain rule: list names a site written before the rule", result.stdout)
+    check("old.example: the site still keeps an access log with each client's address (run apply)" in result.stdout
+          and "id.acme.example: the site still keeps" not in result.stdout,
+          "access log: list names a site with a server that keeps nginx's access log (ADR 0043)", result.stdout)
     result, log = run("apply")
     migrated = site("old.example").read_text()
+    without_log = old.replace("    server_name old.example;\n    ssl_certificate",
+                              "    server_name old.example;\n    access_log off;\n    ssl_certificate")
     check(before_each_location(migrated) and migrated.count(include) == 2
-          and migrated.replace(include + "\n\n    ", "") == old,
+          and migrated.replace(include + "\n\n    ", "") == without_log,
           "domain rule: a site written before gets the include before each of its locations, nothing else changed",
           migrated)
+    check(migrated.count("access_log off;") == 2 and without_log != old
+          and migrated.count("access_log off;") == migrated.count("server_name old.example;"),
+          "access log: the server without 'access_log off;' gets it right after its server_name, the other server's "
+          "line left where it was (ADR 0043)", migrated)
     check("old.example: only the resolver answers on this domain now" in result.stdout
+          and "old.example: the site keeps no access log now (ADR 0043)" in result.stdout
           and "systemctl reload nginx" in log and "nginx -t" in log,
           "domain rule: the change said, nginx tested and reloaded", (result.stdout, log))
+    handmade = site("handmade.example").read_text()
     check("WARNING: the site of handmade.example has no 'location /'" in result.stdout
-          and site("handmade.example").read_text().count("include") == 0,
+          and handmade.count("include") == 0,
           "domain rule: a site without 'location /' reported and left alone", result.stdout)
+    check(handmade == "server {\n    listen 80;\n    server_name handmade.example;\n    access_log off;\n"
+                      "    return 404;\n}\n"
+          and "handmade.example: the site keeps no access log now" in result.stdout,
+          "access log: a site written by hand, without the rule, still gets access_log off (ADR 0043)", handmade)
     result, log = run("apply")
-    check(site("old.example").read_text() == migrated and "reload" not in log and "only the resolver" not in result.stdout,
+    check(site("old.example").read_text() == migrated and "reload" not in log and "only the resolver" not in result.stdout
+          and "no access log now" not in result.stdout,
           "domain rule: a second run adds nothing and reloads nothing", (result.stdout, log))
+    result, _ = run("list")
+    check("still keeps an access log" not in result.stdout,
+          "access log: list names no site once every server has access_log off", result.stdout)
 
     # nginx refusing the migrated sites: each put back byte for byte, the run failing
     refused = old.replace("old.example", "refused.example")
@@ -967,10 +1130,34 @@ def domain_rule_checks() -> None:
     result, log = run("apply")
     nginx_fails.unlink()
     check(site("refused.example").read_text() == refused and result.returncode == 1
-          and "ERROR: nginx rejected the sites with the resolver-only rule; put back as they were: refused.example"
-          in result.stdout and "reload" not in log,
+          and "ERROR: nginx rejected the sites changed for the resolver-only rule or without an access log; put back "
+              "as they were: refused.example" in result.stdout and "reload" not in log,
           "domain rule: a site nginx refuses with the rule is put back as it was, the run fails", (result.stdout, log))
     site("refused.example").unlink()
+
+    # a site changed for its access log alone, which nginx refuses: put back byte for byte, the run failing
+    quiet = (f"server {{\n    listen 80;\n    server_name quiet.example;\n\n    {include}\n\n    location / {{\n"
+             f"        proxy_pass http://127.0.0.1:{stub_port};\n    }}\n}}\n")
+    site("quiet.example").write_text(quiet)
+    nginx_fails.touch()
+    result, log = run("apply")
+    nginx_fails.unlink()
+    check(site("quiet.example").read_text() == quiet and result.returncode == 1
+          and "put back as they were: quiet.example" in result.stdout and "reload" not in log
+          and "no access log now" not in result.stdout,
+          "access log: a site nginx refuses with access_log off is put back as it was, the run fails (ADR 0043)",
+          (result.stdout, log))
+    # the program that adds the line missing: no site emptied or changed, a warning
+    awk_file = work / "scripts" / "access-log-off.awk"
+    awk_file.rename(work / "scripts" / "away.awk")
+    result, log = run("apply")
+    (work / "scripts" / "away.awk").rename(awk_file)
+    check(site("quiet.example").read_text() == quiet
+          and f"WARNING: could not read the site {site('quiet.example')} for its access log" in result.stdout
+          and "reload" not in log,
+          "access log: a site the awk program cannot read is never replaced (no empty site), with a warning",
+          (result.stdout, log))
+    site("quiet.example").unlink()
 
     # the portal's address: PORTAL_ORIGIN, then RESOLVER_PUBLIC_URL; a value that is not an origin never reaches nginx
     dotenv.write_text("CERTBOT_EMAIL=ops@example.org\nFQDN=resolver.example.org\n"
@@ -982,12 +1169,19 @@ def domain_rule_checks() -> None:
     run("apply")
     check("return 302 https://portal.example.org$request_uri;" in rule_text(),
           "domain rule: PORTAL_ORIGIN first, as the portal reads it", rule_text())
-    dotenv.write_text("CERTBOT_EMAIL=ops@example.org\nPORTAL_ORIGIN=https://x.example/; return 302 https://evil\n")
+    check("location = / { return 302 http://localhost:8080/; }" in rule_text(),
+          "domain rule: the home page goes to the resolver's address (RESOLVER_PUBLIC_URL), never PORTAL_ORIGIN",
+          rule_text())
+    dotenv.write_text("CERTBOT_EMAIL=ops@example.org\nPORTAL_ORIGIN=https://x.example/; return 302 https://evil\n"
+                      "RESOLVER_PUBLIC_URL=https://y.example/; return 302 https://evil2\n")
     result, _ = run("apply")
     check("evil" not in rule_text() and "location ^~ /portal/ { return 404; }" in rule_text()
           and "WARNING" in result.stderr,
           "domain rule: an address that is not an origin refuses the portal instead, with a warning",
           (rule_text(), result.stderr))
+    check("location = /" not in rule_text().replace("location = /portal", "") and "/home" not in rule_text(),
+          "domain rule: without the installation's address (RESOLVER_PUBLIC_URL not an origin, no FQDN) the home page "
+          "is passed on as before", rule_text())
 
     # through a real nginx: what each path of an organisation's domain reaches
     dotenv.write_text("CERTBOT_EMAIL=ops@example.org\nFQDN=resolver.example.org\n")
@@ -1059,14 +1253,20 @@ def domain_rule_checks() -> None:
         check(set(refused_paths.values()) == {404} and not seen,
               "domain rule (real nginx): the data entry API and its Swagger UI refused with 404, never passed on",
               refused_paths)
+        home = {path: ask(path) for path in ("/", "/?x=1", "/home", "/home/home.js")}
+        check(home == {"/": (302, "https://resolver.example.org/"), "/?x=1": (302, "https://resolver.example.org/"),
+                       "/home": (302, "https://resolver.example.org/home/"),
+                       "/home/home.js": (302, "https://resolver.example.org/home/home.js")} and not seen,
+              "domain rule (real nginx): the home page sent to the installation's name, never passed on (ADR 0045 §2.8)",
+              home)
         passed = {}
         for path in ("/01/09506000134352", "/gs1/01/09506000134352/10/ABC%2F1?linkType=all", "/.well-known/gs1resolver",
-                     "/", "/home/home.js", "/portalx/01/09506000134352"):
+                     "/homes/01/09506000134352", "/portalx/01/09506000134352"):
             status, _ = ask(path)
             passed[path] = (status, list(seen))
         check(all(status == 200 and seen_paths == [path] for path, (status, seen_paths) in passed.items()),
-              "domain rule (real nginx): codes (with a stem and %2F), the description file and the home page passed on "
-              "unchanged", passed)
+              "domain rule (real nginx): codes (with a stem and %2F) and the description file passed on unchanged",
+              passed)
     finally:
         proc.terminate()
         try:
@@ -1113,6 +1313,94 @@ def logging_checks() -> None:
                   f"…those of an optional profile too ({len(names)} services in the file)", names)
         check(proxy.get("PROXY_ACCESS_LOG", None) == ("off" if lines else ""),
               f"the proxy is given PROXY_ACCESS_LOG ({proxy.get('PROXY_ACCESS_LOG')!r})")
+
+
+def log_trim_checks() -> None:
+    """The containers' output kept no longer than LOG_MAX_DAYS days (ADR 0043 §2.6, finding F-025's residual (3)):
+    scripts/resolver-log-trim.sh with a stand-in "docker" naming two containers and their json-file logs. A file whose
+    first line is older than the limit is removed (rotated) or emptied (current); younger files, another driver's
+    container and an empty file are left; LOG_MAX_DAYS from .env, 0 off, a wrong value 14 with a warning."""
+    script = REPO / "scripts" / "resolver-log-trim.sh"
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        repo, logs, bin_dir = work / "repo", work / "logs", work / "bin"
+        for folder in (repo, logs, bin_dir):
+            folder.mkdir()
+        (bin_dir / "docker").write_text(f"""#!/bin/sh
+case "$1 $2" in
+  "compose ps") printf 'aaa\\nbbb\\nccc\\n' ;;
+  "inspect --format")
+    case "$4" in
+      aaa) echo "/resolver-web-1 {logs}/aaa.log" ;;
+      bbb) echo "/portal-service-1 {logs}/bbb.log" ;;
+      ccc) echo "/database-server " ;;
+    esac ;;
+esac
+""")
+        (bin_dir / "docker").chmod(0o755)
+
+        def line(days_ago: float) -> str:
+            stamp = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() - days_ago * 86400))
+            return json.dumps({"log": "x\n", "stream": "stdout", "time": stamp + ".123456789Z"},
+                              separators=(",", ":")) + "\n"      # as Docker writes it
+
+        def lay_out() -> None:
+            for f in logs.iterdir():
+                f.unlink()
+            (logs / "aaa.log").write_text(line(20) + line(1))      # current, its first line 20 days old
+            (logs / "aaa.log.1").write_text(line(30) + line(25))   # rotated, old
+            (logs / "aaa.log.2").write_text(line(40))              # rotated, older
+            (logs / "bbb.log").write_text(line(3) + line(0))       # current, young
+            (logs / "bbb.log.1").write_text(line(10) + line(5))    # rotated, young enough
+            (logs / "bbb.log.notes").write_text(line(90))          # not one of Docker's files
+
+        def run(env_file: str | None = None, **extra) -> subprocess.CompletedProcess:
+            if env_file is None:
+                (repo / ".env").unlink(missing_ok=True)
+            else:
+                (repo / ".env").write_text(env_file)
+            env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "RESOLVER_DIR": str(repo), **extra}
+            return subprocess.run(["bash", str(script)], env=env, capture_output=True, text=True, timeout=30)
+
+        def left() -> list[str]:
+            return sorted(f.name for f in logs.iterdir())
+
+        lay_out()
+        done = run()
+        check(done.returncode == 0 and left() == ["aaa.log", "bbb.log", "bbb.log.1", "bbb.log.notes"]
+              and (logs / "aaa.log").stat().st_size == 0,
+              "log trim (default 14 days): files whose first line is older are removed (rotated) or emptied "
+              "(current); younger ones, another driver's container and files that are not Docker's left",
+              (done.returncode, left(), done.stdout, done.stderr[-300:]))
+        check("resolver-web-1: aaa.log.1 removed (lines older than 14 days)" in done.stdout
+              and "resolver-web-1: aaa.log.2 removed" in done.stdout
+              and "resolver-web-1: current output emptied" in done.stdout and "portal-service-1" not in done.stdout,
+              "…one line per file changed, naming the container", done.stdout)
+        again = run()
+        check(again.returncode == 0 and again.stdout == "" and left() == ["aaa.log", "bbb.log", "bbb.log.1", "bbb.log.notes"],
+              "…a second run changes nothing and says nothing (an empty file is left)", again.stdout)
+        lay_out()
+        done = run("LOG_MAX_DAYS='7'\n")
+        check(left() == ["aaa.log", "bbb.log", "bbb.log.notes"] and (logs / "bbb.log").stat().st_size > 0,
+              "…LOG_MAX_DAYS=7 in .env: a rotated file whose first line is 10 days old goes too, a current one of 3 days "
+              "stays", (left(), done.stdout))
+        lay_out()
+        done = run(None, LOG_MAX_DAYS="4")
+        check(left() == ["aaa.log", "bbb.log", "bbb.log.notes"] and (logs / "bbb.log").stat().st_size > 0,
+              "…LOG_MAX_DAYS from the environment when .env does not set it", (left(), done.stdout))
+        lay_out()
+        done = run("LOG_MAX_DAYS=0\n")
+        check(done.returncode == 0 and done.stdout == "" and len(left()) == 6 and (logs / "aaa.log").stat().st_size > 0,
+              "…LOG_MAX_DAYS=0: off, nothing removed (bounded by size only)", (left(), done.stdout))
+        lay_out()
+        done = run("LOG_MAX_DAYS=two weeks\n")
+        check("LOG_MAX_DAYS: 'twoweeks' is not a number of days; 14 used" in done.stdout
+              and left() == ["aaa.log", "bbb.log", "bbb.log.1", "bbb.log.notes"],
+              "…a value that is not a number of days: a warning, and 14 days", (left(), done.stdout))
+        cron = (REPO / "scripts" / "resolver-log-trim.cron").read_text()
+        check(re.search(r"^40 3 \* \* \* root REPOSITORY/scripts/resolver-log-trim\.sh >> /var/log/resolver-log-trim\.log 2>&1$",
+                        cron, re.M) and os.access(script, os.X_OK),
+              "…run daily at 03:40 by its cron file, which the installer installs (the script executable)")
 
 
 ENGINE_SERVICES = ("web-service", "data-entry-service", "portal-service", "portal-worker", "portal-db-init")
@@ -1504,6 +1792,61 @@ def example_secrets_checks() -> None:
     shutil.rmtree(portal_env["PORTAL_CONFIG_DIR"], ignore_errors=True)
 
 
+def host_limits_checks() -> None:
+    """scripts/templates/nginx-limits.conf (Documentation/adr/0063-host-nginx-limits.md) through a real nginx: accepted in
+    an http block like Debian's and Ubuntu's (which set keepalive_timeout) with the installer's site, and a client over
+    the rate answered 429."""
+    nginx = shutil.which("nginx") or ("/usr/sbin/nginx" if Path("/usr/sbin/nginx").exists() else "")
+    if not nginx:
+        check(False, "host limits: nginx is needed for the real nginx's checks")
+        return
+    template = (REPO / "scripts" / "templates" / "nginx-limits.conf").read_text()
+    work = Path(tempfile.mkdtemp(prefix="host-limits-"))
+    port = free_port()
+
+    def conf(rate: int, burst: int, site: str) -> Path:
+        limits = template.replace("@DATE@", "now").replace("@CONNECTIONS@", "200").replace("@RATE@", str(rate)) \
+            .replace("@BURST@", str(burst))
+        (work / "limits.conf").write_text(limits)
+        (work / "site.conf").write_text(site)
+        main_conf = work / "nginx.conf"
+        main_conf.write_text(f"pid {work}/nginx.pid;\nerror_log {work}/error.log;\nevents {{}}\nhttp {{\n"
+                             f"    access_log off;\n    keepalive_timeout 65;\n    include {work}/limits.conf;\n"
+                             f"    include {work}/site.conf;\n}}\n")
+        return main_conf
+
+    site = (REPO / "scripts" / "templates" / "nginx-site-http.conf").read_text() \
+        .replace("@FQDN@", "id.example.org").replace("@PROXY_PORT@", "9").replace("@DATE@", "now") \
+        .replace("listen 80;", f"listen 127.0.0.1:{port};").replace("listen [::]:80;", "")
+    tested = subprocess.run([nginx, "-t", "-p", str(work), "-c", str(conf(200, 400, site))], capture_output=True, text=True)
+    check(tested.returncode == 0, "host limits: nginx accepts them beside the installer's site, in an http block that "
+          "sets keepalive_timeout as Debian's and Ubuntu's does (ADR 0063)", tested.stderr[-400:])
+    # a file, not "return": return answers before the phase where nginx applies limits (proxy_pass, as on the host,
+    # comes after it)
+    (work / "ok.txt").write_text("ok")
+    os.chmod(work, 0o755)                              # nginx's workers may run as another user (as root: nobody)
+    os.chmod(work / "ok.txt", 0o644)
+    quiet = f"server {{\n    listen 127.0.0.1:{port};\n    root {work};\n}}\n"
+    started = subprocess.run([nginx, "-p", str(work), "-c", str(conf(1, 2, quiet))], capture_output=True, text=True)
+    statuses = []
+    try:
+        if started.returncode == 0:
+            time.sleep(0.3)
+            for _ in range(8):
+                try:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/ok.txt", timeout=5) as answer:
+                        statuses.append(answer.status)
+                except urllib.error.HTTPError as exc:
+                    statuses.append(exc.code)
+    finally:
+        subprocess.run([nginx, "-p", str(work), "-c", str(work / "nginx.conf"), "-s", "stop"], capture_output=True)
+        time.sleep(0.2)
+        shutil.rmtree(work, ignore_errors=True)
+    check(statuses[:3] == [200, 200, 200] and 429 in statuses[3:],
+          "host limits: one address over the rate (here 1 a second, a burst of 2) answered 429 by the host's nginx",
+          (started.stderr[-300:], statuses))
+
+
 def main() -> int:
     if not COMPOSE or not Path(COMPOSE).exists():
         print("FAIL COMPOSE_BIN is not set to a Docker Compose v2 binary")
@@ -1520,6 +1863,7 @@ def main() -> int:
     domain_rule_checks()
     release_checks()
     logging_checks()
+    log_trim_checks()
     proxy_checks()
     no_db = "mongodb://127.0.0.1:9/?serverSelectionTimeoutMS=300"
     server_checks("web-service", REPO / "web_server" / "Dockerfile", REPO / "web_server" / "src",
@@ -1548,6 +1892,7 @@ def main() -> int:
     shutil.rmtree(portal_tree, ignore_errors=True)
     secret_key_checks()
     example_secrets_checks()
+    host_limits_checks()
     failed = [label for ok, label in results if not ok]
     print(f"\n{len(results) - len(failed)}/{len(results)} checks passed")
     return 1 if failed else 0

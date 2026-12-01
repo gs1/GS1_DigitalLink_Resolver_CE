@@ -36,7 +36,9 @@
 #   WEB_SERVICE_REPLICAS, DATA_ENTRY_SERVICE_REPLICAS, PORTAL_SERVICE_REPLICAS, PORTAL_WORKER_REPLICAS
 #   (containers of each service, 1–20; not asked: default 1, or the value in the existing .env),
 #   PORTAL_MAIL_HOST (the portal's e-mail relay; empty or "off": no e-mail), PORTAL_MAIL_SECURITY
-#   (starttls | tls), PORTAL_MAIL_PORT, PORTAL_MAIL_USERNAME, PORTAL_MAIL_PASSWORD, PORTAL_MAIL_FROM
+#   (starttls | tls), PORTAL_MAIL_PORT, PORTAL_MAIL_USERNAME, PORTAL_MAIL_PASSWORD, PORTAL_MAIL_FROM,
+#   PORTAL_ORIGIN (https://<name>: the portal on a host name of its own, added to the site and the certificate;
+#   not asked: empty, or the value in the existing .env; Documentation/adr/0057-portal-own-host-name.md)
 # =================================================================================================
 set -Eeuo pipefail
 umask 077
@@ -55,11 +57,14 @@ REPLICA_KEYS="WEB_SERVICE_REPLICAS DATA_ENTRY_SERVICE_REPLICAS PORTAL_SERVICE_RE
 LOG_FILE="${INSTALL_LOG_FILE:-/var/log/gs1-resolver-install.log}"
 NGINX_AVAILABLE="${INSTALL_NGINX_AVAILABLE:-/etc/nginx/sites-available}"
 NGINX_ENABLED="${INSTALL_NGINX_ENABLED:-/etc/nginx/sites-enabled}"
+# the host nginx's limits for every site, included in its http block by Debian's and Ubuntu's nginx.conf (ADR 0063)
+NGINX_LIMITS="${INSTALL_NGINX_LIMITS:-/etc/nginx/conf.d/gs1resolver-limits.conf}"
 CRON_FILE="${INSTALL_CRON_FILE:-/etc/cron.d/resolver-backup}"
 BACKUP_KEY_FILE="${INSTALL_BACKUP_KEY_FILE:-/etc/resolver-backup.key}"   # unless .env names another (ADR 0044)
 BACKUP_KEY_SHOWN=""
 GEOIP_CRON_FILE="${INSTALL_GEOIP_CRON_FILE:-/etc/cron.d/resolver-geoip}"
 DOMAINS_CRON_FILE="${INSTALL_DOMAINS_CRON_FILE:-/etc/cron.d/resolver-domains}"
+LOGS_CRON_FILE="${INSTALL_LOGS_CRON_FILE:-/etc/cron.d/resolver-logs}"   # the containers' output by age (ADR 0043 §2.6)
 SITE_NAME="gs1resolver"
 HEALTH_TIMEOUT="${INSTALL_HEALTH_TIMEOUT:-240}"
 CHECK_CODE="${INSTALL_CHECK_CODE:-/01/09506000134352}"   # a GS1 Digital Link path for the final check of a scan
@@ -201,7 +206,7 @@ valid_bind_address() {
   [[ $1 == 0.0.0.0 || $1 == 127.0.0.1 || $1 =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || { warn "Enter an IPv4 address such as 127.0.0.1 or 0.0.0.0."; return 1; }
 }
 valid_replicas() {
-  [[ $1 =~ ^[1-9][0-9]?$ ]] && (( $1 <= MAX_REPLICAS )) || { warn "Enter a number of replicas from 1 to $MAX_REPLICAS."; return 1; }
+  { [[ $1 =~ ^[1-9][0-9]?$ ]] && (( $1 <= MAX_REPLICAS )); } || { warn "Enter a number of replicas from 1 to $MAX_REPLICAS."; return 1; }
 }
 valid_yes_no() { [[ $1 == yes || $1 == no ]] || { warn "Answer yes or no."; return 1; }; }
 valid_time_zone() { [[ $1 =~ ^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+){0,2}$ ]]; }
@@ -223,7 +228,7 @@ valid_mail_host() {
 valid_mail_security() {
   [[ $1 == starttls || $1 == tls || $1 == none ]] || { warn "Choose starttls (port 587) or tls (port 465)."; return 1; }
 }
-valid_port() { [[ $1 =~ ^[1-9][0-9]{0,4}$ ]] && (( $1 <= 65535 )) || { warn "Enter a port number such as 587."; return 1; }; }
+valid_port() { { [[ $1 =~ ^[1-9][0-9]{0,4}$ ]] && (( $1 <= 65535 )); } || { warn "Enter a port number such as 587."; return 1; }; }
 valid_mail_from() {
   local re='^([^<>]*<)?[^@[:space:]<>]+@[^@[:space:]<>]+\.[^@[:space:]<>]+>?$'
   [[ $1 =~ $re ]] || { warn "Enter an address, or a name and an address: Resolver <noreply@example.org>."; return 1; }
@@ -241,7 +246,7 @@ MANAGED_KEYS=" MONGO_INITDB_ROOT_USERNAME MONGO_INITDB_ROOT_PASSWORD MONGO_URI S
   PORTAL_ADMIN_PASSWORD PORTAL_DB_PASSWORD RESOLVER_DB_PASSWORD DATA_ENTRY_DB_PASSWORD PORTAL_SECRET_KEY PORTAL_JOURNAL_KEY PORTAL_DATA_KEY PROXY_BIND_ADDRESS DATABASE_BIND_ADDRESS TLS_MODE
   CERTBOT_EMAIL TLS_CERT_FILE TLS_KEY_FILE WEB_SERVICE_REPLICAS DATA_ENTRY_SERVICE_REPLICAS
   PORTAL_SERVICE_REPLICAS PORTAL_WORKER_REPLICAS PORTAL_MAIL_HOST PORTAL_MAIL_PORT PORTAL_MAIL_SECURITY
-  PORTAL_MAIL_USERNAME PORTAL_MAIL_PASSWORD PORTAL_MAIL_FROM PORTAL_TIME_ZONE "
+  PORTAL_MAIL_USERNAME PORTAL_MAIL_PASSWORD PORTAL_MAIL_FROM PORTAL_TIME_ZONE PORTAL_ORIGIN "
 
 # Reads KEY=VALUE lines of an existing .env (quotes removed) into EXISTING.
 load_existing_env() {
@@ -292,6 +297,10 @@ write_env() {
     env_line RESOLVER_CONTACT_POSTCODE "$RESOLVER_CONTACT_POSTCODE"
     env_line RESOLVER_CONTACT_COUNTRY "$RESOLVER_CONTACT_COUNTRY"
     env_line RESOLVER_CONTACT_TELEPHONE "$RESOLVER_CONTACT_TELEPHONE"
+    if [[ -n ${PORTAL_ORIGIN-} ]]; then
+      printf '# The portal on a host name of its own (Documentation/adr/0057-portal-own-host-name.md)\n'
+      env_line PORTAL_ORIGIN "$PORTAL_ORIGIN"
+    fi
     printf '\n# Portal: first user, created only while the portal has no users.\n'
     printf '# The installer clears the password once the user exists.\n'
     env_line PORTAL_ADMIN_USERNAME "$PORTAL_ADMIN_USERNAME"
@@ -327,6 +336,7 @@ write_env() {
     local key header=0 managed
     # One space between the names: a name at the end of a line of MANAGED_KEYS is followed by a line break, and
     # was copied again below with its old value (the last line of .env wins).
+    # shellcheck disable=SC2086  # split on purpose: MANAGED_KEYS is a list of names, one per word
     managed=" $(printf '%s ' $MANAGED_KEYS)"
     for key in "${EXISTING_ORDER[@]}"; do
       [[ $managed == *" $key "* ]] && continue
@@ -413,7 +423,9 @@ render_template() {
   local template=$1 target=$2 drop_ipv6=()
   # "listen [::]:…" fails where the kernel has IPv6 disabled; keep those lines only when it is available.
   [[ -e /proc/net/if_inet6 ]] || drop_ipv6=(-e '/listen \[::\]/d')
-  sed -e "s|@FQDN@|$FQDN|g" -e "s|@DATE@|$(date -Is)|g" -e "s|@PROXY_PORT@|$PROXY_PORT|g" \
+  # the portal's own name, when it has one (ADR 0057), served by the same site
+  sed -e "s|server_name @FQDN@;|server_name @FQDN@${PORTAL_HOST:+ $PORTAL_HOST};|" \
+      -e "s|@FQDN@|$FQDN|g" -e "s|@DATE@|$(date -Is)|g" -e "s|@PROXY_PORT@|$PROXY_PORT|g" \
       -e "s|@CERT_FILE@|${TLS_CERT_FILE-}|g" -e "s|@KEY_FILE@|${TLS_KEY_FILE-}|g" "${drop_ipv6[@]}" \
       "$TEMPLATE_DIR/$template" > "$target"
   chmod 644 "$target"
@@ -457,28 +469,117 @@ check_host_nginx() {
   esac
 }
 
+# The names the host's site serves: the resolver's, and the portal's when it has one of its own (ADR 0057)
+site_names() { printf '%s' "$FQDN${PORTAL_HOST:+ $PORTAL_HOST}"; }
+
+# The portal's own host name from PORTAL_ORIGIN (Documentation/adr/0057-portal-own-host-name.md): empty when the setting
+# is empty or names the resolver's own address; the name when it is https://<another name>; anything else stops the
+# installer, since the proxy would keep the portal on every name while the portal refuses writes outside that address.
+portal_host() {
+  local origin=${PORTAL_ORIGIN-} host
+  origin=${origin%/}
+  [[ -n $origin ]] || return 0
+  { [[ $origin =~ ^[Hh][Tt][Tt][Pp][Ss]://([^/:]+)$ ]] && host=${BASH_REMATCH[1],,} && valid_fqdn "$host" >/dev/null 2>&1; } \
+    || die "PORTAL_ORIGIN: invalid value '$PORTAL_ORIGIN' (https:// and a host name, e.g. https://portal.example.org; empty: the portal on $FQDN)."
+  [[ $host == "${FQDN,,}" ]] || printf '%s' "$host"
+}
+
+# The portal's health through the installation's proxy on this machine, on the portal's own name when it has one
+# (ADR 0057: on any other name the proxy redirects the portal's addresses there)
+portal_health() {
+  local host=()
+  [[ -n ${PORTAL_HOST-} ]] && host=(-H "Host: $PORTAL_HOST")
+  curl -fsS --max-time 5 "${host[@]}" "http://127.0.0.1:$PROXY_PORT/portal/healthz" 2>/dev/null
+}
+
 site_has_certificate() {
   [[ -f $NGINX_AVAILABLE/$SITE_NAME ]] && grep -q "ssl_certificate" "$NGINX_AVAILABLE/$SITE_NAME"
 }
 
+# The site with "access_log off;" in each server block that lacks it (scripts/access-log-off.awk; ADR 0043): printed
+# to stdout; the same text as the site when every server already has it.
+site_without_access_log() { awk -f "$REPO_DIR/scripts/access-log-off.awk" "$1"; }
+
+# Each server of the site without nginx's access log (the server Certbot adds for the redirect to HTTPS, and sites
+# written before ADR 0043, keep one with each client's address and query string). nginx tests the result; a refused
+# site is put back byte for byte, and the operator told. 0 unless it was refused.
+turn_off_access_log() {
+  local site=$NGINX_AVAILABLE/$SITE_NAME saved
+  [[ -f $site ]] || return 0
+  saved="$(mktemp)"
+  if ! site_without_access_log "$site" > "$saved" || [[ ! -s $saved ]]; then
+    rm -f "$saved"
+    warn "Could not read the site $site for its access log (scripts/access-log-off.awk); left as it was."
+    return 1
+  fi
+  if cmp -s "$saved" "$site"; then rm -f "$saved"; return 0; fi
+  cp -p "$site" "$saved.old"
+  cat "$saved" > "$site"
+  rm -f "$saved"
+  if run nginx -t; then
+    rm -f "$saved.old"
+    run systemctl reload nginx
+    ok "nginx site $SITE_NAME: none of its servers keeps an access log now (ADR 0043)."
+    return 0
+  fi
+  cp -p "$saved.old" "$site"
+  rm -f "$saved.old"
+  warn "The site keeps an access log with each client's address and query string, and nginx refused it with"
+  warn "'access_log off;' in each server, so it was put back as it was. Correct what 'sudo nginx -t' reports, then run"
+  warn "the installer again: it turns the log off (ADR 0043)."
+  return 1
+}
+
+# whole_number NAME DEFAULT: the setting's value when it is a whole number from 0 to 100000, else the default (warned)
+whole_number() {
+  local value=${!1-}
+  [[ -z $value ]] && { echo "$2"; return; }
+  if [[ $value =~ ^[0-9]+$ ]] && (( value <= 100000 )); then echo $((10#$value)); return; fi
+  warn "$1=$value is not a whole number from 0 to 100000: $2 applies." >&2
+  echo "$2"
+}
+
+# The host nginx's limits per client address for every site it serves (ADR 0063): connections, requests a second (a
+# burst of twice as many) and the time a slow client may take; 0 leaves a limit out. Returns 0 when the file changed.
+write_nginx_limits() {
+  local connections rate drop=() draft
+  preset HOST_NGINX_LIMIT_CONNECTIONS; preset HOST_NGINX_LIMIT_RATE    # the environment, else the existing .env
+  connections=$(whole_number HOST_NGINX_LIMIT_CONNECTIONS 200)
+  rate=$(whole_number HOST_NGINX_LIMIT_RATE 200)
+  (( connections == 0 )) && drop+=(-e '/^limit_conn/d')
+  (( rate == 0 )) && drop+=(-e '/^limit_req/d')
+  draft=$(mktemp)
+  sed -e "s|@DATE@|$(date -Is)|g" -e "s|@CONNECTIONS@|$connections|g" -e "s|@RATE@|$rate|g" \
+      -e "s|@BURST@|$((rate * 2))|g" "${drop[@]}" "$TEMPLATE_DIR/nginx-limits.conf" > "$draft"
+  if [[ -f $NGINX_LIMITS ]] && diff -q <(grep -v '^# Written by' "$NGINX_LIMITS") <(grep -v '^# Written by' "$draft") >/dev/null; then
+    rm -f "$draft"; return 1
+  fi
+  mkdir -p "$(dirname "$NGINX_LIMITS")"
+  install -m 644 "$draft" "$NGINX_LIMITS"; rm -f "$draft"
+  ok "nginx limits per address: $( (( connections )) && echo "$connections connections" || echo "no connection limit"), $( (( rate )) && echo "$rate requests a second" || echo "no request limit") ($NGINX_LIMITS)"
+  return 0
+}
+
 configure_nginx() {
   local site=$NGINX_AVAILABLE/$SITE_NAME template
-  if [[ $TLS_MODE == letsencrypt ]] && site_has_certificate && grep -q "server_name $FQDN;" "$site"; then
-    ok "nginx site $SITE_NAME already serves $FQDN with a certificate: kept as it is."
+  if [[ $TLS_MODE == letsencrypt ]] && site_has_certificate && grep -q "server_name $(site_names);" "$site"; then
+    ok "nginx site $SITE_NAME already serves $(site_names) with a certificate: kept as it is."
+    if write_nginx_limits; then
+      run nginx -t || die "nginx rejected the configuration; see $LOG_FILE."
+      run systemctl reload nginx
+    fi
     if grep -Eq '^[[:space:]]*(listen[^;#]*[[:space:]]http2|http2[[:space:]]+on)' "$site"; then
       warn "The site serves HTTP/2, where nginx's most serious flaws of November 2026 lie; the installer's sites no longer do."
       warn "To turn it off: sudo sed -i -E 's/(listen[^;]*) http2/\\1/' $site && sudo nginx -t && sudo systemctl reload nginx"
     fi
-    if (( $(grep -Ec '^[[:space:]]*server_name[[:space:]]' "$site") > $(grep -Ec '^[[:space:]]*access_log[[:space:]]+off;' "$site") )); then
-      warn "The site keeps an access log with each client's address and query string; the installer's sites keep none (ADR 0043)."
-      warn "To turn it off: sudo sed -i -E -e '/^[[:space:]]*access_log[[:space:]]+off;/d' -e 's/^([[:space:]]*server_name[^;]*;)/\\1\\n    access_log off;/' $site && sudo nginx -t && sudo systemctl reload nginx"
-    fi
+    turn_off_access_log || true
     return
   fi
   if [[ -f $site ]]; then
     cp -p "$site" "$site.bak-$(date +%Y%m%d%H%M%S)"
     info "Previous site kept as $site.bak-…"
   fi
+  write_nginx_limits || true
   template=nginx-site-http.conf
   [[ $TLS_MODE == certificate ]] && template=nginx-site-https.conf
   mkdir -p "$NGINX_AVAILABLE" "$NGINX_ENABLED"
@@ -493,13 +594,19 @@ configure_nginx() {
 }
 
 obtain_certificate() {
-  if site_has_certificate; then ok "Certificate already configured for $FQDN."; return; fi
-  info "Requesting a Let's Encrypt certificate for $FQDN (the domain must point to this server and"
+  if site_has_certificate; then ok "Certificate already configured for $(site_names)."; return; fi
+  info "Requesting a Let's Encrypt certificate for $(site_names) (each name must point to this server and"
   info "port 80 must be reachable from the Internet)…"
-  run certbot --nginx -d "$FQDN" --non-interactive --agree-tos -m "$CERTBOT_EMAIL" \
+  # one certificate for both names when the portal has its own (ADR 0057); --expand: a certificate of the resolver's
+  # name alone, from an earlier run, gains the portal's
+  local portal=()
+  [[ -n ${PORTAL_HOST-} ]] && portal=(-d "$PORTAL_HOST" --expand)
+  run certbot --nginx -d "$FQDN" "${portal[@]}" --non-interactive --agree-tos -m "$CERTBOT_EMAIL" \
       --redirect --keep-until-expiring \
     || die "Certbot could not obtain the certificate. Check DNS and port 80, then run the installer again."
   ok "Certificate installed; renewal is automatic (certbot timer)."
+  # the server Certbot adds for the redirect to HTTPS has no "access_log off;"
+  turn_off_access_log || true
 }
 
 open_firewall() {
@@ -550,7 +657,7 @@ collect_settings() {
   for var in FQDN TLS_MODE CERTBOT_EMAIL TLS_CERT_FILE TLS_KEY_FILE PROXY_BIND_ADDRESS RESOLVER_ORG_NAME \
              RESOLVER_ORG_URL RESOLVER_CONTACT_STREET RESOLVER_CONTACT_LOCALITY RESOLVER_CONTACT_REGION \
              RESOLVER_CONTACT_POSTCODE RESOLVER_CONTACT_COUNTRY RESOLVER_CONTACT_TELEPHONE PORTAL_ADMIN_USERNAME \
-             PORTAL_MAIL_HOST PORTAL_MAIL_PORT PORTAL_MAIL_SECURITY PORTAL_MAIL_USERNAME PORTAL_MAIL_FROM; do
+             PORTAL_MAIL_HOST PORTAL_MAIL_PORT PORTAL_MAIL_SECURITY PORTAL_MAIL_USERNAME PORTAL_MAIL_FROM PORTAL_ORIGIN; do
     preset "$var"
   done
   # The development default of .env.example is not a real domain.
@@ -570,6 +677,8 @@ collect_settings() {
 
   printf '\n    %sResolver address%s\n' "$C_BOLD" "$C_OFF"
   ask FQDN "Domain name of the resolver (e.g. id.example.org)" "" valid_fqdn
+  # the portal's own host name: not asked (ADR 0057)
+  PORTAL_HOST=$(portal_host) || exit 1
 
   printf '\n    %sHTTPS%s\n' "$C_DIM" "$C_OFF"
   info "letsencrypt  nginx on this server with a free Let's Encrypt certificate (recommended)"
@@ -755,6 +864,7 @@ secrets() {
 summary_before() {
   printf '\n    %sSummary%s\n' "$C_BOLD" "$C_OFF"
   printf '      Resolver         https://%s\n' "$FQDN"
+  [[ -z ${PORTAL_HOST-} ]] || printf '      Portal           https://%s/portal/ (a host name of its own)\n' "$PORTAL_HOST"
   printf '      HTTPS            %s\n' "$TLS_MODE"
   printf '      Port %s        published on %s\n' "$PROXY_PORT" "$PROXY_BIND_ADDRESS"
   printf '      Operator         %s\n' "$RESOLVER_ORG_NAME"
@@ -824,7 +934,7 @@ start_services() {
   run compose up -d --build --remove-orphans
   info "Waiting for the resolver and the portal to answer…"
   local waited=0 answer="" proxy_restarted=0
-  until answer=$(curl -fsS --max-time 5 "http://127.0.0.1:$PROXY_PORT/portal/healthz" 2>/dev/null) \
+  until answer=$(portal_health) \
         && [[ $answer == *'"portal":"ok"'* && $answer == *'"resolver":"ok"'* ]]; do
     (( waited >= HEALTH_TIMEOUT )) && die "The services did not become healthy in ${HEALTH_TIMEOUT}s. See: docker compose logs"
     if (( waited >= PROXY_RESTART_AFTER && ! proxy_restarted )); then
@@ -846,7 +956,7 @@ start_services() {
       break
     fi
     sleep 5; worker_waited=$(( worker_waited + 5 ))
-    answer=$(curl -fsS --max-time 5 "http://127.0.0.1:$PROXY_PORT/portal/healthz" 2>/dev/null || true)
+    answer=$(portal_health || true)
   done
   [[ $answer == *'"worker":"ok"'* ]] && ok "Job worker running"
   if (( ! PORTAL_HAS_USERS )) && [[ -n $PORTAL_ADMIN_PASSWORD ]]; then
@@ -864,7 +974,7 @@ start_services() {
 }
 
 configure_https() {
-  [[ $TLS_MODE == external ]] && { step "HTTPS"; info "Left to the external proxy: forward https://$FQDN to this server's port $PROXY_PORT."; return; }
+  [[ $TLS_MODE == external ]] && { step "HTTPS"; info "Left to the external proxy: forward https://$FQDN${PORTAL_HOST:+ and https://$PORTAL_HOST} to this server's port $PROXY_PORT, with the name each request was made on."; return; }
   step "HTTPS"
   local others
   others=$(ss -H -ltnp '( sport = :80 or sport = :443 )' 2>/dev/null | grep -v '"nginx"' || true)
@@ -934,6 +1044,23 @@ schedule_geoip() {
   fi
 }
 
+# The containers' output kept no longer than LOG_MAX_DAYS days (Documentation/adr/0043-access-logs.md §2.6): Docker
+# bounds it by size only. Scheduled on every installation; LOG_MAX_DAYS=0 in .env turns it off.
+schedule_logs() {
+  chmod 755 "$REPO_DIR/scripts/resolver-log-trim.sh"
+  umask 022
+  sed "s|REPOSITORY|$REPO_DIR|" "$REPO_DIR/scripts/resolver-log-trim.cron" > "$LOGS_CRON_FILE"
+  chmod 644 "$LOGS_CRON_FILE"
+  umask 077
+  local days
+  days=$(existing LOG_MAX_DAYS)
+  if [[ ${days:-14} == 0 ]]; then
+    ok "The containers' output bounded by size only (LOG_MAX_DAYS=0); the daily check scheduled at 03:40"
+  else
+    ok "The containers' output kept at most ${days:-14} days (LOG_MAX_DAYS); checked daily at 03:40, log /var/log/resolver-log-trim.log"
+  fi
+}
+
 # The organisations' own domains (Documentation/adr/0009-tenant-domains.md, section 7): every 5 minutes, a site and a
 # certificate for each domain verified in the portal. Only where this installer set up Let's Encrypt: the script needs
 # the host's nginx, Certbot and CERTBOT_EMAIL.
@@ -970,18 +1097,23 @@ final_checks() {
     307|300|200|404) ok "$base$CHECK_CODE → $code (a scan reaches the resolver and its database)" ;;
     *) warn "$base$CHECK_CODE → ${code:-no answer}: a scan does not reach the resolver (see: docker compose logs web-service)" ;;
   esac
-  if curl -fsS --max-time 10 "$base/portal/healthz" 2>/dev/null | grep -q '"resolver":"ok"'; then
-    ok "$base/portal/ answers and reaches the data entry API"
+  # on the portal's own name when it has one (ADR 0057); behind an external proxy, through the port with that name
+  local portal_url=$base host_header=()
+  if [[ -n ${PORTAL_HOST-} ]]; then
+    if [[ $TLS_MODE == external ]]; then host_header=(-H "Host: $PORTAL_HOST"); else portal_url="https://$PORTAL_HOST"; fi
+  fi
+  if curl -fsS --max-time 10 "${host_header[@]}" "$portal_url/portal/healthz" 2>/dev/null | grep -q '"resolver":"ok"'; then
+    ok "$portal_url/portal/ answers and reaches the data entry API"
   else
-    warn "$base/portal/healthz did not answer as expected"
+    warn "$portal_url/portal/healthz did not answer as expected"
   fi
 }
 
 summary_after() {
   step "Done"
   printf '      Home page        https://%s/\n' "$FQDN"
-  printf '      Portal           https://%s/portal/\n' "$FQDN"
-  printf '      Tenant API       https://%s/portal/api/v1  (API keys: created in the portal)\n' "$FQDN"
+  printf '      Portal           https://%s/portal/\n' "${PORTAL_HOST:-$FQDN}"
+  printf '      Tenant API       https://%s/portal/api/v1  (API keys: created in the portal)\n' "${PORTAL_HOST:-$FQDN}"
   if grep -q '^DATA_ENTRY_API_ALLOW=..*' "$ENV_FILE" 2>/dev/null; then
     printf '      Data entry API   https://%s/api/docs  (token: SESSION_TOKEN; open to DATA_ENTRY_API_ALLOW in %s)\n' "$FQDN" "$ENV_FILE"
   else
@@ -1021,6 +1153,7 @@ main() {
   start_services
   configure_https
   schedule_backup
+  schedule_logs
   schedule_geoip
   schedule_domains
   final_checks

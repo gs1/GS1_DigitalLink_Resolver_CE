@@ -12,12 +12,14 @@ import unicodedata
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
+import domains
 import gs1
 import store
 
 SETTING = "targets.hosts"
 TENANT_FIELD = "targetHosts"
-MAX_HOSTS = 50
+# hosts a list may hold (ADR 0037 §2.4): PORTAL_TARGET_HOSTS_MAX, 1 to 1000, 50 when empty
+MAX_HOSTS = domains.whole_setting("PORTAL_TARGET_HOSTS_MAX", 50, 1, 1000)
 MAX_HOST = 253
 
 

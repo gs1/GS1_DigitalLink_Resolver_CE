@@ -15,21 +15,25 @@
 #   sudo bash upgrade-from-official.sh
 #
 # Steps: (1) checks — an official installation, no uncommitted changes to the official files, the database answers
-# with the credentials it was created with; (2) a full backup of the database (mongodump, gzip) in BACKUP_DIR, and the
-# number of records per collection; (3) the official containers stopped (the database volume is kept); (4) the
+# with the credentials it was created with; (2) a full backup of the database (mongodump, gzip) in BACKUP_DIR, encrypted
+# with age to the backup key (BACKUP_KEY_FILE, /etc/resolver-backup.key, made when there is none, age installed when
+# missing: Documentation/adr/0044-encrypted-backups-and-sealed-secrets.md §2.5), and the number of records per
+# collection; (3) the official containers stopped (the database volume is kept); (4) the
 # GS1 Digital Link Resolver Suite's branch fetched and checked out in the same folder (the official branch stays, for a rollback);
 # (5) the database credentials and the data entry API token written into .env so that the installer keeps them;
 # (6) scripts/install.sh, which builds and starts every service, the portal included; (7) the records counted again
 # and compared. Rollback instructions are printed at the end and kept in the log.
 #
 # Settings (environment): UPGRADE_REPOSITORY (the GS1 Digital Link Resolver Suite's git address), UPGRADE_BRANCH (master),
-# UPGRADE_REMOTE (expansion), BACKUP_DIR (/var/backups/resolver), INSTALL_ARGS (passed to scripts/install.sh).
+# UPGRADE_REMOTE (expansion), BACKUP_DIR (/var/backups/resolver), BACKUP_KEY_FILE (/etc/resolver-backup.key; the
+# installer and the daily backups use the same key), INSTALL_ARGS (passed to scripts/install.sh).
 set -euo pipefail
 
 UPGRADE_REPOSITORY="${UPGRADE_REPOSITORY:-https://github.com/gs1/GS1_DigitalLink_Resolver_CE.git}"
 UPGRADE_BRANCH="${UPGRADE_BRANCH:-master}"
 UPGRADE_REMOTE="${UPGRADE_REMOTE:-expansion}"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/resolver}"
+BACKUP_KEY_FILE="${BACKUP_KEY_FILE:-/etc/resolver-backup.key}"
 INSTALL_ARGS="${INSTALL_ARGS:-}"
 LOG_FILE="${UPGRADE_LOG:-/var/log/gs1-resolver-upgrade.log}"
 RECORDS_DB="resolver_ce"
@@ -40,7 +44,7 @@ for arg in "$@"; do
   case $arg in
     --check) CHECK_ONLY=1 ;;
     --yes) ASSUME_YES=1 ;;
-    -h|--help) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,/^set -euo pipefail/p' "$0" | sed -e '$d' -e 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $arg (see --help)"; exit 2 ;;
   esac
 done
@@ -69,7 +73,7 @@ git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "this folder is not a
 if grep -q 'portal-service' docker-compose.yml; then
   die "this folder already runs the GS1 Digital Link Resolver Suite: update it with 'git pull' and 'sudo scripts/install.sh'."
 fi
-grep -q 'database-service' docker-compose.yml && grep -q 'resolver-database-volume' docker-compose.yml \
+{ grep -q 'database-service' docker-compose.yml && grep -q 'resolver-database-volume' docker-compose.yml; } \
   || die "docker-compose.yml is not the official GS1 Resolver CE v3's (database-service, resolver-database-volume)."
 changed="$(git status --porcelain --untracked-files=no)"
 if [[ -n $changed ]]; then
@@ -118,11 +122,28 @@ confirm "Back up the database and upgrade this installation to the GS1 Digital L
 
 # ------------------------------------------------------------------------------------------------ 2. backup
 step "2. Backup"
+# encrypted as the daily backups are (ADR 0044): age installed when missing, the backup key made when there is none
+if ! command -v age >/dev/null 2>&1 || ! command -v age-keygen >/dev/null 2>&1; then
+  say "Installing age, which encrypts the backups…"
+  { apt-get install -y age || { apt-get update && apt-get install -y age; }; } >> "$LOG_FILE" 2>&1 || true
+  { command -v age >/dev/null 2>&1 && command -v age-keygen >/dev/null 2>&1; } \
+    || die "age could not be installed (sudo apt-get install age); nothing was changed."
+fi
+if [[ ! -e $BACKUP_KEY_FILE ]]; then
+  mkdir -p "$(dirname "$BACKUP_KEY_FILE")"
+  (umask 077 && age-keygen -o "$BACKUP_KEY_FILE" 2>/dev/null) \
+    || die "the backup key $BACKUP_KEY_FILE could not be created; nothing was changed."
+  chmod 600 "$BACKUP_KEY_FILE"
+  say "NOTICE: a backup key was created in $BACKUP_KEY_FILE: keep a copy of it off this server (a password manager);"
+  say "        without it no backup can be restored. The installer and the daily backups use the same key."
+fi
+recipient="$(age-keygen -y "$BACKUP_KEY_FILE" 2>/dev/null)" \
+  || die "the backup key $BACKUP_KEY_FILE cannot be read; nothing was changed."
 mkdir -p "$BACKUP_DIR"
-archive="$BACKUP_DIR/pre-upgrade-$(date '+%Y-%m-%d_%H%M%S').archive.gz"
+archive="$BACKUP_DIR/pre-upgrade-$(date '+%Y-%m-%d_%H%M%S').archive.gz.age"
 docker compose exec -T -e U="$mongo_user" -e P="$mongo_password" database-service \
-  sh -c 'mongodump -u "$U" -p "$P" --authenticationDatabase admin --archive --gzip --quiet' > "$archive" \
-  || { rm -f "$archive"; die "mongodump failed; nothing was changed."; }
+  sh -c 'mongodump -u "$U" -p "$P" --authenticationDatabase admin --archive --gzip --quiet' | age -r "$recipient" > "$archive" \
+  || { rm -f "$archive"; die "mongodump or age failed; nothing was changed."; }
 [[ -s $archive ]] || { rm -f "$archive"; die "the backup is empty; nothing was changed."; }
 chmod 600 "$archive"
 say "Backup: $archive ($(du -h "$archive" | cut -f1))"
@@ -138,7 +159,7 @@ rollback() {
   say "  git switch $official_ref    # commit $official_commit"
   say "  docker compose down --remove-orphans && docker compose up -d --build"
   say "and, only if its records are not as they were, restore the backup into the running database:"
-  say "  docker compose exec -T database-service sh -c 'mongorestore -u \"\$MONGO_INITDB_ROOT_USERNAME\" -p \"\$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --archive --gzip --drop' < $archive"
+  say "  age -d -i $BACKUP_KEY_FILE $archive | docker compose exec -T database-service sh -c 'mongorestore -u \"\$MONGO_INITDB_ROOT_USERNAME\" -p \"\$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --archive --gzip --drop'"
 }
 trap 'say "The upgrade stopped before the end."; rollback' ERR
 
@@ -180,7 +201,7 @@ say ".env: the database's user and password kept$([[ -n $session_token ]] && ech
 step "6. The installer (scripts/install.sh)"
 say "It asks for the domain, HTTPS, the operator and the portal's first user; the answers of an existing .env are"
 say "offered as defaults. With your own reverse proxy in front, choose the HTTPS mode 'external'."
-# shellcheck disable=SC2086
+# shellcheck disable=SC2086  # INSTALL_ARGS split on purpose: empty for the interactive installer
 bash scripts/install.sh $INSTALL_ARGS
 
 # ------------------------------------------------------------------------------------------------ 7. compare
@@ -206,7 +227,7 @@ fi
 say ""
 say "Upgrade done: the records are all there. Sign in at the portal with the first user the installer created."
 [[ $mongo_password == gs1resolver ]] && say "Recommended: replace the official default database password with scripts/rotate-secrets.sh."
-say "The backup taken before the upgrade: $archive"
+say "The backup taken before the upgrade: $archive (encrypted to the key in $BACKUP_KEY_FILE)"
 rollback
 exit 0
 }

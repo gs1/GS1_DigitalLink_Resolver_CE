@@ -22,7 +22,7 @@ check() { if eval "$2"; then echo "PASS $1"; PASS=$((PASS+1)); else echo "FAIL $
 
 # ------------------------------------------------------------------------------ sandbox
 new_sandbox() {
-  SB=$(mktemp -d /tmp/install-test.XXXXXX); LAST_SB=$SB
+  SB=$(mktemp -d /tmp/install-test.XXXXXX)
   mkdir -p "$SB/repo" "$SB/bin" "$SB/state" "$SB/nginx/sites-available" "$SB/nginx/sites-enabled"
   (cd "$REPO" && git ls-files -co --exclude-standard -z | xargs -0 cp --parents -t "$SB/repo" 2>/dev/null)
   cp -r "$REPO/scripts" "$SB/repo/"            # includes files not yet committed
@@ -55,6 +55,9 @@ EOF
 echo "certbot \$*" >> $s/calls
 printf '    ssl_certificate /etc/letsencrypt/live/x/fullchain.pem; # managed by Certbot\n' >> $SB/nginx/sites-available/gs1resolver.certbot-marker
 echo "# ssl_certificate added by certbot" >> $SB/nginx/sites-available/gs1resolver
+# ... and its server for the redirect to HTTPS (every name given with -d), without "access_log off;"
+names=\$(printf '%s\n' "\$*" | grep -o -- '-d [^ ]*' | cut -c4- | paste -sd ' ')
+printf 'server {\n    if (\$host = %s) { return 301 https://\$host\$request_uri; } # managed by Certbot\n    listen 80;\n    server_name %s;\n    return 404; # managed by Certbot\n}\n' "\$3" "\$names" >> $SB/nginx/sites-available/gs1resolver
 EOF
   # nginx -t against a minimal main configuration that includes the rendered sites
   cat > "$SB/nginx/nginx.conf" <<EOF
@@ -72,6 +75,7 @@ EOF
   cat > "$b/curl" <<'EOF'
 #!/bin/bash
 args="$*"
+echo "curl $args" >> STATE/curl-calls
 case $args in
   *healthz*) [[ -e STATE/proxy-stale ]] && exit 22
              if [[ -e STATE/worker-down ]]; then echo '{"portal":"ok","resolver":"ok","worker":"unavailable"}'
@@ -110,13 +114,14 @@ EOF
 }
 
 run_installer() {   # extra environment as arguments; answers (if any) on stdin
-  # INSTALLER_ARGS is split on purpose: " " means "no arguments" (interactive mode).
-  # shellcheck disable=SC2086
+  # shellcheck disable=SC2086  # INSTALLER_ARGS is split on purpose: " " means "no arguments" (interactive mode)
   env -i PATH="$SB/bin:/usr/sbin:/usr/bin:/sbin:/bin" HOME=/root TERM=dumb \
     INSTALL_LOG_FILE="$SB/state/install.log" INSTALL_NGINX_AVAILABLE="$SB/nginx/sites-available" \
     INSTALL_NGINX_ENABLED="$SB/nginx/sites-enabled" INSTALL_CRON_FILE="$SB/state/cron" \
+    INSTALL_NGINX_LIMITS="$SB/nginx/conf.d/gs1resolver-limits.conf" \
     INSTALL_BACKUP_KEY_FILE="$SB/state/keys/backup.key" \
     INSTALL_GEOIP_CRON_FILE="$SB/state/geoip-cron" INSTALL_DOMAINS_CRON_FILE="$SB/state/domains-cron" \
+    INSTALL_LOGS_CRON_FILE="$SB/state/logs-cron" \
     INSTALL_OS_CODENAME=noble INSTALL_HEALTH_TIMEOUT=30 INSTALL_PROXY_RESTART_AFTER=5 INSTALL_WORKER_TIMEOUT=5 INSTALL_DOCKER_GROUP_USER= "$@" \
     bash "$SB/repo/scripts/install.sh" ${INSTALLER_ARGS:---non-interactive} > "$SB/state/out" 2>&1
 }
@@ -154,8 +159,12 @@ check "A: certbot called for the domain" "grep -q 'certbot --nginx -d id.example
 check "A: nginx and certbot packages requested" "grep -q 'apt-get install -y.*certbot python3-certbot-nginx' $SB/state/calls"
 check "A: the host's nginx installed or updated even when already there (ADR 0042)" "dpkg -s nginx >/dev/null 2>&1 && grep -q '^apt-get install -y nginx certbot python3-certbot-nginx' $SB/state/calls && grep -q '^apt-get update' $SB/state/calls"
 check "A: a fixed nginx package reported as carrying the November 2026 fixes" "grep -q 'nginx 1.24.0-2ubuntu7.20 carries the security fixes of November 2026' $SB/state/out && ! grep -q 'predates the security fixes' $SB/state/out"
+LIMITS_FILE=$SB/nginx/conf.d/gs1resolver-limits.conf
+check "A: the host nginx's limits for every site written (ADR 0063): 200 connections and 200 requests a second per address, a burst of 400, slow clients' times, 429" "grep -q '^limit_conn gs1resolver_conn 200;' $LIMITS_FILE && grep -q 'zone=gs1resolver_req:10m rate=200r/s;' $LIMITS_FILE && grep -q '^limit_req zone=gs1resolver_req burst=400 nodelay;' $LIMITS_FILE && grep -q '^client_header_timeout 10s;' $LIMITS_FILE && grep -q '^limit_req_status 429;' $LIMITS_FILE && ! grep -q 'keepalive_timeout' $LIMITS_FILE && ! grep -q '@' $LIMITS_FILE"
+check "A: ... written before nginx -t" "grep -q 'nginx limits per address: 200 connections, 200 requests a second' $SB/state/out"
 check "A: the site served over HTTP/1.1 only (no http2)" "! grep -q http2 $SB/nginx/sites-available/gs1resolver"
-check "A: the site keeps no access log (ADR 0043)" "[[ \$(grep -c 'access_log off;' $SB/nginx/sites-available/gs1resolver) == \$(grep -c '^ *server_name ' $SB/nginx/sites-available/gs1resolver) ]] && grep -q 'server_name id.example.org;' $SB/nginx/sites-available/gs1resolver"
+check "A: the site keeps no access log, the server Certbot adds for the redirect included (ADR 0043)" "[[ \$(grep -c 'access_log off;' $SB/nginx/sites-available/gs1resolver) == 2 && \$(grep -c '^ *server_name ' $SB/nginx/sites-available/gs1resolver) == 2 ]] && grep -A1 'server_name id.example.org;' $SB/nginx/sites-available/gs1resolver | tail -n 1 | grep -q '^    access_log off;\$' && grep -q 'managed by Certbot' $SB/nginx/sites-available/gs1resolver"
+check "A: ... said, after Certbot, tested and reloaded" "grep -q 'nginx site gs1resolver: none of its servers keeps an access log now (ADR 0043)' $SB/state/out && [[ \$(sed -n '/^certbot/,\$p' $SB/state/calls | grep -c -e '^nginx -t' -e 'systemctl reload nginx') -ge 2 ]]"
 check "A: one replica of each service written to .env" "[[ \$(envval WEB_SERVICE_REPLICAS)\$(envval DATA_ENTRY_SERVICE_REPLICAS)\$(envval PORTAL_SERVICE_REPLICAS)\$(envval PORTAL_WORKER_REPLICAS) == 1111 ]]"
 check "A: Compose reads the replica counts" "[[ \$(compose_cfg | grep -c 'replicas: 1') == 4 ]]"
 check "A: replicas in the summary" "grep -q 'Replicas *resolver 1, data entry API 1, portal 1, job worker 1' $SB/state/out"
@@ -164,6 +173,7 @@ check "A: time zone of the daily request counts written (the server's, else UTC)
 check "A: a scan through the proxy checked at the end (404: not registered, but the resolver answered)" "grep -q 'https://id.example.org/01/09506000134352 → 404 (a scan reaches the resolver' $SB/state/out"
 check "A: the portal checked through HTTPS at the end" "grep -q 'https://id.example.org/portal/ answers' $SB/state/out"
 check "A: backup cron points at the repository" "grep -q \"root $SB/repo/scripts/resolver-backup.sh\" $SB/state/cron"
+check "A: the containers' output by age: a daily run from the repository, mode 644, 14 days said" "grep -q \"^40 3 \\* \\* \\* root $SB/repo/scripts/resolver-log-trim.sh\" $SB/state/logs-cron && [[ \$(stat -c %a $SB/state/logs-cron) == 644 ]] && grep -q 'kept at most 14 days (LOG_MAX_DAYS)' $SB/state/out"
 check "A: the GeoIP database's monthly update scheduled from the repository" "grep -q \"root $SB/repo/scripts/geoip-update.sh\" $SB/state/geoip-cron && [[ \$(stat -c %a $SB/state/geoip-cron) == 644 ]]"
 check "A: its first download tried at once; a failure only a warning" "grep -q 'The GeoIP database was not downloaded' $SB/state/out && grep -q 'not downloaded' $SB/state/install.log"
 check "A: scan locations in the summary" "grep -q 'Scan locations *yes' $SB/state/out"
@@ -180,9 +190,11 @@ A_DATA_KEY=$(envval PORTAL_DATA_KEY); A_BACKUP_KEY=$(sha256sum < "$SB/state/keys
 echo "--- B. second run on the same installation"
 printf '1.24.0-2ubuntu7.19' > "$SB/state/nginx-version"
 printf 'server {\n    listen 443 ssl http2;\n    listen [::]:443 ssl http2;\n    server_name id.example.org;\n}\n' >> "$SB/nginx/sites-available/gs1resolver"
+cp -p "$SB/nginx/sites-available/gs1resolver" "$SB/state/b-site"
 echo "PORTAL_SESSION_IDLE_MINUTES='20'" >> "$SB/repo/.env"
 sed -i "s/^WEB_SERVICE_REPLICAS=.*/WEB_SERVICE_REPLICAS='2'/" "$SB/repo/.env"
 : > "$SB/state/calls"
+# shellcheck disable=SC2016  # a password with a literal $1, kept as written
 run_installer FQDN=id.example.org CERTBOT_EMAIL=ops@example.org PORTAL_WORKER_REPLICAS=3 PORTAL_TIME_ZONE=America/Sao_Paulo \
   PORTAL_MAIL_HOST=smtp.example.org \
   PORTAL_MAIL_USERNAME=portal@example.org PORTAL_MAIL_PASSWORD='relay pass phrase $1' \
@@ -212,11 +224,8 @@ B_SED=$(grep -o "sed -i -E '[^']*'" "$SB/state/out" | head -n 1)
 cp "$SB/nginx/sites-available/gs1resolver" "$SB/state/h2-site"
 eval "$B_SED $SB/state/h2-site"
 check "B: ... and that command leaves the listen lines without http2, the rest unchanged" "[[ -n \"$B_SED\" ]] && ! grep -q http2 $SB/state/h2-site && [[ \$(grep -c 'listen 443 ssl;' $SB/state/h2-site) == 1 ]] && diff <(grep -v listen $SB/state/h2-site) <(grep -v listen $SB/nginx/sites-available/gs1resolver) >/dev/null"
-check "B: a kept site with a server that keeps an access log: warned, with the command that turns it off" "grep -q 'The site keeps an access log' $SB/state/out && grep -q \"To turn it off: sudo sed -i -E -e '/\" $SB/state/out"
-B_LOG_SED=$(grep "The site keeps an access log" -A1 "$SB/state/out" | grep -o "sed -i -E -e '[^']*' -e '[^']*'" | head -n 1)
-cp "$SB/nginx/sites-available/gs1resolver" "$SB/state/log-site"
-eval "$B_LOG_SED $SB/state/log-site"
-check "B: ... and that command gives each server one access_log off, the rest unchanged" "[[ -n \"$B_LOG_SED\" ]] && [[ \$(grep -c 'access_log off;' $SB/state/log-site) == 2 ]] && [[ \$(grep -A1 'server_name' $SB/state/log-site | grep -c 'access_log off;') == 2 ]] && diff <(grep -v access_log $SB/state/log-site) <(grep -v access_log $SB/nginx/sites-available/gs1resolver) >/dev/null"
+check "B: a kept site with a server that keeps an access log, which nginx refuses with access_log off (no certificate for its 443 server): put back byte for byte, the operator told" "cmp -s $SB/state/b-site $SB/nginx/sites-available/gs1resolver && grep -q 'The site keeps an access log' $SB/state/out && grep -q 'so it was put back as it was' $SB/state/out && ! grep -q 'none of its servers keeps an access log now' $SB/state/out && ! grep -q 'systemctl reload nginx' $SB/state/calls"
+check "B: ... and the run goes on (exit status 0 above, the summary printed)" "grep -q 'E-mail relay' $SB/state/out"
 
 # ------------------------------------------------------------------------------ C. server migrated by hand
 echo "--- C. existing .env written by hand (double quotes, percent-encoded URI), volumes present"
@@ -242,6 +251,7 @@ server {
     location / { proxy_pass http://127.0.0.1:8080; }
 }
 EOF
+cp -p "$SB/nginx/sites-available/gs1resolver" "$SB/state/c-site"
 run_installer TLS_MODE=letsencrypt CERTBOT_EMAIL=ops@example.org; rc=$?
 check "C: exit status 0" "[[ $rc == 0 ]]"
 check "C: percent-encoded MONGO_URI kept as is" "[[ \$(envval MONGO_URI) == 'mongodb://resolveradmin:p%40ss%3Aw0rd%21xyz@database-service:27017' ]]"
@@ -250,7 +260,9 @@ check "C: an installation from before the portal's database gets its password an
 check "C: an installation from before ADR 0030 gets the services' database passwords, the example one replaced" "[[ \$(envval RESOLVER_DB_PASSWORD) =~ ^[0-9a-f]{48}$ && \$(envval DATA_ENTRY_DB_PASSWORD) =~ ^[0-9a-f]{48}$ ]]"
 check "C: quoted values read correctly" "[[ \$(envval RESOLVER_CONTACT_STREET) == 'Av. Exemplo, 328 - Pinheiros' ]]"
 check "C: existing certificate site kept" "grep -q snakeoil $SB/nginx/sites-available/gs1resolver && ! grep -q '^certbot' $SB/state/calls"
+check "C: ... the host nginx's limits added beside it, then tested and reloaded (ADR 0063)" "[[ -f $SB/nginx/conf.d/gs1resolver-limits.conf ]] && grep -q '^nginx -t' $SB/state/calls && grep -q 'systemctl reload nginx' $SB/state/calls"
 check "C: BACKUP_RECIPIENTS in .env: no backup key made on the server, the recipients kept" "[[ ! -e $SB/state/keys/backup.key ]] && grep -q 'Backups encrypted to BACKUP_RECIPIENTS of .env' $SB/state/out && ! grep -q 'Backup key:' $SB/state/out && [[ \$(envval BACKUP_RECIPIENTS) == age1lggyhqrw2nlhcxprm67z43rta597azn8gknawjehu9d9dl0jq3yqqvfafg ]]"
+check "C: a kept site written by hand: access_log off given to each server (one on one line, before its closing brace; one after its opening line), nothing else changed (ADR 0043)" "grep -qF 'server { listen 80; server_name idhml.example.org; return 301 https://\$host\$request_uri; access_log off; }' $SB/nginx/sites-available/gs1resolver && [[ \$(grep -c 'access_log off;' $SB/nginx/sites-available/gs1resolver) == 2 ]] && sed -n 3p $SB/nginx/sites-available/gs1resolver | grep -qx '    access_log off;' && [[ \$(sed -e '/^    access_log off;\$/d' -e 's/ access_log off;//' $SB/nginx/sites-available/gs1resolver | sha256sum) == \$(sha256sum < $SB/state/c-site) ]] && grep -q 'none of its servers keeps an access log now' $SB/state/out"
 check "C: Compose accepts the rewritten .env" "compose_cfg | grep -q 'MONGO_URI: mongodb://resolveradmin:p%40ss'"
 
 # ------------------------------------------------------------------------------ D. own certificate
@@ -376,6 +388,56 @@ check "J: \"off\" switches e-mail off and forgets the credentials" "[[ $rc == 0 
 printf "PORTAL_MAIL_HOST='mailpit'\nPORTAL_MAIL_PORT='1025'\nPORTAL_MAIL_SECURITY='none'\nPORTAL_MAIL_FROM='portal@example.org'\n" >> "$SB/repo/.env"
 run_installer FQDN=id.example.org CERTBOT_EMAIL=ops@example.org; rc=$?
 check "J: a test relay set by hand (mailpit, no encryption) is kept" "[[ $rc == 0 && \$(envval PORTAL_MAIL_HOST) == mailpit && \$(envval PORTAL_MAIL_SECURITY) == none && \$(envval PORTAL_MAIL_PORT) == 1025 ]]"
+
+# ------------------------------------------------------------------------------ M. the portal on its own name
+echo "--- M. the portal on a host name of its own (PORTAL_ORIGIN, ADR 0057)"
+new_sandbox
+run_installer "${BASE[@]}" PORTAL_ORIGIN=https://Portal.Example.org/; rc=$?
+SITE=$SB/nginx/sites-available/gs1resolver
+check "M: exit status 0" "[[ $rc == 0 ]]"
+check "M: PORTAL_ORIGIN written to .env, once" "[[ \$(envval PORTAL_ORIGIN) == https://Portal.Example.org/ && \$(grep -c '^PORTAL_ORIGIN=' $SB/repo/.env) == 1 ]]"
+check "M: the proxy and the portal receive it" "[[ \$(compose_cfg | grep -c 'PORTAL_ORIGIN: https://Portal.Example.org/') -ge 2 ]]"
+check "M: the host's site serves both names (lower case), every server block" "[[ \$(grep -c 'server_name id.example.org portal.example.org;' $SITE) -ge 1 && \$(grep -c 'server_name' $SITE) == \$(grep -c 'server_name id.example.org portal.example.org;' $SITE) ]]"
+check "M: one certificate for both names (--expand)" "grep -q 'certbot --nginx -d id.example.org -d portal.example.org --expand --non-interactive --agree-tos -m ops@example.org --redirect' $SB/state/calls"
+check "M: the services' health asked on the portal's name" "grep -q 'curl -fsS --max-time 5 -H Host: portal.example.org http://127.0.0.1:8080/portal/healthz' $SB/state/curl-calls && ! grep -q 'max-time 5 http://127.0.0.1:8080/portal/healthz' $SB/state/curl-calls"
+check "M: the final check reaches the portal on its name" "grep -q 'https://portal.example.org/portal/ answers' $SB/state/out"
+check "M: the summaries give the portal's and the tenant API's addresses on its name" "grep -q 'Portal           https://portal.example.org/portal/ (a host name of its own)' $SB/state/out && grep -q 'Portal           https://portal.example.org/portal/\$' $SB/state/out && grep -q 'Tenant API       https://portal.example.org/portal/api/v1' $SB/state/out && grep -q 'Home page        https://id.example.org/' $SB/state/out"
+: > "$SB/state/calls"
+run_installer FQDN=id.example.org CERTBOT_EMAIL=ops@example.org; rc=$?
+check "M: a second run keeps it, once, and the site with its certificate" "[[ $rc == 0 && \$(envval PORTAL_ORIGIN) == https://Portal.Example.org/ && \$(grep -c '^PORTAL_ORIGIN=' $SB/repo/.env) == 1 ]] && grep -q 'already serves id.example.org portal.example.org with a certificate: kept' $SB/state/out && ! grep -q '^certbot' $SB/state/calls"
+new_sandbox
+run_installer "${BASE[@]}" PORTAL_ORIGIN=https://ID.example.org; rc=$?
+check "M: PORTAL_ORIGIN naming the resolver's own address: one name, as before" "[[ $rc == 0 ]] && grep -q 'server_name id.example.org;' $SB/nginx/sites-available/gs1resolver && grep -q 'certbot --nginx -d id.example.org --non-interactive' $SB/state/calls && grep -q 'https://id.example.org/portal/ answers' $SB/state/out"
+for bad in http://portal.example.org https://portal.example.org/portal "https://portal.example.org:8443" "portal.example.org" "https://bad_name.example"; do
+  new_sandbox
+  run_installer "${BASE[@]}" PORTAL_ORIGIN="$bad"; rc=$?
+  check "M: PORTAL_ORIGIN '$bad' refused with the reason, nothing written" "[[ $rc != 0 ]] && grep -q \"PORTAL_ORIGIN: invalid value '$bad'\" $SB/state/out && [[ ! -e $SB/repo/.env ]]"
+done
+new_sandbox
+run_installer FQDN=id.example.org TLS_MODE=external PROXY_BIND_ADDRESS=127.0.0.1 RESOLVER_ORG_NAME=Org PORTAL_ORIGIN=https://portal.example.org; rc=$?
+check "M: TLS elsewhere: both names to forward, the portal checked through the port with its name" "[[ $rc == 0 ]] && grep -q 'forward https://id.example.org and https://portal.example.org to this server' $SB/state/out && grep -q 'curl -fsS --max-time 10 -H Host: portal.example.org http://127.0.0.1:8080/portal/healthz' $SB/state/curl-calls"
+
+# ------------------------------------------------------------------------------ N. the host nginx's limits from .env
+echo "--- N. the host nginx's limits from .env (ADR 0063)"
+new_sandbox
+run_installer "${BASE[@]}" HOST_NGINX_LIMIT_CONNECTIONS=0 HOST_NGINX_LIMIT_RATE=50; rc=$?
+N_LIMITS=$SB/nginx/conf.d/gs1resolver-limits.conf
+check "N: HOST_NGINX_LIMIT_CONNECTIONS=0 leaves the connection limit out; HOST_NGINX_LIMIT_RATE=50 with a burst of 100" "[[ $rc == 0 ]] && ! grep -q '^limit_conn' $N_LIMITS && grep -q 'rate=50r/s;' $N_LIMITS && grep -q 'burst=100 nodelay;' $N_LIMITS && grep -q 'no connection limit, 50 requests a second' $SB/state/out"
+printf 'HOST_NGINX_LIMIT_CONNECTIONS=0\nHOST_NGINX_LIMIT_RATE=lots\n' >> "$SB/repo/.env"
+: > "$SB/state/calls"
+run_installer "${BASE[@]}"; rc=$?
+check "N: the values of .env are read: one that is not a whole number gives the default, with a warning; 0 kept" "[[ $rc == 0 ]] && grep -q 'rate=200r/s;' $N_LIMITS && grep -q 'HOST_NGINX_LIMIT_RATE=lots is not a whole number' $SB/state/out && ! grep -q '^limit_conn' $N_LIMITS"
+
+# ------------------------------------------------------------------------------ O. the access log program missing
+echo "--- O. a kept site whose access log cannot be read for (scripts/access-log-off.awk missing; ADR 0043)"
+new_sandbox
+run_installer "${BASE[@]}" >/dev/null; rc=$?
+printf 'server {\n    listen 8081;\n    server_name id.example.org;\n    return 404;\n}\n' >> "$SB/nginx/sites-available/gs1resolver"
+cp -p "$SB/nginx/sites-available/gs1resolver" "$SB/state/o-site"
+rm -f "$SB/repo/scripts/access-log-off.awk"
+: > "$SB/state/calls"
+run_installer "${BASE[@]}"; rc2=$?
+check "O: the site is never replaced (no empty site), a warning, the run goes on" "[[ $rc == 0 && $rc2 == 0 ]] && cmp -s $SB/state/o-site $SB/nginx/sites-available/gs1resolver && grep -q 'Could not read the site' $SB/state/out && ! grep -q 'none of its servers keeps an access log now' $SB/state/out"
 
 # ------------------------------------------------------------------------------ L. the host's nginx versions
 echo "--- L. which nginx packages carry the security fixes of November 2026 (ADR 0042)"

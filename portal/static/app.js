@@ -36,6 +36,7 @@ const state = {
   hasKeyRecord: true,          // whether the key has a record of its own (section 2.5.9)
   keyPromptDone: false,        // the user chose to save without it in this editing session
   pendingUnsaved: false,       // unsaved changes of a record whose identity was then changed
+  revision: null,              // the open record's revision (ADR 0058): sent back with the save and the delete
 };
 
 /* ------------------------------------------------------------------ API */
@@ -47,8 +48,8 @@ class ApiError extends Error {
   }
 }
 
-async function api(method, path, body) {
-  const opts = { method, headers: { Accept: "application/json" }, credentials: "same-origin" };
+async function api(method, path, body, headers = {}) {
+  const opts = { method, headers: { ...headers, Accept: "application/json" }, credentials: "same-origin" };
   if (body !== undefined) {
     opts.headers["Content-Type"] = "application/json";
     opts.body = JSON.stringify(body);
@@ -1433,6 +1434,7 @@ async function openRecord() {
       informativeNote = stored.length ? ["informative.differs", { stored: qualText(stored) }] : ["informative.added", {}];
     }
     state.exists = record.exists;
+    state.revision = record.revision || null;
     resetAttributes();                  // data attributes belong to the code drawn for one item, not the record
     state.sharedDefaultLinkType = record.sharedDefaultLinkType;
     $("#description").value = record.description || "";
@@ -2398,6 +2400,7 @@ function alertText(a) {
     : a.kind === "logspace" && d.percent !== undefined ? t("overview.alert.logspace", { percent: nf(d.percent) })
     : a.kind === "gcptable" && d.days !== undefined ? t("overview.alert.gcptable", { days: d.days })
     : a.kind === "journal" && d.count !== undefined ? t("overview.alert.journal", { count: d.count })
+    : a.kind === "secrets" && d.names?.length ? t("overview.alert.secrets", { names: d.names.join(", ") })
     : t("overview.check." + a.kind);
   const extra = d.error || d.reason || (d.host ? d.host : "") || "";
   return extra ? `${what} · ${extra}` : what;
@@ -2415,7 +2418,7 @@ async function loadAlerts(event) {
   const kinds = $("#alerts-kind");
   if (!kinds.options.length) {
     kinds.replaceChildren(i18nOption("alerts.anyKind", ""),
-                          ...["resolver", "settings", "backup", "certificate", "logspace", "gcptable", "journal", "404"].map(k => i18nOption("alerts.kind." + k, k)));
+                          ...["resolver", "settings", "backup", "certificate", "logspace", "gcptable", "journal", "secrets", "hostname", "404"].map(k => i18nOption("alerts.kind." + k, k)));
   }
   const fromHash = new URLSearchParams(location.hash.split("?")[1] || "").get("tenant");
   if (fromHash !== null && !event) $("#alerts-tenant").value = fromHash;
@@ -2920,6 +2923,77 @@ async function uploadGcp(event) {
   }
 }
 
+/* Records outside the rules (Documentation/adr/0056-records-outside-the-rules.md): anchors and targets the resolver
+   holds that the data entry API now refuses, the whole installation's; the screen shows the counts and the first rows,
+   the files every row. */
+const LEGACY_PROBLEMS = ["anchorShape", "keyValue", "targetNotHttps", "targetHost", "targetForm", "targetNotListed"];
+const LEGACY_COLUMNS = ["problem", "anchor", "qualifiers", "organisation", "linkType", "target"];
+
+function legacyStatus(kind, key, params) {
+  const box = $("#legacy-status");
+  box.hidden = !key;
+  box.className = "status" + (kind ? " is-" + kind : "");
+  if (key) I18N.set(box, key, params);
+}
+
+async function checkLegacy() {
+  const button = $("#legacy-check");
+  button.disabled = true;
+  legacyStatus("", "legacy.checking");
+  try {
+    const data = await api("POST", "legacy-records", { format: "json" });
+    const rows = data.rows || [];
+    legacyStatus(data.total ? "warn" : "ok", data.total ? "legacy.found" : "legacy.none",
+                 { total: nf(data.total), anchors: nf(data.anchors), targets: nf(data.targets) });
+    $("#legacy-body").replaceChildren(...rows.map(r => {
+      const tr = el("tr");
+      tr.append(...LEGACY_COLUMNS.map(c => el("td", c === "problem" || c === "organisation" ? "" : "code",
+                                             c === "problem" ? t("legacy.problem." + r.problem) : r[c] || "")));
+      return tr;
+    }));
+    $("#legacy-table").hidden = !rows.length;
+    $("#legacy-more").hidden = data.total <= rows.length;
+    if (data.total > rows.length) I18N.set($("#legacy-more"), "legacy.more", { shown: nf(rows.length), total: nf(data.total) });
+    $("#legacy-xlsx").hidden = $("#legacy-csv").hidden = !data.total;
+  } catch (e) {
+    legacyStatus("error", e.code, e.params);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function legacyLabels() {
+  const labels = { "legacy.sheet": t("legacy.title") };
+  LEGACY_COLUMNS.forEach(c => { labels["legacy.col." + c] = t("legacy.col." + c); });
+  LEGACY_PROBLEMS.forEach(p => { labels["legacy.problem." + p] = t("legacy.problem." + p); });
+  return labels;
+}
+
+async function exportLegacy(format) {
+  try {
+    const res = await fetch(BASE + "api/legacy-records", {
+      method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ format, labels: legacyLabels() }),
+    });
+    SessionClock.contact();
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      legacyStatus("error", body.code || "error.unexpected", body.params || { status: res.status });
+      return;
+    }
+    const blob = await res.blob();
+    const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "")?.[1] || `records.${format}`;
+    const a = el("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  } catch (e) {
+    legacyStatus("error", "error.unexpected", { status: e.message });
+  }
+}
+
 /* An organisation's prefixes that GS1's list sees otherwise (longer, shorter, not a company prefix, not listed):
    one warning line each; nothing when they agree or without a list. */
 function prefixWarnings(checks) {
@@ -3195,7 +3269,9 @@ async function verifyAudit(event) {
    last 30 days as bars, the latest requests with filters and pages, a CSV export, and for administrators the calls
    of the tenant API, and how long requests are kept (section 8). Nothing here identifies the people who scan: the
    server never stores it; the browser family and the approximate location (city) are derived when a scan arrives. */
-const REQUEST_OUTCOMES = ["redirect", "notFound", "unknown", "noLink", "withheld", "choice", "linkset", "invalid", "error", "compressed",
+// notFound and notServed are filters, not outcomes: the three kinds of 404; a redirect or choice that did not serve the
+// language or market asked (ADR 0028, section 6)
+const REQUEST_OUTCOMES = ["redirect", "notFound", "unknown", "noLink", "withheld", "choice", "notServed", "linkset", "invalid", "error", "compressed",
                           "page", "click", "forwarded", "fallback"];
 const REQUEST_DEVICES = ["mobile", "tablet", "desktop", "automated", "unknown"];
 const REQUEST_BROWSERS = ["chrome", "safari", "firefox", "edge", "samsung", "opera", "app", "other"];
@@ -3332,7 +3408,14 @@ function requestRow(e) {
   const badge = document.createElement("span");
   badge.className = "badge requests-outcome is-" + e.outcome;
   I18N.set(badge, "requests.outcome." + e.outcome);
-  requestCell(tr, "requests.outcome", badge);
+  const outcomeCell = requestCell(tr, "requests.outcome", badge);
+  if (e.notServed?.length) {
+    // the request's language or market that the link given does not serve (Resolution-Fallback, ADR 0028)
+    const unserved = document.createElement("span");
+    unserved.className = "badge badge-warn requests-unserved";
+    unserved.textContent = t("requests.notServed", { what: e.notServed.map(w => t("requests.notServed." + w)).join(", ") });
+    outcomeCell.append(" ", unserved);
+  }
   const answer = [];
   if (e.linkType) answer.push(t("requests.asked", { type: e.linkType }));
   if (e.level !== null && e.level !== undefined) answer.push(t("requests.level", { level: e.level || t("requests.keyLevel") }));
@@ -3851,8 +3934,10 @@ function ssoDomains(c, editable) {
     if (d.provedAt) head.append(el("small", "muted", formatWhen(d.provedAt) + (d.provedBy ? " · " + d.provedBy : "")));
     if (d.lapsedAt) head.append(el("span", "badge badge-error", t("domains.lapsedBadge")));
     row.append(head);
-    if (d.lapsedAt) row.append(el("p", "field-msg is-error sso-lapsed", t("sso.proofLapsed", { seen: formatWhen(d.seenAt || d.provedAt) })));
-    if ((d.proof !== "dns" && d.proof !== "admin" || d.lapsedAt) && d.txtValue) {
+    if (d.lapsedAt && d.proof === "dns") row.append(el("p", "field-msg is-error sso-lapsed", t("sso.proofLapsed", { seen: formatWhen(d.seenAt || d.provedAt) })));
+    else if (d.lapsedAt) row.append(el("p", "field-msg is-error sso-lapsed", t("sso.approvalLapsed", { at: formatWhen(d.provedAt) })));
+    if (d.lapsesAt) row.append(el("p", "field-msg sso-lapses", t("sso.approvalUntil", { date: formatWhen(d.lapsesAt) })));
+    if ((d.proof !== "dns" || d.lapsedAt) && d.txtValue) {
       const dl = el("dl", "domain-txt");
       dl.append(el("dt", "", t("domains.txtName")), el("dd", "code", d.txtName),
                 el("dt", "", t("domains.txtValue")), el("dd", "code", d.txtValue));
@@ -4281,7 +4366,7 @@ function renderOverview() {
       : "";
     return t("overview.state." + (c.state || "unknown")) + (extra ? " · " + extra : "");
   };
-  if (op.checks) ["resolver", "settings", "backup", "certificate", "logspace", "gcptable", "journal"].forEach(name => facts.push(["overview.check." + name, checkText(op.checks[name])]));
+  if (op.checks) ["resolver", "settings", "backup", "certificate", "logspace", "gcptable", "journal", "secrets", "hostname"].forEach(name => facts.push(["overview.check." + name, checkText(op.checks[name])]));
   if (d.operation) facts.push(["overview.op.alerts", (op.alerts || []).length
     ? op.alerts.map(a => overviewAlert(a) + " · " +
                          t("overview.alertSince", { when: formatWhen(a.since) })).join("\n")
@@ -5631,7 +5716,8 @@ async function save(event) {
   I18N.set(button, "save.saving");
   hideStatus();
   try {
-    const result = await api("POST", "record", body);
+    const result = await api("POST", "record", body, precondition());
+    state.revision = result.revision || null;
     if (result.keyRecordCreated) {
       state.hasKeyRecord = true;
       refreshOthers();
@@ -5649,6 +5735,14 @@ async function save(event) {
     button.disabled = false;
     I18N.set(button, "save.button");
   }
+}
+
+/* The save and the delete hold to the record as it was opened (ADR 0058): If-Match with its revision, or
+   If-None-Match: * for a record that did not exist; someone else's save in between is refused (412 record.changed)
+   instead of being replaced. No header when the portal gave no revision (as before). */
+function precondition() {
+  if (state.revision) return { "If-Match": `"${state.revision}"` };
+  return state.exists ? {} : { "If-None-Match": "*" };
 }
 
 /* GS1-Conformant Resolver 1.2.1, section 2.5.9: for any code "there SHALL be a default link available either at
@@ -5811,9 +5905,10 @@ async function remove() {
     : t("delete.targetBase", { key: keyText(g.ai, g.value) });
   if (!await ask(t("delete.confirm", { target }), { danger: true })) return;
   try {
-    const result = await api("DELETE", "record?" + query(g, l));
+    const result = await api("DELETE", "record?" + query(g, l), undefined, precondition());
     showStatus("ok", result.code);
     state.exists = false;
+    state.revision = null;
     $("#delete").hidden = true;
     setPublished(false);
   } catch (e) {
@@ -5826,11 +5921,13 @@ function showStatus(kind, code, params) {
   el.className = "status is-" + kind;
   I18N.set(el, code, params);
   el.hidden = false;
+  $("#status-actions").hidden = code !== "record.changed";   // someone else saved: offer to open the record again
   el.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
 function hideStatus() {
   $("#status").hidden = true;
+  $("#status-actions").hidden = true;
 }
 
 /* ------------------------------------------------------------------ user menu */
@@ -5881,6 +5978,8 @@ function openOptions(mustChange = false) {
   $("#password-status").hidden = true;
   I18N.set($("#password-cancel"), "options.cancel");
   fillPreferences();
+  sessionsStatus(null, null);
+  loadSessions();
   $("#options-dialog").showModal();
   $("#current-password").focus();
 }
@@ -5955,12 +6054,104 @@ async function savePreferences(event) {
   }
 }
 
+/* ------------------------------------------------------------------ options: the user's sessions (ADR 0066) */
+const SESSION_BROWSERS = { edge: "Edge", opera: "Opera", samsung: "Samsung Internet", firefox: "Firefox", chrome: "Chrome",
+                           safari: "Safari" };
+const SESSION_SYSTEMS = { ios: "iOS", android: "Android", chromeos: "ChromeOS", windows: "Windows", macos: "macOS",
+                          linux: "Linux" };
+const SESSION_ICONS = {
+  desktop: "M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-6v2h3v2H7v-2h3v-2H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm1 2v8h14V7H5Z",
+  phone: "M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm0 3v13h10V5H7Zm4 14v1h2v-1h-2Z",
+};
+let SESSIONS = [];
+
+function sessionsStatus(kind, code, params) {
+  const el = $("#sessions-status");
+  el.hidden = !code;
+  el.className = "status" + (kind ? " is-" + kind : "");
+  if (code) I18N.set(el, code, params);
+}
+
+/** "Firefox on Windows": the browser and system the server read at sign-in, or the words for an unknown one. */
+function sessionDevice(row) {
+  const browser = SESSION_BROWSERS[row.browser], system = SESSION_SYSTEMS[row.system];
+  if (!browser && !system) return I18N.t("sessions.unknownDevice");
+  return I18N.t("sessions.device", { browser: browser || I18N.t("sessions.otherBrowser"),
+                                     system: system || I18N.t("sessions.otherSystem") });
+}
+
+function renderSessions() {
+  const list = $("#sessions-list");
+  list.replaceChildren(...SESSIONS.map(row => {
+    const li = el("li", row.current ? "is-current" : "");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "session-icon"); svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("width", "22"); svg.setAttribute("height", "22");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("fill", "currentColor");
+    path.setAttribute("d", SESSION_ICONS[["ios", "android"].includes(row.system) ? "phone" : "desktop"]);
+    svg.append(path);
+    const name = el("strong", "", sessionDevice(row));
+    if (row.current) name.append(" ", el("span", "badge badge-match", I18N.t("sessions.thisBrowser")));
+    const detail = el("small", "", I18N.t("sessions.detail", { via: I18N.t("sessions.via." + row.via),
+                                                             created: formatWhen(row.created), seen: formatWhen(row.seen) }));
+    const text = el("div", "session-text");
+    text.append(name, detail);
+    li.append(svg, text);
+    if (!row.current) {
+      const end = el("button", "btn btn-ghost", I18N.t("sessions.end"));
+      end.type = "button";
+      end.setAttribute("aria-label", I18N.t("sessions.endOne", { device: sessionDevice(row) }));
+      end.addEventListener("click", () => endSession(row, end));
+      li.append(end);
+    }
+    return li;
+  }));
+  const others = SESSIONS.filter(row => !row.current).length;
+  $("#sessions-none").hidden = SESSIONS.length === 0 || others > 0;
+  $("#sessions-end-others").disabled = others === 0;
+}
+
+async function loadSessions() {
+  try {
+    SESSIONS = (await api("GET", "sessions")).sessions || [];
+  } catch (e) {
+    SESSIONS = [];
+    sessionsStatus("error", e.code, e.params);
+  }
+  renderSessions();
+}
+
+async function endSession(row, button) {
+  button.disabled = true;
+  try {
+    const result = await api("DELETE", "sessions/" + encodeURIComponent(row.id));
+    sessionsStatus("ok", result.code);
+  } catch (e) {
+    sessionsStatus("error", e.code, e.params);
+  }
+  await loadSessions();
+}
+
+async function endOtherSessions() {
+  const button = $("#sessions-end-others");
+  button.disabled = true;
+  try {
+    const result = await api("POST", "sessions/end-others", {});
+    sessionsStatus("ok", result.code, { count: result.count });
+  } catch (e) {
+    sessionsStatus("error", e.code, e.params);
+  }
+  await loadSessions();
+}
+
 function setupOptions() {
   const dialog = $("#options-dialog");
   $("#options-close").addEventListener("click", () => dialog.close());
   $("#password-cancel").addEventListener("click", () => dialog.close());
   $("#password-form").addEventListener("submit", changePassword);
   $("#prefs-form").addEventListener("submit", savePreferences);
+  $("#sessions-end-others").addEventListener("click", endOtherSessions);
   dialog.addEventListener("click", e => { if (e.target === dialog) dialog.close(); });   // click on the backdrop
 }
 
@@ -5976,6 +6167,7 @@ document.addEventListener("localechange", () => {
   $("#locale").value = I18N.locale;
   document.querySelectorAll("#links .link-row").forEach(refreshRowHelp);
   renderPreview();   // refreshes the QR code's alternative text
+  if ($("#options-dialog").open) renderSessions();
 });
 
 /* ------------------------------------------------------------------ start-up */
@@ -6020,6 +6212,7 @@ async function init() {
   });
   $("#form").addEventListener("submit", save);
   $("#delete").addEventListener("click", remove);
+  $("#reopen").addEventListener("click", openRecord);
   $("#copy").addEventListener("click", async e => {
     const button = e.currentTarget;
     await navigator.clipboard.writeText(button.dataset.uri);
@@ -6038,6 +6231,9 @@ async function init() {
   $("#tenants-create").addEventListener("submit", createTenant);
   $("#export-maximum-form").addEventListener("submit", saveExportMaximum);
   $("#gcp-form").addEventListener("submit", uploadGcp);
+  $("#legacy-check").addEventListener("click", checkLegacy);
+  $("#legacy-xlsx").addEventListener("click", () => exportLegacy("xlsx"));
+  $("#legacy-csv").addEventListener("click", () => exportLegacy("csv"));
   $("#support-form").addEventListener("submit", startSupport);
   $("#support-cancel").addEventListener("click", () => $("#support-dialog").close());
   $("#support-leave").addEventListener("click", endSupport);

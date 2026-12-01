@@ -1,5 +1,403 @@
 # Changelog
 
+## 3.3.0 — 1 December 2026
+
+The residuals' release: everything below down to 3.2.1, from the operator's report of records outside the rules
+(session 70) to the home page off an organisation's own domain (session 80). The findings of the security and
+resilience assessment were fixed in 3.2.0; this release carries the hardening their fixes had left as residuals (the
+*Release* column of the [assessment record](../security-assessment.md)). A minor release of v3, like 3.2.0: the same
+architecture and services, an installation of 3.2.x upgraded in place, no stored data to migrate and no setting that
+must be added to `.env` (the new ones are optional; `.env.example` shows them). Each entry below says what operators
+must do.
+
+To update an installation: `git pull`; `docker compose build --pull --no-cache` and `docker compose up -d` (the
+images take Debian's security updates, session 72); then `sudo scripts/install.sh` again, which keeps your settings
+and site and writes the host nginx's request limits (session 75), turns off the access log of its sites (session 79)
+and installs the daily trimming of the containers' output (session 80). Keep a copy of `/etc/resolver-backup.key` off
+the server (session 79). Then run *Records outside the rules* once on the *Organisations* screen and hand each
+organisation its rows (session 70).
+
+Changes an integrator may notice, all compatible with requests sent before: the tenant API gives a record's version as
+an `ETag` and honours `If-Match` and `If-None-Match: *` (412 `record.changed`); the official data entry API accepts
+the same headers and a `removeLinks` list in `PUT`, and answers a malformed body with 400 naming the field instead of
+500. The portal's pages now answer on the installation's own name only (another name of the server is redirected to
+it; the tenant API answers on every name), and the root of an organisation's domain leads to the installation's home
+page.
+
+### The home page off an organisation's own domain (session 80)
+- **Changed: the root of an organisation's domain leads to the installation's home page**
+  ([ADR 0045](../adr/0045-organisation-domains-resolver-only.md) §2.8, residual of finding F-027; code `9ea7b19`): the
+  home page, with the operator's name, links and notices, was shown at `https://<organisation's domain>/`. Now `/` and
+  `/home/…` on that domain are redirected (302) to the same page on the installation's own name, as the portal's
+  addresses already were. Codes and the description file answer on the domain as before.
+- **Operators:** `git pull`. The next run of `custom-domains.sh` (every 5 minutes) rewrites the rule every
+  organisation's site includes and reloads nginx; or run `sudo scripts/custom-domains.sh apply` at once.
+
+### The toolkit's limits in `.env` (session 80)
+- **Added: `RESOLVER_TOOLKIT_PROCESSES`, `RESOLVER_TOOLKIT_WAIT_MS` and `RESOLVER_TOOLKIT_TIMEOUT_MS`**
+  ([ADR 0047](../adr/0047-toolkit-processes.md) §2.8, residual of finding U-002; code `ad2b350`): the limits of the GS1
+  Digital Link Toolkit's processes (2 per server process, a request waiting up to 1 second for one, a process
+  replaced when it has not answered in 3 seconds) can be changed in `.env`. A value outside its range keeps the
+  default, with a warning in the resolver's log; the limits in force are written there at start.
+- **Operators:** nothing to do. To raise the processes where labels carry compressed links:
+  `grep -q '^RESOLVER_TOOLKIT_PROCESSES=' .env || printf 'RESOLVER_TOOLKIT_PROCESSES=4\n' >> .env`, then
+  `docker compose up -d web-service`.
+
+### The containers' output kept no longer than 14 days (session 80)
+- **Added: `scripts/resolver-log-trim.sh`, daily at 03:40** ([ADR 0043](../adr/0043-access-logs.md) §2.6, residual
+  of finding F-025; code `db78906`): Docker keeps each container's output up to a size (`LOG_MAX_SIZE` ×
+  `LOG_MAX_FILES`) but for any time, so a quiet installation kept for months nginx's error lines, which name the
+  client, and the full access log's lines while it was on. Now a file of a container's output whose first line is
+  older than `LOG_MAX_DAYS` days (14 by default, as the backups; `0` keeps the size limit only) is removed, or emptied
+  when Docker is writing it. Each change is written to `/var/log/resolver-log-trim.log`.
+- **Operators:** `git pull`, then `sudo scripts/install.sh` (it installs `/etc/cron.d/resolver-logs`). To change the
+  limit, `grep -q '^LOG_MAX_DAYS=' .env || printf 'LOG_MAX_DAYS=30\n' >> .env`; no restart is needed.
+
+### Error answers: one rule in the tests, for the portal's routes too (session 80)
+- **Changed (development tests): the rule against answers built from an exception's text is wider**
+  ([ADR 0050](../adr/0050-error-answers.md) §2.5, residual of finding U-006; code `d41784e`): one rule, in
+  `dev-tests/exception_answers.py`, now reads the resolver, the official data entry API and the portal's routes, and
+  also finds a name taken from the exception, a traceback and a `raise` carrying its text. Applied, it found no
+  answer that sends an exception's text; ten places that only log it are now marked as such. Nothing changes for
+  users or operators.
+
+### Compressed GS1 Digital Links without a Node.js start-up per scan (session 80)
+- **Changed: the resolver keeps its GS1 Digital Link Toolkit processes running**
+  ([ADR 0047](../adr/0047-toolkit-processes.md) §2.7, residual of finding U-002; code `a416d35`): a compressed GS1
+  Digital Link (one path segment such as `/ARFKk4XBoA`) and `?compress=true` were each answered by a new Node.js
+  process, about 30 to 40 ms of CPU for its start-up. Up to two processes per server process now start once and
+  answer every request, in about a tenth of a millisecond each. The answers are the same; the limits too (a request
+  waits at most 1 second for a free process, a process that does not answer in 3 seconds is replaced, *503 try again*
+  meanwhile). A flood of made-up compressed links can no longer keep real ones waiting except at thousands of requests
+  a second.
+- **Operators:** `git pull` and `docker compose up -d --build` (the resolver). `ps` in a resolver container now shows
+  up to two `node … toolkit-server.js` processes per server process, all the time.
+
+### A domain's stem that could never resolve is removed (session 80)
+- **Changed: the portal removes a domain's path stem saved before 3.2.0 refused it**
+  ([ADR 0045](../adr/0045-organisation-domains-resolver-only.md) §2.7, residual of finding F-027; code `bd74c17`): a stem
+  whose first part the installation's proxy gives to something other than the resolver (`/portal`, `/api…`,
+  `/swaggerui…`, `/home`, `/.well-known`) sent every code printed under it to the portal or the home page, never to
+  its links. Within an hour of the update the portal's worker removes such a stem, records it in the organisation's
+  history (*Domain changed*, naming the stem) and in the portal's log; labels made from then on carry the domain
+  alone, which resolves. Any other stem is kept.
+- **Operators:** `git pull` and `docker compose up -d --build` (the portal). Nothing to do; a warning
+  `Domains: the stem … was removed` in `docker compose logs portal-worker` names any domain changed.
+
+### The portal answers on the installation's own name only (session 80)
+- **Changed: the installation's proxy keeps the portal's pages on the resolver's name**
+  ([ADR 0045](../adr/0045-organisation-domains-resolver-only.md) §2.6, residual of finding F-027; code `c489203`): with one
+  address for the portal and the resolver, a portal page opened under any other name that reaches the server — a site
+  written by hand, the server's default site, a name someone else points at it — is now redirected (302) to the same
+  page on the resolver's name (`RESOLVER_PUBLIC_URL`, else `FQDN`) instead of being served there. The tenant API
+  (`/portal/api/v1`), the logo and colours the home page reads and `/portal/healthz` still answer on every name, and
+  so does the portal on the server's own addresses (`localhost`, an IP address). Nothing changes when the resolver's
+  name is `localhost` or an address (a development set-up), or when the portal has a name of its own (ADR 0057, which
+  already did this).
+- **Operators:** `git pull` and `docker compose up -d --build` (the proxy). The proxy's log says
+  `portal: on <name> (one origin with the resolver, …)`. If people reach the portal under another name of the server,
+  they are now sent to the installation's name: make sure that name works for them.
+
+### Backups: written in clear alerted, the key rotated, the pre-upgrade backup encrypted (session 79)
+- **Added: the monitoring alerts on a backup written unencrypted** ([ADR 0044](../adr/0044-encrypted-backups-and-sealed-secrets.md)
+  §2.3, residuals of finding F-026; code `38272d5`): with `BACKUP_ENCRYPTION=off`, the server administrators receive
+  the backup alert (*the daily backup did not succeed*, the problem naming `BACKUP_ENCRYPTION=off`), reminded daily,
+  resolved when an encrypted backup follows. Until now only the backup's log said so.
+- **Added: `sudo scripts/rotate-secrets.sh backup-key`** replaces the backup key: a new key in the same file, the
+  former one kept in `/etc/resolver-backup.key.previous`, which the restore rehearsal also uses, so the archives
+  written before still restore. No service is restarted. Copy the new key off the server at once.
+- **Changed: `scripts/upgrade-from-official.sh` encrypts its backup** (`pre-upgrade-<date>.archive.gz.age`) to the
+  backup key, which it creates when there is none (and installs age when missing); the installer and the daily
+  backups then use the same key. The way back it prints decrypts the backup.
+- **Operators:** `git pull` and `docker compose up -d --build` (the portal's monitoring). Keep a copy of
+  `/etc/resolver-backup.key` off the server; after a rotation, copy the new key too and keep the `.previous` file
+  while older archives exist.
+
+### The server's nginx sites turn their access log off themselves (session 79)
+- **Changed: the installer and `custom-domains.sh` give `access_log off;` to every server of the host's sites that
+  lacks it** ([ADR 0043](../adr/0043-access-logs.md) §2.5, residual of finding F-025; code `6e7cc68`): a kept Let's
+  Encrypt site and the server Certbot adds for the redirect to HTTPS (the installer), and every organisation's domain
+  site (each `apply`, and again after a new certificate). Until now the installer only printed a command for its own
+  site, and the organisations' sites and Certbot's redirect servers kept nginx's access log, with each visitor's
+  address and query string. Servers that already had the line are left as they are; nginx tests each change, and a
+  site it refuses is put back as it was, with a warning. `custom-domains.sh list` names a site that still keeps the log.
+- **Operators:** `git pull`, then `sudo scripts/install.sh` (or wait for the next run of `custom-domains.sh`, every
+  5 minutes, for the organisations' sites). The old access log files stay in `/var/log/nginx` until logrotate drops
+  them (14 days on Ubuntu).
+
+### A queued import stops when its session is ended, and says so (session 78)
+- **Changed: ending sessions stops the imports applied in them** ([ADR 0041](../adr/0041-queued-import-account.md) §2.4,
+  residuals of finding F-024; code `ce7a774`). A new password, an administrator's reset, *Sign out of every other
+  session* or *Sign out* of one session on the list now also stops a spreadsheet import still running that was applied
+  in an ended session (the records written stay). Signing out the usual way does not.
+- **Changed:** an account removed and made again under the same name is always another account for a queued import,
+  even within the same second.
+- **Added: the e-mail *Your import was stopped*** to the user whose import stops for any of these reasons (and the
+  earlier ones: account removed, disabled, demoted, organisation disabled), with what was written and what was left;
+  always sent.
+- **Translators:** new message `import-stopped`, drafts in ten languages.
+- **Operators:** nothing to do (`git pull` and `docker compose up -d --build`). Accounts made before keep working;
+  imports applied before the update are not stopped by ending sessions.
+
+### The data entry API's request bodies checked (session 78)
+- **Changed: the official data entry API answers a malformed body with 400 naming the field, no longer 500**
+  ([ADR 0067](../adr/0067-data-entry-request-bodies.md), residual of finding F-023; code `ae02b27`): a link that is not
+  an object, a link type without its prefix (`pip` for `gs1:pip`), `hreflang` that is not a list of texts, qualifiers
+  that are not a list of objects of texts, a list entry that is not an object… on `POST /new`, `POST /validate`, `PUT`
+  and `DELETE`. The answer says which field to correct (`links[2].hreflang must be a list of texts`). Nothing such a
+  request sent was ever stored; fields the API does not read are still ignored.
+- **Fixed: a Resolver CE v2 entry with two languages for the same link is accepted** (the official converter read the
+  other v2 format's `language` field and refused it with *Missing key during conversion*).
+- **Operators:** nothing to do (`git pull` and `docker compose up -d --build`). A system that sends bodies to the data
+  entry API and relied on a 500 for these mistakes now gets 400.
+
+### The server's nginx watched for a repeated host name (session 78)
+- **Added: a monitoring check, *Host name at the server's nginx*** ([ADR 0039](../adr/0039-known-public-names.md) §2.4,
+  residual of finding F-022; code `d90d3f5`). Once an hour the portal asks the installation's own address, over HTTP and
+  HTTPS, under a made-up host name; if an answer sends visitors to that name, the server administrators receive the new
+  alert *the server's nginx repeats a made-up host name*, reminded weekly, and a message when it is resolved. It shows
+  among the checks of *Operation* on the Overview and in the alert history.
+- **Translators:** new messages `alert-hostname` and `alert-hostname-ok`, texts `alerts.kind.hostname` and
+  `overview.check.hostname`, drafts in ten languages.
+- **Operators:** `git pull` and `docker compose up -d --build`. Installations made before 21 November 2026 whose host
+  site still redirects to the client's name will be alerted: run `sudo scripts/install.sh` again.
+
+### Targets outside a list in the report, and the target settings (session 78)
+- **Added: *Records outside the rules* also lists targets outside an organisation's list of hosts**
+  ([ADR 0037](../adr/0037-target-addresses.md) §2.4, residuals of finding F-020; code `d90fba4`): a link saved before
+  the organisation listed its hosts, whose host is not on the list, is shown as *Target outside the organisation's list
+  of hosts* (the operator's list for codes no organisation holds), in the screen and in both files.
+- **Added: two settings** — `TARGET_PRIVATE_NAMES`, names only the installation's own network answers (an intranet
+  under a public domain), refused as targets by the portal and by the data entry API with every name under them; and
+  `PORTAL_TARGET_HOSTS_MAX`, how many hosts an organisation's list may hold (50).
+- **Translators:** new text `legacy.problem.targetNotListed` and a sentence added to `legacy.intro`, drafts in ten
+  languages.
+- **Operators:** nothing to do (`git pull` and `docker compose up -d --build`); the two settings are optional
+  (`.env.example` shows them). After setting `TARGET_PRIVATE_NAMES`, links already saved to those names stay until
+  edited.
+
+### User names of other organisations: a daily limit, and the limits as settings (session 78)
+- **Changed: an organisation's administrator can no longer try other organisations' user names slowly**
+  ([ADR 0036](../adr/0036-names-and-addresses-across-organisations.md) §2.5, residuals of finding F-019; code `a9f4bc3`).
+  Besides the five names already taken every 15 minutes, an administrator who meets twenty names of other
+  organisations within a day creates no user, whatever the name, until the oldest of them is a day old; the portal says
+  how many hours to wait. Names of the organisation's own users do not count towards the day. Server administrators
+  are not limited.
+- **Added: two settings** — `PORTAL_NAME_REFUSALS` (names already taken in 15 minutes, 5) and
+  `PORTAL_NAME_REFUSALS_DAY` (names of other organisations in a day, 20), each within bounds; empty keeps the defaults.
+- **Translators:** new text `users.nameLimitDay`, drafts in ten languages.
+- **Operators:** nothing to do (`git pull` and `docker compose up -d --build`); the two settings are optional
+  (`.env.example` shows them).
+
+### Single sign-on approvals that lapse, and the domains' periods as settings (session 77)
+- **Changed: a server administrator's approval of a single sign-on domain no longer lasts for ever**
+  ([ADR 0035](../adr/0035-domain-claims-and-lapsed-proofs.md) §2.7, residuals of finding F-018; code `08d19b4`). The
+  daily look at the domains' DNS records now also looks behind approvals and behind domains accepted at the upgrade to
+  3.2.0: once their record is published they become DNS proofs; otherwise they lapse a year after they were given. A
+  lapsed approval still signs people in, but another organisation that proves the domain takes it over; its
+  administrators receive the new alert *the approval of … has lapsed*, and a server administrator can approve it again.
+  The Single sign-on screen shows until when each approval lasts.
+- **Added: three settings for the domains' periods** (§2.6): `PORTAL_DOMAIN_CLAIM_DAYS` (a claim's wait for its record,
+  7), `PORTAL_DOMAIN_LAPSE_DAYS` (a missing record before a domain or proof lapses, 7) and `PORTAL_SSO_APPROVAL_DAYS`
+  (365), each within bounds; empty keeps the defaults.
+- **Translators:** new texts `sso.approvalLapsed`, `sso.approvalUntil` and the message `alert-approval-lapsed`, drafts in
+  ten languages.
+- **Operators:** nothing to do (`git pull` and `docker compose up -d --build`); the three settings are optional
+  (`.env.example` shows them). Domains accepted at the upgrade lapse a year after that upgrade unless their DNS record
+  is published.
+
+### Your sessions, and signing out of every other one (session 77)
+- **Added: the Options dialog lists the browsers where your account is signed in** ([ADR 0066](../adr/0066-list-of-sessions.md),
+  the residual of finding F-016; code `f6ad0b2`): browser and system (*Safari on iOS*), how you signed in, when and the
+  last activity, this browser marked. **Sign out** ends another session at once, every copy of its cookie included;
+  **Sign out of every other session** ends all but this one and says how many. Both are in the activity log
+  (*Other sessions ended*, with the count).
+- **Changed:** a sign-in keeps the browser's and system's names (from short fixed lists), never the browser's full
+  identification or the address. Sessions opened before the update are listed as an unknown browser.
+- **Translators:** new texts `sessions.*` and `audit.action.sessions-end`, drafts in ten languages.
+- **Operators:** nothing to do (`git pull` and `docker compose up -d --build` as usual). Nothing for `.env`.
+
+### Static analysis of the code (session 76)
+- **Added: the development tests analyse the Python code with Bandit and the shell scripts with ShellCheck**
+  ([ADR 0065](../adr/0065-static-analysis.md), the sixth residual of finding F-015; code `1c937cf`), on every push and
+  before it; any finding fails them, and a finding accepted in the code says which check it silences and why.
+- **Fixed on the way:** an installer check (`A && B || C`) and the domain script's site names (a prefix used as a
+  pattern) written as intended; four internal checks of the portal that `python -O` would have removed are explicit
+  errors. Nothing changes in what the software does.
+- **Operators:** nothing to do (`git pull` and `docker compose up -d --build` as usual). Nothing for `.env`.
+
+### The engine's source and the development tests' tools checked by hash (session 76)
+- **Changed: the portal's image checks the GS1 Barcode Syntax Engine's source before building it**
+  ([ADR 0033](../adr/0033-supply-chain.md) §2.11, the fourth residual of finding F-015; code `ddd67a4`). The release's
+  tarball, fetched from GitHub by its tag, must hold exactly the files whose digest is written in
+  `portal/tools/build-syntax-engine.sh` for that release; otherwise the build stops and says so. A future engine
+  release needs its digest added there (the build prints the value).
+- **Changed (development and CI only):** the tests' npm packages (`gs1encoder`, `epc-tds`, `ajv-dist`) are installed from
+  lock files with their SHA-512 (`dev-tests/node/`, `npm ci`), Docker Compose is checked against its SHA-256, and the
+  cloud sessions' nginx is built only from its release's commit. Nothing reaches an installation.
+- **Operators:** nothing to do beyond the usual `git pull` and `docker compose up -d --build`; the portal's build now
+  checks the engine's source on the way. Nothing for `.env`.
+
+### Spreadsheet import previews: fast whatever the file, and one at a time per organisation (session 76)
+- **Fixed: the preview of a spreadsheet with many records of one identifier took minutes** ([ADR 0064](../adr/0064-import-preview-in-turn.md),
+  the first and third residuals of finding F-014; code `d29c9ed`). The warnings on safety-critical links compared
+  every record with every other record of its identifier: 5,000 batches of one product took a minute and a half (the
+  browser was told the server did not answer after one minute), and a file whose records all had another default
+  target than the identifier's stored records could exhaust the portal's memory. Each identifier's records are now read
+  once; such a preview takes about a second. The Resolution tab's count of batch records lacking a safety link is
+  computed the same way.
+- **Changed: the message *This identifier has other records (…)* names the first ten** and then *and N more* (new
+  text in twelve languages; drafts except pt-BR and en-GB). The editor's panel of the identifier's other records still
+  lists them all.
+- **Added: previews take their turn.** One preview at a time per organisation, and two at once in the installation;
+  a preview that waits more than ten seconds is told *Other imports are being checked at the moment. Try again in a
+  few seconds.* (new text in twelve languages). Nothing changes for one editor importing.
+- **New setting `PORTAL_IMPORT_PREVIEWS`**: previews at once in the installation, **2** when empty or absent; 0 for no
+  limit. Raise it only if the portal runs more processes (`PORTAL_SERVICE_PROCESSES`).
+- **Operators:** `git pull`, then `docker compose up -d --build`. Nothing needs to be added to `.env`
+  (`grep -q '^PORTAL_IMPORT_PREVIEWS=' .env || printf 'PORTAL_IMPORT_PREVIEWS=4\n' >> .env` for another number);
+  no stored data changes.
+
+### Limits of the host's nginx (session 75)
+- **Added: the host's nginx limits each client address for every site it serves** ([ADR 0063](../adr/0063-host-nginx-limits.md),
+  the fourth residual of finding F-013; code `af7558f`): 200 connections at once and 200 requests a second (bursts of 400),
+  429 beyond them, and the time a slow client may take (10 s for the headers, 15 s between reads of the body, 30 s
+  between writes of the answer). The installation's proxy keeps its finer limits behind it. Only in the modes
+  `letsencrypt` and `certificate` (nothing changes with `TLS_MODE=external`).
+- **New settings `HOST_NGINX_LIMIT_CONNECTIONS` and `HOST_NGINX_LIMIT_RATE`** (200 each by default; 0 turns one off),
+  read by the installer. Addresses exempt at the proxy (`PROXY_LIMIT_EXEMPT`) are not exempt at the host: for an
+  integrator resolving in bulk, raise the rate.
+- **Operators:** `git pull`, then **run the installer again** (`sudo scripts/install.sh`; it keeps your settings and
+  site) so that it writes `/etc/nginx/conf.d/gs1resolver-limits.conf`, tests nginx and reloads it; then
+  `docker compose up -d --build`. Nothing needs to be added to `.env` unless other numbers are wanted
+  (`grep -q '^HOST_NGINX_LIMIT_RATE=' .env || printf 'HOST_NGINX_LIMIT_RATE=400\n' >> .env`, then the installer again).
+
+### Example passwords: the first user never created with one, an alert while one is in use (session 75)
+- **Changed: the portal no longer creates its first user with the example password of `.env.example`**
+  (`PORTAL_ADMIN_PASSWORD=change-me-please`) on an installation reached by others ([ADR 0062](../adr/0062-example-secrets-watched.md),
+  the third residual of finding F-012; code `3fb41cf`); it logs that a password of your own is needed. The installer
+  always wrote one.
+- **Added: a monitoring check, *Example passwords*.** While MongoDB's root password, or the first administrator's
+  password, is still the public example, the server administrators receive an alert by e-mail (reminded weekly) and
+  see it on the Overview; *Resolved* when both are changed (new messages and texts in twelve languages; drafts except
+  pt-BR and en-GB). Until now `portal-db-init` only printed a warning in its log.
+- **Operators:** `git pull`, then `docker compose up -d --build`. Nothing for `.env`. If the alert arrives: on the
+  server, `sudo scripts/rotate-secrets.sh mongo` for MongoDB's root password; for the first administrator, sign in
+  and change the password in *Options*.
+
+### Read-only file systems for the Python services (session 75)
+- **Changed: the resolver, the data entry API, `portal-db-init`, the portal and its worker run with a read-only root
+  file system** ([ADR 0061](../adr/0061-read-only-file-systems.md), the second residual of finding F-012; code
+  `6f2d2d8`). They can write only to `/tmp`, now a memory file system emptied at every start (64 MB; 256 MB for the
+  portal and the worker, whose spreadsheet exports use temporary files), and the portal to its configuration volume.
+  The proxy and the database are unchanged.
+- **Operators:** `git pull`, then `docker compose up -d --build`. Nothing for `.env`; no stored data changes. Editing
+  a file inside one of these containers (`docker compose exec … sh`) no longer works, as intended. After the update,
+  try a label, an export, an import and a link check in the portal (the test plan lists them).
+
+### One link check per organisation, also when two start at once (session 75)
+- **Fixed: two link checks of one organisation started at the same moment could both be queued**
+  ([ADR 0060](../adr/0060-link-check-budget.md) §5, the second residual of finding F-011; code `6660e13`). The test for a
+  check under way and the creation of the new one now run under one lock per organisation shared by every portal
+  replica, so the second start sees the first and says *Another link check of your organisation is already under
+  way*. Nothing changes for one start at a time.
+- **Operators:** `git pull`, then `docker compose up -d --build`. Nothing for `.env`; no stored data changes.
+
+### A daily budget of link checks per organisation (session 75)
+- **Added: each organisation may have a set number of addresses checked a day** ([ADR 0060](../adr/0060-link-check-budget.md),
+  the first residual of finding F-011; code `293c0f6`). Until now an editor could start one check after another without
+  end, each sending up to 5,000 requests to other sites. Every check now counts its addresses — every record, the
+  import preview and the editor's check of one record — and one that does not fit in what is left of the day is not
+  started: *Your organisation's daily limit of link checks has been reached* (new text in twelve languages; drafts
+  except pt-BR and en-GB). The operator's codes have a budget of their own.
+- **New setting `PORTAL_LINKCHECK_DAILY_LIMIT`**: the addresses a day, **20,000** when it is empty or absent (four checks
+  of every record at the largest size); 0 switches the budget off.
+- **Operators:** `git pull`, then `docker compose up -d --build`. Nothing needs to be added to `.env` unless another
+  number is wanted (`grep -q '^PORTAL_LINKCHECK_DAILY_LIMIT=' .env || printf 'PORTAL_LINKCHECK_DAILY_LIMIT=50000\n' >> .env`);
+  one new small collection in the portal's database, created by itself.
+
+### Scans answered in another language or for another market, on the Requests screen (session 75)
+- **Added: the request log records when the link given did not serve the language or market asked**
+  ([ADR 0028](../adr/0028-language-fallback.md) §6, the third residual of finding F-010; code `70ec691`). Since 3.2.0 such
+  an answer carries `Resolution-Fallback`; now the resolver also stores it in the request's event (field `ns`). The
+  Requests screen's *Outcome* filter has *Language or market not served*, and such a row is marked *not served:
+  language* or *market* beside its outcome; the CSV export has a column `notServed`. An organisation can see which
+  codes are scanned in a language its leaflets do not have (new texts in twelve languages; drafts except pt-BR and
+  en-GB). Requests recorded before this change have no such mark.
+- **Operators:** `git pull`, then `docker compose up -d --build` (the resolver and the portal change together).
+  Nothing for `.env`; no stored data changes.
+
+### A save that removes links, in one write (session 74)
+- **Changed: a save that adds some targets and removes others is applied whole or not at all**
+  ([ADR 0059](../adr/0059-save-in-one-write.md), the second residual of finding F-009; code `4e38aa4`). Until now the
+  portal saved such a record in two calls to the data entry API, and when the second failed the new targets were saved
+  beside the old ones (*The new targets were saved, but … old target(s) could not be removed*). The editor, the tenant
+  API and the spreadsheet import now send one call; refused, the record stays as it was.
+- **Added to the official data entry API:** `PUT` accepts an optional `removeLinks` list, the links removed in the same
+  write as the links sent are merged (one not found is ignored; `removedLinks` in the answer counts those removed; 400
+  for a link both sent and named, or a record that would keep no link). Requests without it behave as before.
+- **Operators:** `git pull`, then `docker compose up -d --build` (the portal and the data entry API change together).
+  Nothing for `.env`; no stored data changes.
+
+### A save over someone else's change is refused (session 73)
+- **Added: the editor no longer saves over a change it has not seen** ([ADR 0058](../adr/0058-record-revision.md),
+  the first residual of finding F-009; code `b7e282c`). Until now, when two people had the same record open, the one
+  who saved last silently replaced the other's save (the links the first person added were removed). The editor now
+  remembers the version of the record it opened and sends it with the save and the delete; if someone else saved or
+  deleted the record in between, nothing is saved and the editor says so, with a button that opens the record again
+  (new texts in twelve languages; drafts except pt-BR and en-GB). A new record that someone else created while it was
+  being filled in is refused the same way.
+- **Added to the tenant API:** the read of a record gives its version as an `ETag` header; a `PUT` or `DELETE` that
+  sends it back as `If-Match` (or `If-None-Match: *` to create only) answers **412 `record.changed`** instead of
+  replacing a change made in between, and a save answers the new `ETag`. Without the headers nothing changes
+  (`portal/openapi.json`, [API reference](../api-reference.md)).
+- **Added to the official data entry API:** `PUT`, `POST /new` and both `DELETE`s accept the same optional headers,
+  checked inside the conditional write of ADR 0027 (412 with nothing written), and their answers carry the record's
+  new `revision`; requests without them behave as before.
+- **Operators:** `git pull`, then `docker compose up -d --build`. Nothing for `.env`; no stored data changes.
+
+### Debian's security updates in the Python images (session 72)
+- **Changed: the resolver's, the data entry API's and the portal's images take Debian's security updates when they are
+  built** ([ADR 0033](../adr/0033-supply-chain.md) §2.10; code `a3fa9ae`). The supply-chain scan found a HIGH
+  vulnerability in linux-pam (CVE-2025-6020) in the three images. Debian published its correction after the newest
+  `python:3.12-slim-bookworm` digest, so a new digest could not bring it. Each image now runs `apt-get upgrade` of
+  the packages its base already holds, as the proxy (`apk upgrade`) and the database image (`dist-upgrade`) already
+  did; no new package is installed, and no exception was added to the accepted list.
+- **Operators:** after `git pull`: `docker compose build --pull --no-cache`, then `docker compose up -d`. Nothing for
+  `.env`. A later plain `docker compose up -d --build` reuses the update's cached layer until the base image's digest
+  changes; `--pull --no-cache` takes the day's updates.
+
+### The portal on a host name of its own (session 71)
+- **Added: the portal can have a host name of its own, apart from the resolver's**
+  ([ADR 0057](../adr/0057-portal-own-host-name.md), amending ADR 0038 §2.5; code `6933371`). Until now the portal, the
+  resolver's pages, the home page and the data entry API's Swagger UI always shared the installation's name, so a
+  script on any of those pages would have run with the portal's origin. An operator who sets
+  `PORTAL_ORIGIN=https://portal.example.org` in `.env` now gets the portal on that name only: the installation's
+  proxy serves nothing else there (any other path goes to the resolver's name) and sends the portal's pages, sign-in
+  and API on the resolver's name to the new one. The tenant API (`/portal/api/v1`) and the files the home page reads
+  (the appearance, logo and icon) keep answering on the resolver's name too, so integrations need no change. The
+  installer adds the name to the host's nginx site, asks Let's Encrypt for one certificate covering both names and
+  checks the portal on its name; a value that is not `https://` and a host name stops it with the reason.
+  **Nothing changes without the setting**: one name, as before. Choosing a name needs a DNS record for it, the
+  single sign-on providers' callback changed to `https://<name>/portal/sso/callback`, and users signing in once more
+  on the new name (old addresses are redirected).
+
+### Records outside the rules: a report for the operator (session 70)
+- **Added: records written before today's rules are reported to server administrators**
+  ([ADR 0056](../adr/0056-records-outside-the-rules.md), completing sessions 63 and 64). Since 3.2.0 the official data
+  entry API refuses anchors that are not `/AI/value` with a GS1 primary key and targets that are not public `https:`
+  addresses, but what it had stored before stayed as it was, still resolved, and some of it never appeared in
+  *Registered records*. A new section *Records outside the rules* on the *Organisations* screen reads, on request,
+  every record of the installation and lists each identifier the portal's rules refuse (another shape, an AI that is
+  not a primary key, a qualifier written into the value, a wrong check digit, a `_`) and each target that is not
+  HTTPS, points inside a network or is badly written — the counts and the first 20 rows, with the organisation that
+  holds each prefix, and every row in Excel or CSV (journal event *Export of records outside the rules*). Nothing is
+  changed: corrections stay with the operator, through the data entry API or in the portal.
+- **Operators:** after `git pull`: `docker compose up -d --build`. Nothing for `.env`. Run the check once after
+  updating and hand each organisation its rows. Commit `af12fac`.
+- **Translators:** the section's texts (`legacy.*`), the message `legacy.format` and `audit.action.legacy-export`,
+  drafts in ten languages.
+
 ## 3.2.1 — 23 November 2026
 
 A documentation release of 3.2.0: the public record of the security and resilience assessment, so that `master`

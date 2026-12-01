@@ -5,7 +5,9 @@ from typing import Any
 from flask import request, abort, Response
 from flask_restx import Namespace, Resource, fields
 import logging
+import bodies
 import data_entry_logic
+import revision
 from models.request_models import register_request_models
 from models.response_models import register_response_models
 
@@ -28,17 +30,22 @@ new_document_model, new_document_link_model = register_request_models(data_entry
 new_document_response_item_model = register_response_models(data_entry_namespace)
 
 
-def _json_body(object_only: bool = False) -> tuple[Any, tuple[dict[str, Any], int] | None]:
+def _json_body(object_only: bool = False, kind: str = "") -> tuple[Any, tuple[dict[str, Any], int] | None]:
     """
     The request's JSON body and None, or None and the 400 answer when it cannot be read (or, with object_only, is not
     an object). The official handlers read request.json inside their catch-all, so a body that was not JSON answered
     500 "Error creating document:400 Bad Request", and a DELETE with one went on to delete the whole document.
+    kind ("entries", "put", "delete"): the body's fields checked too (bodies.problem(), ADR 0067), 400 naming the
+    first one that does not have its kind; the official handlers answered 500 to most of them.
     """
     data = request.get_json(silent=True)
     if data is None:
         return None, ({"response_status": 400, "error": "Request body is not valid JSON"}, 400)
     if object_only and not isinstance(data, dict):
         return None, ({"response_status": 400, "error": "Request body must be a JSON object"}, 400)
+    problem = bodies.problem(data, kind) if kind else None
+    if problem:
+        return None, ({"response_status": 400, "error": problem}, 400)
     return data, None
 
 
@@ -83,6 +90,13 @@ ANCHOR_PATH_ERROR = {"response_status": 400,
                      "error": "The path is /{AI}/{value}: the AI without '_', the value without '/'"}
 
 
+def _precondition() -> tuple[list[str] | None, list[str] | None] | None:
+    """The If-Match and If-None-Match headers of a write (ADR 0058), None when the request has neither: the write then
+    behaves as the official API's."""
+    tags = revision.tags(request.headers.get('If-Match')), revision.tags(request.headers.get('If-None-Match'))
+    return tags if tags != (None, None) else None
+
+
 def _document_id(anchor_ai_code: str, anchor_ai: str) -> str | None:
     if not anchor_ai_code or '_' in anchor_ai_code or not anchor_ai:
         return None
@@ -119,6 +133,7 @@ class NewDocOperations(TokenResource):
                 fields.List(fields.Nested(new_document_response_item_model))
             ),
             400: 'Invalid data format. The payload could not be interpreted as v2 or v3 data-entry.',
+            412: 'An If-Match or If-None-Match header (ADR 0058) does not hold for a record named: nothing written.',
             401: 'Missing Authorization Header',
             403: 'Token is invalid.',
             415: 'Request must be in JSON format (Content-Type must be application/json).',
@@ -137,10 +152,10 @@ class NewDocOperations(TokenResource):
             if not request.is_json:
                 return "Request must be in JSON format", 415
 
-            data, refusal = _json_body()
+            data, refusal = _json_body(kind="entries")
             if refusal:
                 return refusal
-            response_data, http_response_status = data_entry_logic.create_document(data)
+            response_data, http_response_status = data_entry_logic.create_document(data, _precondition())
             return response_data, http_response_status
 
         except Exception:
@@ -162,7 +177,7 @@ class ValidateOperations(TokenResource):
             return token_result['message'], 403
         if not request.is_json:
             return "Request must be in JSON format", 415
-        data, refusal = _json_body()
+        data, refusal = _json_body(kind="entries")
         if refusal:
             return refusal
         return data_entry_logic.validate_documents(data), 200
@@ -237,7 +252,14 @@ class DocOperations(TokenResource):
             logger.warning('Error getting document %s', e)
             abort(500, description="Error getting document")
 
-    @data_entry_namespace.doc(description="Update a document using its anchor",
+    @data_entry_namespace.doc(description="Update a document using its anchor. "
+                         "The links sent are merged into the record (matched by linktype, hreflang and context); "
+                         "an optional 'removeLinks' list names links removed in the same write (ADR 0059; one not "
+                         "found is ignored, 'removedLinks' in the answer counts those removed; 400 when a link is "
+                         "both sent and named, or the record would keep no link). "
+                         "Optional If-Match: \"<revision>\" (or *) and If-None-Match: * headers make the write "
+                         "conditional on the record named (ADR 0058): 412 with nothing written when it fails; the "
+                         "answer gives the record's new revision.",
              params={'anchor': 'The anchor of the document to update'})
     def put(self, anchor_ai_code: str, anchor_ai: str) -> tuple[Any, int] | Response:
         try:
@@ -250,13 +272,14 @@ class DocOperations(TokenResource):
             if not request.is_json:
                 return "Request must be in JSON format", 415
 
-            data, refusal = _json_body(object_only=True)
+            data, refusal = _json_body(object_only=True, kind="put")
             if refusal:
                 return refusal
             document_id = _document_id(anchor_ai_code, anchor_ai)
             if document_id is None:
                 return ANCHOR_PATH_ERROR, 400
-            response_data, http_response_status = data_entry_logic.update_document(document_id, data)
+            response_data, http_response_status = data_entry_logic.update_document(document_id, data,
+                                                                                   _precondition())
             return response_data, http_response_status
 
         except Exception:
@@ -271,7 +294,10 @@ class DocOperations(TokenResource):
                          "with those qualifiers; none for the key's own record) and keeps the others, in one atomic "
                          "write; the document goes with its last record (404 when there is no such record). "
                          "If no body is provided, the entire document is deleted; a body that names no link "
-                         "(no 'links', an empty list) and does not remove a record is refused with 400.",
+                         "(no 'links', an empty list) and does not remove a record is refused with 400. "
+                         "Optional If-Match: \"<revision>\" (or *) and If-None-Match: * headers make the write "
+                         "conditional on the record named (ADR 0058): 412 with nothing written when it fails; the "
+                         "answer gives the record's new revision.",
              params={'anchor': 'The anchor of the document to delete or modify'})
     def delete(self, anchor_ai_code: str, anchor_ai: str) -> tuple[Any, int] | Response:
         try:
@@ -288,7 +314,7 @@ class DocOperations(TokenResource):
             # A JSON body removes the links it names (a partial delete); without a body the whole document is
             # deleted. A body that cannot be read, or names no link, is refused, never taken for no body.
             if request.is_json and request.content_length:
-                data, refusal = _json_body(object_only=True)
+                data, refusal = _json_body(object_only=True, kind="delete")
                 if refusal:
                     return refusal
                 if 'removeRecord' in data:
@@ -298,13 +324,14 @@ class DocOperations(TokenResource):
                                 "error": "A DELETE that removes a record has 'removeRecord': true, the record's "
                                          "'qualifiers' (a list of {AI: value}; none for the key's own record) and "
                                          "no 'links'"}, 400
-                    response_data, http_response_status = data_entry_logic.delete_record(document_id, qualifiers)
+                    response_data, http_response_status = data_entry_logic.delete_record(document_id, qualifiers,
+                                                                                         _precondition())
                     return response_data, http_response_status
                 if not _names_links(data):
                     return {"response_status": 400,
                             "error": "A DELETE with a body removes the links it names: 'links' must be a non-empty "
                                      "list of links. Send no body to delete the whole document"}, 400
-                response_data, http_response_status = data_entry_logic.delete_links(document_id, data)
+                response_data, http_response_status = data_entry_logic.delete_links(document_id, data, _precondition())
                 return response_data, http_response_status
 
             response_data = data_entry_logic.delete_document(document_id)

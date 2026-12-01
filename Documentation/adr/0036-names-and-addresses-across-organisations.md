@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (21 November 2026) |
+| Status | **Accepted** (21 November 2026); §2.5 added on 1 December 2026 (F-019's residuals (1), (3) and (4)) |
 | Backlog item | 10.1, phase 1 of the security assessment ([ADR 0020](0020-security-assessment.md)); threat T-T3, gap G-30 of the [threat model](../threat-model.md); finding F-019 |
-| Decided by | the owner of the branch's standing instruction (take the recommended option and carry on): e-mail addresses unique per organisation instead of per installation; user names kept as the installation's sign-in names, with the refusals an organisation's administrator meets counted (5 in 15 minutes) and those naming another organisation's account journalled in the operator's trail. Sign-in names qualified by organisation were not taken |
+| Decided by | the owner of the branch's standing instruction (take the recommended option and carry on): e-mail addresses unique per organisation instead of per installation; user names kept as the installation's sign-in names, with the refusals an organisation's administrator meets counted (5 in 15 minutes) and those naming another organisation's account journalled in the operator's trail. Sign-in names qualified by organisation were not taken. On 1 December 2026, the owner being away, the recommended option for the residuals: a daily limit of names of other organisations, counted from the audit trail, and both limits as settings (§2.5) |
 | Amends | [ADR 0002](0002-tenants.md) (one user collection, unique names and addresses) and [ADR 0004](0004-e-mail.md) decision 6 (recovery by address finds one account) |
 
 ## 1. Context
@@ -62,6 +62,25 @@ person has an account, and it is limited per address at the proxy ([ADR 0031](00
 - *A neutral refusal text only*: any refusal of a taken name tells the same thing, whatever its words.
 - *Unique addresses kept, refusal hidden*: an address could then not be saved without telling the administrator why.
 
+### 2.5 A daily limit, and the limits as settings (1 December 2026)
+
+Five names every 15 minutes still allowed about 480 guesses a day per administrator, and the limit was a constant
+(F-019's residuals (1) and (3)). Now:
+
+- `app.name_refusals_today()` counts the administrator's `user-create-refused` events of the last 24 hours in the
+  operator's audit trail (`journal.refusals_since()`; the trail keeps them longer than a day whatever the retention).
+  With 20 (`NAME_REFUSALS_DAY`) no user is created, whatever the name, until the oldest of them is a day old:
+  `users.nameLimitDay` (429, the hours to wait; twelve languages). The refusal at the limit is written to the audit
+  log (`reason=day-limit`) but not journalled, so it does not lengthen the wait. Names of the organisation's own users
+  are not counted over the day: the administrator sees them anyway.
+- Both limits are settings: `PORTAL_NAME_REFUSALS` (1 to 50, 5 when empty) and `PORTAL_NAME_REFUSALS_DAY` (1 to 500,
+  20 when empty); outside the bounds, or not a whole number, the default with a warning (`domains.whole_setting()`,
+  which `days_setting()` of ADR 0035 §2.6 now uses).
+- The invitation path of `create_user()` (mail on, an address, "invite") is inside the same count; `test_mail.py` now
+  proves that a refused or limited invitation sends nothing and issues no link (residual (4)).
+
+A probe now learns at most 20 names of other organisations a day per administrator, each in the operator's trail.
+
 ## 3. Consequences
 
 - Finding F-019 fixed for addresses; for user names the oracle remains, limited to 5 guesses per administrator every
@@ -69,8 +88,11 @@ person has an account, and it is limited per address at the proxy ([ADR 0031](00
 - One person may now have accounts in several organisations with one address (a consultant, a shared mailbox), which
   previously needed an address per account.
 - Residuals: a name can still be tested slowly (about 480 a day per administrator, each one journalled when it is
-  another organisation's); `sso.noProvider` tells which e-mail domains use single sign-on; the limit is a constant,
-  not a setting; the server administrator creating a tenant's first administrator is not counted (it sees every user).
+  another organisation's) — since §2.5 at most 20 a day; `sso.noProvider` tells which e-mail domains use single
+  sign-on (by design, §2.3); the limit is a constant, not a setting — settings since §2.5; the server administrator
+  creating a tenant's first administrator is not counted (it sees every user). Still open: an operator with many
+  organisation administrators multiplies the daily limit by their number (each journalled).
 - Tests: `test_tenants.py` (addresses per organisation, the operator's scope, recovery's accounts, the limit, the
-  journal, the window, server administrators), `test_mail.py` (a recovery link to each account of an address),
+  journal, the window, server administrators; since §2.5 the daily limit, its wait in hours, its window and the
+  settings), `test_mail.py` (a recovery link to each account of an address; since §2.5 invitations counted),
   `test_sso.py` (the configuration's organisation's account signs in).

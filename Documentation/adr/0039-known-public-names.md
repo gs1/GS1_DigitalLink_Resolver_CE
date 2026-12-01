@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (21 November 2026) |
+| Status | **Accepted** (21 November 2026); §2.4 added on 1 December 2026 (F-022's residual (3)) |
 | Backlog item | 10.1, phase 1 of the security assessment ([ADR 0020](0020-security-assessment.md)); threat T-R2 of the [threat model](../threat-model.md); finding F-022 |
 | Decided by | the owner of the branch's standing instruction (take the recommended option and carry on): the name a request was made on is written only when the installation knows it (`FQDN`, a new setting `FQDN_ALIASES`, an organisation's verified domain), any other gets `FQDN`; the redirects the proxies write themselves no longer carry the `Host` the client sent. Refusing unknown names (421) was not taken |
 | Amends | [ADR 0009](0009-tenant-domains.md) §8 (the addresses written on the name requested): the option *a list of the installation's names in `.env`*, not chosen there, is now taken |
@@ -53,6 +53,25 @@ domain, and any name nobody listed get `FQDN`. The request is still answered: on
 | The host's nginx | the HTTP redirect to `$server_name` | a default site refusing other names (a certificate for it, or `ssl_reject_handshake`, which Ubuntu 22.04's nginx 1.18 lacks) |
 | Caches | nothing written that a forged header chose | `Vary: Host` or `Cache-Control: private` on every answer (relies on every cache honouring it; the description file is meant to be cached) |
 
+### 2.4 The host's nginx watched (1 December 2026)
+
+F-022's residuals, the owner away, the recommended option taken. An installation made before this ADR keeps, on the
+host, the site whose port 80 redirected to `https://$host…` — the name the client sent — until the installer is run
+again (residual (3)); nothing told the operator. The portal's monitoring now has a check `hostname`
+([ADR 0008](0008-monitoring-and-alerts.md)): once an hour (`HOSTNAME_EVERY`) it asks the installation's own address
+(`PORTAL_MONITOR_TLS_HOST`, else `FQDN`; not checked when local), over `http` and `https`, with the `Host`
+`made-up-name.invalid` (a name nobody can own), without following redirects. An answer whose `Location` or `Link`
+header names that host is an alert, `alert-hostname` (twelve languages: the address, the made-up name, the answer,
+*run the installer again*), reminded every week (`HOSTNAME_REMIND_DAYS`) and resolved, `alert-hostname-ok`, when the
+site answers with the installation's own name or a relative address; unknown when neither scheme answers. The check
+covers anything in front of the installation that repeats the client's `Host`, not only the old template.
+
+Not taken: a default site on the host refusing unknown names (residual (1)): on port 443 it needs a certificate or
+`ssl_reject_handshake`, missing from the nginx of Ubuntu 22.04, and an unknown name is already answered with the
+installation's names (§2.1); writing `FQDN_ALIASES` from the host's sites (residual (2)): the installer does not own
+sites an operator adds by hand. The web server's description file and the portal naming `FQDN` only (residual (4)) is
+not a reflection.
+
 ## 3. Consequences
 
 - An operator whose installation answers on a second name (its own server block and certificate on the host) must
@@ -62,7 +81,8 @@ domain, and any name nobody listed get `FQDN`. The request is still answered: on
   carry the installation's names only.
 - Residuals: the portal does not use the request's host for addresses (it writes `FQDN` or `RESOLVER_PUBLIC_URL`) and
   is unchanged; the host's nginx still passes every name to the installation (a request on an unknown name is
-  answered); the list is a setting to keep in step with the host's sites by hand.
+  answered); the list is a setting to keep in step with the host's sites by hand; installations made before this ADR
+  keep the old redirect until the installer is run again — reported by the monitoring since §2.4.
 
 ## 4. Delivery
 

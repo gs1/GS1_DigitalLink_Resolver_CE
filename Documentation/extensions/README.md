@@ -1071,6 +1071,7 @@ The job worker checks the installation every `PORTAL_MONITOR_MINUTES` (5; 0 swit
 | 404 spikes | requests answered "code not registered" in the last hour, for the installation and for each organisation | at least `PORTAL_ALERT_404_MIN` (20) and `PORTAL_ALERT_404_FACTOR` (3) times the usual hour of the 7 days before |
 | Request log space | the log's used pages and indexes (`collStats`) against the most space set on *Requests → Retention* (ADR 0006 §9) | from 80 % of the limit; unknown without a limit |
 | GCP length table | the date GS1 gave the list in use (ADR 0015) | `PORTAL_MONITOR_GCP_DAYS` (90) days old or more; unknown without a list or with the setting at 0 |
+| Example passwords | once an hour: what `portal-db-init` found at its last start (MongoDB's root password) and the first portal user (`PORTAL_ADMIN_USERNAME`) checked against the example password of `.env.example` (ADR 0062) | one of them is still the example while `FQDN` is a real host; reminded weekly; unknown until `portal-db-init` of this version has run |
 
 **Messages** (with e-mail on): one when a check goes into alert, a reminder every 24 hours while it lasts, one when it
 is resolved (spikes simply end). The request log's space has no daily reminder: one message at 80 % and one at each
@@ -1659,13 +1660,21 @@ runs imports with the same rules).
   `docker compose up -d frontend-proxy-service`; the proxy's log shows the limits in force
   (`docker compose logs frontend-proxy-service | grep 'request limits'`) and each refusal as a line with status 429
   (with `PROXY_ACCESS_LOG=full`, also as a warning, `limiting requests`, naming the client).
+- In front of it, the host's nginx (modes `letsencrypt` and `certificate`) limits each client address for every site it
+  serves ([ADR 0063](../adr/0063-host-nginx-limits.md)): 200 connections at once (`HOST_NGINX_LIMIT_CONNECTIONS`) and
+  200 requests a second, bursts of 400 (`HOST_NGINX_LIMIT_RATE`), 429 beyond them, and the time a slow client may take
+  (10 s for the headers, 15 s between reads of the body, 30 s between writes of the answer). The installer writes
+  `/etc/nginx/conf.d/gs1resolver-limits.conf` on every run: after a change in `.env`, run it again. Addresses exempt
+  at the proxy are not exempt here; for an integrator resolving in bulk raise the rate or set it to `0`.
 - The logs keep no scanner's address ([ADR 0043](../adr/0043-access-logs.md)). The front-end proxy writes one line per
   request with the time, the method, the path's first segment (`/01`, `/portal`; `/...` for anything else, such as a
   compressed link), the status, the size and the time taken: never the client's address, the rest of the path, the
   query string, the User-Agent or the referrer. `PROXY_ACCESS_LOG=full` writes the former line with all of them, for a
   diagnosis (personal data: say so in the privacy notice while it lasts); `off` writes nothing. The resolver, the data
-  entry API and the portal write no access log, and the installer's nginx sites keep none (`access_log off;`); for a
-  site written before, the installer prints the command that turns its log off. Each container keeps at most
+  entry API and the portal write no access log, and the host's nginx sites keep none (`access_log off;` in each
+  server): the installer gives it to a site it keeps and to the server Certbot adds, `custom-domains.sh apply` to the
+  organisations' sites, each tested with `nginx -t` and put back as it was when nginx refuses it (then correct what
+  `sudo nginx -t` reports and run the script again). Each container keeps at most
   `LOG_MAX_FILES` files (5) of `LOG_MAX_SIZE` (10m) of output, the oldest dropped first. After a change:
   `docker compose up -d`; `docker compose logs frontend-proxy-service | grep 'access log'` shows the choice in force.
 - No service that answers requests is given the root database credentials
@@ -1704,8 +1713,13 @@ sudo cat /etc/resolver-backup.key                 # copy the three lines to the 
 To keep the server unable to read its own backups, put the key's public part (`age-keygen -y /etc/resolver-backup.key`,
 `age1…`) in `BACKUP_RECIPIENTS` in `.env` (several separated by spaces) and move the key file off the server: the backup
 needs only the public keys. Without age the backup fails (`ERROR: age is not installed`, status 1, an alert from the
-portal's monitoring); `BACKUP_ENCRYPTION=off` in `.env` writes unencrypted archives, with a warning in each run, for a
-destination that encrypts by itself. Archives written before stay unencrypted until the 14 days remove them.
+portal's monitoring); `BACKUP_ENCRYPTION=off` in `.env` writes unencrypted archives, with a warning in each run and
+the portal's backup alert to the server administrators until an encrypted backup follows. Archives written before
+stay unencrypted until the 14 days remove them. To replace the key (a copy that may have leaked, a person who left):
+`sudo scripts/rotate-secrets.sh backup-key` writes a new one in the same file and appends the former to
+`/etc/resolver-backup.key.previous`; copy the new key off the server at once, and keep the `.previous` file (and its
+copy) while archives encrypted to the former key exist — `restore-rehearsal.sh` reads both. Copies made before the
+rotation still open with the former key.
 
 ```bash
 sudo scripts/resolver-backup.sh                                     # test: prints OK and the sizes (ERROR and status 1 on a failure)
@@ -1776,6 +1790,7 @@ rotates all four; name some to rotate only those:
 | `resolver-db` | `RESOLVER_DB_PASSWORD` | Nothing: the same for the resolver's database user (ADR 0030) |
 | `data-entry-db` | `DATA_ENTRY_DB_PASSWORD` | Nothing: the same for the data entry API's database user |
 | `data` (only when named) | `PORTAL_DATA_KEY` | The former key is kept as `PORTAL_DATA_KEY_PREVIOUS`; the portal seals the stored single sign-on client secrets again with the new key when it starts (ADR 0044). Rotate it again only after that start |
+| `backup-key` (only when named) | the key file `BACKUP_KEY_FILE` (`/etc/resolver-backup.key`) | A new age key in the same file, the former appended to `<file>.previous`; no service recreated; copy the new key off the server at once (ADR 0044 §2.3) |
 | `mongo` | `MONGO_INITDB_ROOT_PASSWORD`, `MONGO_URI` | Changed in MongoDB first (the new password given to `mongosh` on standard input); when the database refuses, `.env` keeps the old one and the script ends with status 1 |
 
 No secret is printed or put on a command line. The previous `.env` is kept as `.env.bak-<time>` (mode 600) for going
@@ -1796,7 +1811,7 @@ it, and a clone elsewhere would start with an empty database.
 | Step | What happens | When it fails |
 |---|---|---|
 | 1. Checks | `docker-compose.yml` is the official one (no `portal-service`); no uncommitted change to the official files; the database answers with the credentials of `.env`, else `.env.example`'s (`gs1resolver`); the records counted per collection | it stops; nothing changed. `--check` stops here in any case |
-| 2. Backup | `mongodump --archive --gzip` of the whole database into `BACKUP_DIR` (`/var/backups/resolver`), `pre-upgrade-<date>.archive.gz`, mode 600 | it stops; nothing changed |
+| 2. Backup | `mongodump --archive --gzip` of the whole database into `BACKUP_DIR` (`/var/backups/resolver`), encrypted with age to the backup key (`BACKUP_KEY_FILE`, `/etc/resolver-backup.key`, made when there is none — keep a copy off the server; age installed when missing), `pre-upgrade-<date>.archive.gz.age`, mode 600 | it stops; nothing changed |
 | 3. Stop | `docker compose down --remove-orphans` with the official file (the volume is kept) | it stops |
 | 4. Code | the remote `expansion` (`UPGRADE_REPOSITORY`) fetched, its `master` checked out as a local branch; the official branch stays | the way back is printed |
 | 5. `.env` | the database's user, password and connection string, and the data entry API's token, written when `.env` does not set them (a copy `.env.bak-<time>` first) so the installer keeps them | — |

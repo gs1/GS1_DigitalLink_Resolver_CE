@@ -6,7 +6,8 @@ Checks, without Docker or MongoDB:
   * docker-compose.yml through "docker compose config", without .env: MongoDB's root credentials (MONGO_URI,
     MONGO_INITDB_ROOT_*) reach only the database and portal-db-init, every other service sees them empty; the
     resolver and the data entry API start after portal-db-init has finished well; the database and the proxy are
-    published on the host's loopback address unless .env names another;
+    published on the host's loopback address unless .env names another; the five Python services' root file system
+    read only with /tmp in memory (ADR 0061);
   * the Dockerfiles of the resolver, the data entry API and the portal: the image runs as a user of its own, not root,
     and its final stage installs no package from Debian's repository (the official images installed nano: an editor
     for whoever gets a shell in the container; finding U-006, ADR 0050);
@@ -95,6 +96,21 @@ def compose_checks() -> None:
           and services["frontend-proxy-service"]["environment"].get("PROXY_BIND_ADDRESS") == "127.0.0.1",
           "compose: without .env the proxy is published on the host's loopback address only (and told so)",
           services["frontend-proxy-service"].get("ports"))
+    # read-only file systems (F-012 residual 2, ADR 0061): only /tmp in memory, with a size, and the declared volumes
+    read_only = {"web-service": "64m", "data-entry-service": "64m", "portal-db-init": "64m",
+                 "portal-service": "256m", "portal-worker": "256m"}
+    for name, size in read_only.items():
+        svc = services[name]
+        check(svc.get("read_only") is True and svc.get("tmpfs") == [f"/tmp:size={size}"],
+              f"compose: {name}'s root file system is read only, /tmp a memory file system of {size}",
+              (svc.get("read_only"), svc.get("tmpfs")))
+        writable = sorted(v.get("target") for v in svc.get("volumes") or [] if not v.get("read_only"))
+        check(writable == (["/app/config"] if name in ("portal-service", "portal-worker") else []),
+              f"compose: {name} writes to " + ("no volume but its configuration's (/app/config)"
+                                               if name in ("portal-service", "portal-worker") else "no volume"), writable)
+    check(not any(services[n].get("read_only") for n in ("database-service", "frontend-proxy-service")),
+          "compose: the database and the proxy are not read only (the ADR's residual: the official image, the "
+          "configuration written at start)")
     config = compose_config(["PROXY_BIND_ADDRESS=0.0.0.0", "DATABASE_BIND_ADDRESS=10.0.0.4"])
     if config is not None:
         services = config["services"]
@@ -309,6 +325,23 @@ def db_init_checks() -> None:
         check(("example root password" in run.stdout) == warned and "gs1resolver:gs1resolver" not in run.stdout + run.stderr,
               f"db_init: the example root password {'warned about' if warned else 'not warned about'} when FQDN is "
               f"{fqdn}", run.stdout[-300:])
+
+    # what it found, kept for the portal's monitoring (ADR 0062): the settings' names, never a value
+    import inspect
+    import mongomock
+    portal_database = mongomock.MongoClient()[portal_db]
+    db_init.record_examples(portal_database, ["MONGO_URI"])
+    doc = portal_database["settings"].find_one({"_id": db_init.EXAMPLES_SETTING}) or {}
+    check(doc.get("value", {}).get("names") == ["MONGO_URI"] and doc["value"].get("at") is not None
+          and "gs1resolver" not in json.dumps(doc, default=str),
+          "db_init: the example secrets found recorded in the portal's settings by name only (ADR 0062)", doc)
+    db_init.record_examples(portal_database, [])
+    check(portal_database["settings"].find_one({"_id": db_init.EXAMPLES_SETTING})["value"]["names"] == [],
+          "db_init: …and cleared at the next start once changed")
+    source = inspect.getsource(db_init.main)
+    check("record_examples(database, examples)" in source
+          and "examples = [] if example_secrets.development() else" in source,
+          "db_init: main() records them at every start, none in development")
 
 
 # --------------------------------------------------------------------------- the resolver's collections

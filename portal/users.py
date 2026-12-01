@@ -33,6 +33,7 @@ import hashlib
 import hmac
 import os
 import re
+import secrets
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
@@ -50,8 +51,10 @@ EMAIL = re.compile(r"^[^@\s\x00-\x1f\x7f]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}
                    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$")
 EMAIL_MAX = 254
 FIELDS = ("hash", "role", "prefixes", "tenant", "email", "disabled", "mustChange", "created", "lastLogin",
-          "invited", "language", "languageChosen", "notify", "sso")
-OPTIONAL_FIELDS = ("tenant", "email", "invited", "language", "languageChosen", "notify", "sso")   # absent when empty
+          "invited", "language", "languageChosen", "notify", "sso", "uid", "sessionsEnded")
+# absent when empty; uid: a random id given at creation (an account removed and made again has another, ADR 0041 §2.4);
+# sessionsEnded: when its sessions were ended other than by signing out (sessions._record_end())
+OPTIONAL_FIELDS = ("tenant", "email", "invited", "language", "languageChosen", "notify", "sso", "uid", "sessionsEnded")
 # The languages of the interface and the e-mails (Documentation/adr/0014-interface-languages.md)
 LANGUAGES = ("en-GB", "pt-BR", "es", "fr", "de", "it", "tr", "zh-Hans", "ja", "ko", "hi", "ar")
 # Hash of a random password, checked when the username does not exist so that response
@@ -83,7 +86,7 @@ def _account(value) -> dict:
         value = {"hash": value, "role": "admin"}
     account = {"hash": "", "role": "admin", "prefixes": [], "tenant": None, "email": None, "disabled": False,
                "mustChange": False, "created": None, "lastLogin": None, "invited": None, "language": None,
-               "languageChosen": False, "notify": {}, "sso": None}
+               "languageChosen": False, "notify": {}, "sso": None, "uid": None, "sessionsEnded": None}
     account.update({k: v for k, v in value.items() if k in FIELDS})
     if account["role"] not in ROLES:
         account["role"] = "reader"
@@ -229,7 +232,8 @@ def set_password(username: str, password: str, must_change: bool = False, role: 
     with locked():
         account = get(username)
         if account is None:
-            account = _account({"role": role or "admin", "created": _now(), "tenant": tenant})
+            account = _account({"role": role or "admin", "created": _now(), "uid": secrets.token_hex(8),
+                                "tenant": tenant})
         account["hash"] = generate_password_hash(password)
         account["mustChange"] = must_change
         account["invited"] = None
@@ -254,7 +258,8 @@ def create(username: str, password: str | None, role: str, prefixes=(), must_cha
     if role not in ROLES:
         raise UserError("users.roleInvalid")
     prefixes = clean_prefixes(prefixes)
-    account = _account({"role": role, "prefixes": prefixes, "created": _now(), "tenant": tenant or None,
+    account = _account({"role": role, "prefixes": prefixes, "created": _now(), "uid": secrets.token_hex(8),
+                        "tenant": tenant or None,
                         "email": clean_email(email), "language": clean_language(language)})
     if password is None:
         if not account["email"]:

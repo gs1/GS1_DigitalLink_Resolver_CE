@@ -4,7 +4,7 @@ Monitoring and alerts by e-mail (Documentation/adr/0008-monitoring-and-alerts.md
 The job worker calls run() every PORTAL_MONITOR_MINUTES (app.MONITORING, worker.py); one replica at a time does the
 checks (the "monitor" lock, not waited for). Each check keeps a document in the portal's collection "alerts":
 
-    {_id: "resolver" | "settings" | "backup" | "certificate" | "logspace" | "gcptable" | "journal" | "404:*" |
+    {_id: "resolver" | "settings" | "backup" | "certificate" | "logspace" | "gcptable" | "journal" | "secrets" | "hostname" | "404:*" |
           "404:<tenant id>",
      state: "ok" | "alert" | "unknown", since, checkedAt, failures, detail, notifiedAt, notifiedLevel, tenant}
 
@@ -23,6 +23,13 @@ The journal's hash chains (Documentation/adr/0026-journal-integrity.md, section 
 verification (the worker's daily one, or an administrator's) found a chain broken.
 The resolver's caches of the portal's settings (finding F-033, Documentation/adr/0053-settings-age.md) are an alert
 while the resolver's heartbeat, through the proxy, says "settings": "stale".
+The example secrets of .env.example (Documentation/adr/0062-example-secrets-watched.md) are an alert, checked once an
+hour and reminded every SECRETS_REMIND_DAYS days, while MongoDB's root password or the first portal user's password is
+still the example outside development.
+The host's nginx (finding F-022, Documentation/adr/0039-known-public-names.md §2.4) is an alert, checked once an hour
+and reminded every HOSTNAME_REMIND_DAYS days, while a request for the installation's address under a made-up host
+name (FORGED_HOST) is answered with that name in its Location or Link header: a site written before ADR 0039, which
+redirected to the client's Host, until the installer is run again.
 Server administrators receive the installation's alerts; an organisation's administrators its spikes of 404.
 
 Settings (section 3.4 of the ADR):
@@ -46,6 +53,7 @@ import requests
 from pymongo.errors import PyMongoError
 
 import gcp
+import example_secrets
 import journal
 import notify
 import requestlog
@@ -67,8 +75,13 @@ TOP_CODES = 5
 DEFAULT_URL = "http://frontend-proxy-service/.well-known/gs1resolver"
 SPACE_ALERT = 80
 SPACE_STEP = 5
-CHECKS = ("resolver", "settings", "backup", "certificate", "logspace", "gcptable", "journal")
+CHECKS = ("resolver", "settings", "backup", "certificate", "logspace", "gcptable", "journal", "secrets", "hostname")
+SECRETS_EVERY = timedelta(hours=1)    # the first user's password is checked against the example once an hour
+SECRETS_REMIND_DAYS = 7
 GCP_REMIND_DAYS = 7
+HOSTNAME_EVERY = timedelta(hours=1)   # the host's nginx asked under a made-up name once an hour
+HOSTNAME_REMIND_DAYS = 7
+FORGED_HOST = "made-up-name.invalid"  # a name nobody can own (RFC 2606), sent as the Host of the hostname check
 HISTORY = "alert_history"
 HISTORY_DAYS = 400
 KINDS = CHECKS + ("404",)
@@ -187,11 +200,17 @@ def check_backup(now: datetime) -> tuple[str, dict]:
     good = last.get("lastOk") or (last["at"] if last.get("ok") else None)
     good = good if isinstance(good, datetime) or good is None else store.parse_iso(str(good))
     detail = {"at": store.iso(at), "ok": bool(last.get("ok")), "file": last.get("file"), "size": last.get("size"),
-              "error": last.get("error"), "lastOk": store.iso(good) if good else None}
+              "error": last.get("error"), "lastOk": store.iso(good) if good else None,
+              "encrypted": last.get("encrypted") if isinstance(last.get("encrypted"), bool) else None}
     if not last.get("ok"):
         return "alert", {**detail, "reason": "failed"}
     if at is None or now - at > timedelta(hours=backup_hours()):
         return "alert", {**detail, "reason": "late", "hours": backup_hours()}
+    # a backup written in clear (BACKUP_ENCRYPTION=off; ADR 0044 §2.5); a record without the field (an older script) is
+    # not judged
+    if last.get("encrypted") is False:
+        return "alert", {**detail, "reason": "unencrypted",
+                         "error": last.get("error") or "the archives are written unencrypted (BACKUP_ENCRYPTION=off)"}
     return "ok", detail
 
 
@@ -269,6 +288,61 @@ def check_journal() -> tuple[str, dict]:
     broken = list(found.get("broken") or [])
     detail = {"at": store.iso(found["at"]), "chains": found.get("chains"), "count": len(broken), "broken": broken[:10]}
     return ("alert" if broken else "ok"), detail
+
+
+def check_secrets() -> tuple[str, dict]:
+    """("alert" | "ok" | "unknown", detail) for the example secrets of .env.example still in use outside development
+    (Documentation/adr/0062-example-secrets-watched.md): MongoDB's root password, as portal-db-init found it at its last
+    start (the setting security.examples; unknown before it has run with this version), and the first portal user's
+    password if it is still PORTAL_ADMIN_PASSWORD's example. detail: names (the settings, never a value), at."""
+    if example_secrets.development():
+        return "ok", {"names": [], "development": True}
+    found = store.get_setting("security.examples")
+    names = list((found or {}).get("names") or [])
+    admin = os.environ.get("PORTAL_ADMIN_USERNAME", "").strip()
+    example = example_secrets.EXAMPLE_VALUES["PORTAL_ADMIN_PASSWORD"]
+    if admin and users.verify(admin, example):
+        names.append("PORTAL_ADMIN_PASSWORD")
+    if found is None and not names:
+        return "unknown", {"reason": "notRecorded"}
+    detail = {"names": names}
+    if found and found.get("at"):
+        detail["at"] = store.iso(found["at"])
+    return ("alert" if names else "ok"), detail
+
+def forged_answer(url: str) -> requests.Response:
+    """The answer to url asked with the Host FORGED_HOST, redirects not followed (raises requests.RequestException)."""
+    return requests.get(url, headers={"Host": FORGED_HOST}, allow_redirects=False, timeout=TIMEOUT_SECONDS)
+
+
+def check_hostname() -> tuple[str, dict]:
+    """("alert" | "ok" | "unknown", detail): the installation's address (tls_host(), over http and https) asked with
+    the Host FORGED_HOST, not following redirects; an alert when an answer names that host in its Location or Link
+    header (the host's nginx, or anything before the installation, repeating the client's Host; ADR 0039 §2.4);
+    unknown when the host is local or neither scheme answers. detail: host, reflected (the schemes), location (the
+    first such header, cut), unreachable (the schemes that did not answer)."""
+    host = tls_host()
+    if not host:
+        return "unknown", {"reason": "notChecked"}
+    reflected, unreachable, location = [], [], ""
+    for scheme in ("http", "https"):
+        try:
+            answer = forged_answer(f"{scheme}://{host}/")
+        except requests.RequestException:
+            unreachable.append(scheme)
+            continue
+        for header in ("Location", "Link"):
+            value = answer.headers.get(header) or ""
+            if FORGED_HOST in value.lower():
+                if scheme not in reflected:
+                    reflected.append(scheme)
+                location = location or value[:200]
+    if len(unreachable) == 2:
+        return "unknown", {"host": host, "reason": "unreachable", "unreachable": unreachable}
+    detail = {"host": host, "reflected": reflected, "unreachable": unreachable}
+    if reflected:
+        detail["location"] = location
+    return ("alert" if reflected else "ok"), detail
 
 
 def _megabytes(n) -> str:
@@ -489,6 +563,21 @@ def _run(now: datetime) -> dict:
                                        "chains": "\n".join(f"  {b['chain']}: {b['kind']}"
                                                            + (f" #{b['seq']}" if b.get("seq") else "")
                                                            for b in detail.get("broken") or []) or "-"})
+    # the example secrets of .env.example (ADR 0062), once an hour: the first user's password is checked by its hash
+    secrets_doc = _col().find_one({"_id": "secrets"}) or {}
+    if not secrets_doc.get("checkedAt") or now - secrets_doc["checkedAt"] >= SECRETS_EVERY:
+        state, detail = check_secrets()
+        found["secrets"] = _update("secrets", state, detail, now, ("alert-secrets", "alert-secrets-ok"),
+                                   params={"names": "\n".join(f"  {n}" for n in detail.get("names") or []) or "-"},
+                                   remind_hours=SECRETS_REMIND_DAYS * 24)
+    # the host's nginx under a made-up host name (F-022, ADR 0039 §2.4), once an hour
+    host_doc = _col().find_one({"_id": "hostname"}) or {}
+    if not host_doc.get("checkedAt") or now - host_doc["checkedAt"] >= HOSTNAME_EVERY:
+        state, detail = check_hostname()
+        found["hostname"] = _update("hostname", state, detail, now, ("alert-hostname", "alert-hostname-ok"),
+                                    params={"url": f"https://{detail.get('host') or ''}/", "forged": FORGED_HOST,
+                                            "location": detail.get("location") or "-"},
+                                    remind_hours=HOSTNAME_REMIND_DAYS * 24)
     # spikes of 404 per scope
     tenant_list = tenants.load()
     for scope, entry in spikes(now, tenant_list).items():
