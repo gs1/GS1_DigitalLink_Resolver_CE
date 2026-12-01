@@ -2,6 +2,14 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### Error answers: one rule in the tests, for the portal's routes too (session 80)
+- **Changed (development tests): the rule against answers built from an exception's text is wider**
+  ([ADR 0050](../adr/0050-error-answers.md) §2.5, residual of finding U-006; code `d41784e`): one rule, in
+  `dev-tests/exception_answers.py`, now reads the resolver, the official data entry API and the portal's routes, and
+  also finds a name taken from the exception, a traceback and a `raise` carrying its text. Applied, it found no
+  answer that sends an exception's text; ten places that only log it are now marked as such. Nothing changes for
+  users or operators.
+
 ### Compressed GS1 Digital Links without a Node.js start-up per scan (session 80)
 - **Changed: the resolver keeps its GS1 Digital Link Toolkit processes running**
   ([ADR 0047](../adr/0047-toolkit-processes.md) §2.7, residual of finding U-002; code `a416d35`): a compressed GS1

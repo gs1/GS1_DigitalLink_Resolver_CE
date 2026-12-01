@@ -2143,3 +2143,10 @@ in the development environment. A Python port of the decompression, the other wa
 weighed and not taken: the toolkit's 8,000 lines and tables would have had nothing to be checked against but the
 toolkit itself. Writing it found that a process that has ended is best replaced before the request rather than
 answered with 503, as the first version of a check expected. 10 mutations, all caught.
+
+Last, U-006's residual (2) (`d41784e`; [ADR 0050](adr/0050-error-answers.md) §2.5): the tests' rule against answers
+built from an exception's text read only the resolver and the data entry API, and only `except … as e` blocks using
+`e` itself. Written once for the three programs that need it, it now follows a name taken from the exception, a
+traceback and a `raise`, and reads the portal's route functions as well. Its first run found the session's own
+`ToolkitBusy` texts and the portal's `_log_unavailable()` answers, all logged and never sent, and now marked so.
+8 mutations, all caught.

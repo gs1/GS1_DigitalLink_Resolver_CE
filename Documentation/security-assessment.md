@@ -82,7 +82,7 @@ branch; the ADR says what was decided and why, and the [changelog](extensions/CH
 | U-003 | Targets sent to the data entry API follow the portal's rule; targets stored before reported to the operator | Official data entry API | Medium | [0048](adr/0048-data-entry-target-rule.md), [0056](adr/0056-records-outside-the-rules.md) | `af12fac` | 3.2.0; report: unreleased |
 | U-004 | Anchors of one shape and one document id per anchor; anchors stored before under other shapes reported to the operator | Official data entry API | Low | [0049](adr/0049-data-entry-anchors.md), [0056](adr/0056-records-outside-the-rules.md) | `af12fac` | 3.2.0; report: unreleased |
 | U-005 | No lost update in the data entry API's writes | Official data entry API | Medium | [0027](adr/0027-conditional-writes.md) | `875db4b` | 3.2.0 |
-| U-006 | Error answers without the exception's text; images without a root user or an editor | Official images | Low | [0030](adr/0030-least-privilege-services.md), [0050](adr/0050-error-answers.md) | `6653986` | 3.2.0 |
+| U-006 | Error answers without the exception's text, the tests' rule covering the portal's routes; images without a root user or an editor | Official images | Low | [0030](adr/0030-least-privilege-services.md), [0050](adr/0050-error-answers.md) | `6653986`, `d41784e` | 3.2.0; the wider rule: unreleased |
 
 ## 4. Resilience and performance
 
