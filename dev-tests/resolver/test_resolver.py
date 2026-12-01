@@ -1177,6 +1177,55 @@ if NODE:
 else:
     print("SKIP the toolkit's Node.js processes (node not found)")
 
+# The toolkit's limits as settings (ADR 0047 §2.8, residual (2) of U-002): read when the server process starts,
+# a value outside its range keeps the default and create_app() warns; the limits are said in the log.
+TOOLKIT_START = r"""
+import json, logging, os, sys
+sys.path.insert(0, os.getcwd())
+logging.basicConfig(level=logging.INFO, stream=sys.stderr)
+from __init__ import create_app
+create_app()
+import web_logic
+print(json.dumps([web_logic.TOOLKIT_PROCESSES, web_logic.TOOLKIT_WAIT, web_logic.TOOLKIT_TIMEOUT,
+                  sorted(web_logic.TOOLKIT_INVALID)]))
+"""
+
+
+def toolkit_start(**settings):
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("RESOLVER_DB_", "MONGO_", "DATA_ENTRY_DB_",
+                                                                    "RESOLVER_TOOLKIT_"))}
+    env.update({"RESOLVER_DB_USERNAME": "resolver_web", "RESOLVER_DB_PASSWORD": "pw-of-its-own",
+                "RESOLVER_DB_HOST": "127.0.0.1:9", "FQDN": "id.example.org", **settings})
+    run = subprocess.run([sys.executable, "-c", TOOLKIT_START], cwd=os.path.join(REPO, "web_server", "src"), env=env,
+                         capture_output=True, text=True, timeout=60)
+    try:
+        return json.loads(run.stdout.strip().splitlines()[-1]), run.stderr
+    except (ValueError, IndexError):
+        return None, run.stderr[-500:]
+
+
+found, log_text = toolkit_start(RESOLVER_TOOLKIT_PROCESSES=" ")
+check("the toolkit's limits by default (a setting left blank too): 2 processes, a turn waited for up to 1 s, an "
+      "answer for up to 3 s, said in the log", found == [2, 1.0, 3.0, []] and "at most 2 Node.js processes in each server process, a turn waited "
+      "for up to 1.00 s, an answer for up to 3.0 s" in log_text and "RESOLVER_TOOLKIT" not in log_text,
+      (found, log_text[-400:]))
+found, log_text = toolkit_start(RESOLVER_TOOLKIT_PROCESSES="4", RESOLVER_TOOLKIT_WAIT_MS=" 250 ",
+                                RESOLVER_TOOLKIT_TIMEOUT_MS="30000")
+check("…RESOLVER_TOOLKIT_PROCESSES, RESOLVER_TOOLKIT_WAIT_MS and RESOLVER_TOOLKIT_TIMEOUT_MS set them (milliseconds)",
+      found == [4, 0.25, 30.0, []] and "at most 4 Node.js processes" in log_text, (found, log_text[-300:]))
+found, log_text = toolkit_start(RESOLVER_TOOLKIT_PROCESSES="0", RESOLVER_TOOLKIT_WAIT_MS="1s",
+                                RESOLVER_TOOLKIT_TIMEOUT_MS="30001")
+check("…a value outside its range or not a whole number keeps the default, with a warning naming the setting and "
+      "its range", found == [2, 1.0, 3.0, ["RESOLVER_TOOLKIT_PROCESSES", "RESOLVER_TOOLKIT_TIMEOUT_MS",
+                                         "RESOLVER_TOOLKIT_WAIT_MS"]]
+      and "RESOLVER_TOOLKIT_PROCESSES must be a whole number from 1 to 16: 2 is used." in log_text
+      and "RESOLVER_TOOLKIT_WAIT_MS must be a whole number from 50 to 10000: 1000 is used." in log_text
+      and "RESOLVER_TOOLKIT_TIMEOUT_MS must be a whole number from 500 to 30000: 3000 is used." in log_text,
+      (found, log_text[-600:]))
+example = open(os.path.join(REPO, ".env.example"), encoding="utf-8").read()
+check("…each documented in .env.example with its default",
+      all(f"# {name}={default}" in example for name, (default, _, _) in web_logic.TOOLKIT_SETTINGS.items()))
+
 # ---------------------------------------------------------------- request bodies (F-023's residual 2, ADR 0067)
 # The resolver's web server answers GET (and HEAD) only: a write method with any body, on every route of its table, is
 # refused 405 by the framework before any handler, and a GET's body is never read.

@@ -82,9 +82,30 @@ COMPRESSED_DL = re.compile(r'[A-Za-z0-9_-]{4,1024}')
 # not a Node.js start-up. A request waits up to TOOLKIT_WAIT seconds for a free process; one that has not answered
 # after TOOLKIT_TIMEOUT seconds is killed (the next request starts another); either way the answer is 503 with
 # Retry-After. A process is replaced after TOOLKIT_REQUESTS requests, so that nothing it keeps grows for ever.
-TOOLKIT_PROCESSES = 2
-TOOLKIT_WAIT = 1.0
-TOOLKIT_TIMEOUT = 3.0
+# The first three are settings since ADR 0047 §2.8 (residual (2) of U-002): RESOLVER_TOOLKIT_PROCESSES (1 to 16),
+# RESOLVER_TOOLKIT_WAIT_MS (50 to 10,000) and RESOLVER_TOOLKIT_TIMEOUT_MS (500 to 30,000), whole numbers in .env; a
+# value outside them, or not a number, keeps the default and create_app() warns (TOOLKIT_INVALID).
+TOOLKIT_SETTINGS = {'RESOLVER_TOOLKIT_PROCESSES': (2, 1, 16), 'RESOLVER_TOOLKIT_WAIT_MS': (1000, 50, 10000),
+                    'RESOLVER_TOOLKIT_TIMEOUT_MS': (3000, 500, 30000)}
+
+
+def _toolkit_setting(name: str) -> tuple[int, bool]:
+    """(the setting's value, or its default; whether it was set but not usable)."""
+    default, low, high = TOOLKIT_SETTINGS[name]
+    raw = os.environ.get(name, '').strip()
+    if not raw:
+        return default, False
+    try:
+        value = int(raw)
+    except ValueError:
+        return default, True
+    return (value, False) if low <= value <= high else (default, True)
+
+
+TOOLKIT_INVALID = [name for name in TOOLKIT_SETTINGS if _toolkit_setting(name)[1]]
+TOOLKIT_PROCESSES = _toolkit_setting('RESOLVER_TOOLKIT_PROCESSES')[0]
+TOOLKIT_WAIT = _toolkit_setting('RESOLVER_TOOLKIT_WAIT_MS')[0] / 1000
+TOOLKIT_TIMEOUT = _toolkit_setting('RESOLVER_TOOLKIT_TIMEOUT_MS')[0] / 1000
 TOOLKIT_REQUESTS = 10000
 _toolkit_slots = threading.BoundedSemaphore(TOOLKIT_PROCESSES)
 _toolkit_idle: list["_ToolkitProcess"] = []          # started processes no request is using

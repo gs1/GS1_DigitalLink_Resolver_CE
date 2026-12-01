@@ -52,6 +52,15 @@ function serves the syntax check's fallback when the GS1 Barcode Syntax Engine's
    of the decompression to Python (the toolkit's 8,000 lines and tables, with no maintained implementation to check
    it against other than the toolkit itself); a service of its own for the toolkit (one more container to run and
    watch, where processes of the resolver's own are restarted by it).
+8. **The limits as settings** (1 December 2026, residual (2) of finding U-002; the owner away, the recommended option
+   taken). `RESOLVER_TOOLKIT_PROCESSES` (1 to 16; default 2), `RESOLVER_TOOLKIT_WAIT_MS` (50 to 10,000; default 1,000)
+   and `RESOLVER_TOOLKIT_TIMEOUT_MS` (500 to 30,000; default 3,000), whole numbers in `.env` (which Compose hands the
+   resolver), read when a server process starts (`web_logic._toolkit_setting()`, `TOOLKIT_SETTINGS`); a blank value
+   is the default, a value outside its range or not a whole number keeps the default and `create_app()` warns, naming
+   the setting and its range (`TOOLKIT_INVALID`); the limits in force are written to the log at start. An operator
+   whose labels carry compressed links, on a server with spare processors, can raise the processes; `Retry-After`
+   stays 1. `TOOLKIT_REQUESTS` stays a constant. The first decision left them constants because no operator had
+   needed to change them; the residual asked for them, and three settings with ranges cost little.
 
 ## 3. Consequences
 
@@ -67,7 +76,7 @@ function serves the syntax check's fallback when the GS1 Barcode Syntax Engine's
 
 - Decompression in the resolver's own process (no Node.js at all for resolution) is not done; since §2.7 no request
   starts a process, but compressed links still share two Node.js processes per server process.
-- The limits are constants in `web_logic.py`, not settings.
+- ~~The limits are constants in `web_logic.py`, not settings.~~ Settings since §2.8.
 
 ## 5. Delivery
 
