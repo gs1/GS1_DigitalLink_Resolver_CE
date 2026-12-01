@@ -48,6 +48,7 @@
  "users.roleInvalid": "请选择角色。",
  "users.exists": "用户{user}已存在。",
  "users.nameLimit": "尝试了过多已被使用的用户名。请在{minutes}分钟后重试。",
+ "users.nameLimitDay": "今天尝试了过多其他组织的用户名。请在{hours}小时后重试。",
  "users.unknown": "用户{user}不存在。",
  "users.lastAdmin": "门户至少需要一名已启用的服务器管理员。",
  "users.notSelf": "您不能停用、降级或删除自己的用户。",

@@ -48,6 +48,7 @@
  "users.roleInvalid": "ロールを選択してください。",
  "users.exists": "ユーザー {user} はすでに存在します。",
  "users.nameLimit": "使用中のユーザー名が多数試されました。{minutes} 分後にもう一度お試しください。",
+ "users.nameLimitDay": "本日、他の組織のユーザー名が多数試されました。{hours} 時間後にもう一度お試しください。",
  "users.unknown": "ユーザー {user} は存在しません。",
  "users.lastAdmin": "ポータルには有効なサーバー管理者が少なくとも1人必要です。",
  "users.notSelf": "自分自身のユーザーを無効化、降格、削除することはできません。",

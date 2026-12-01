@@ -109,7 +109,11 @@ FAILURE_PAUSE = 0.5         # every wrong password is answered after at least th
 # Password recovery requests in the same window (Documentation/adr/0004-e-mail.md, section 3.5): per user name or
 # address typed, per browser address; invalid single-use links per browser address.
 RECOVERY_PER_LOGIN = 3
-NAME_REFUSALS = 5               # user names already taken an organisation's administrator may try in LOCKOUT_SECONDS (ADR 0036)
+# User names already taken an organisation's administrator may try in LOCKOUT_SECONDS, and names held by other
+# organisations he may try in NAME_REFUSALS_DAY_SECONDS (ADR 0036 §2.2, §2.5)
+NAME_REFUSALS = domains.whole_setting("PORTAL_NAME_REFUSALS", 5, 1, 50)
+NAME_REFUSALS_DAY = domains.whole_setting("PORTAL_NAME_REFUSALS_DAY", 20, 1, 500)
+NAME_REFUSALS_DAY_SECONDS = 24 * 3600
 RECOVERY_PER_ADDRESS = 10
 BAD_LINKS_PER_ADDRESS = 10
 RECOVERY_SECONDS = 0.5      # every recovery answer takes at least this long, whether or not an account matched
@@ -2794,12 +2798,31 @@ def list_users():
 
 
 class NameLimit(Exception):
-    """Too many user names already taken were tried (name_refusals_counted()): 429 users.nameLimit."""
+    """Too many user names already taken were tried (name_refusals_counted()): 429 users.nameLimit, or
+    users.nameLimitDay with the hours until the oldest refusal of the day leaves the window."""
+
+    def __init__(self, hours: int = 0):
+        super().__init__(hours)
+        self.hours = hours
 
 
 @app.errorhandler(NameLimit)
-def name_limit(_exc):
+def name_limit(exc):
+    if exc.hours:
+        return message("users.nameLimitDay", 429, params={"hours": exc.hours})
     return message("users.nameLimit", 429, params={"minutes": LOCKOUT_SECONDS // 60})
+
+
+def name_refusals_today(admin: str) -> int:
+    """Hours until an organisation's administrator may try a name again when he has met NAME_REFUSALS_DAY refusals
+    for names held by other organisations in NAME_REFUSALS_DAY_SECONDS (counted from the operator's audit trail,
+    user-create-refused, which is kept longer than a day); 0 below the limit (ADR 0036 §2.5)."""
+    since = store.now() - timedelta(seconds=NAME_REFUSALS_DAY_SECONDS)
+    found = journal.refusals_since(admin, "user-create-refused", since, NAME_REFUSALS_DAY)
+    if len(found) < NAME_REFUSALS_DAY:
+        return 0
+    left = NAME_REFUSALS_DAY_SECONDS - (store.now() - found[-1]).total_seconds()
+    return max(1, math.ceil(left / 3600))
 
 
 @contextmanager
@@ -2808,7 +2831,9 @@ def name_refusals_counted(username: str):
     installation's sign-in names, so "already exists" may name an account of another organisation. Such refusals are
     counted per administrator: after NAME_REFUSALS in LOCKOUT_SECONDS no user is created (users.nameLimit, 429) until
     the oldest leaves the window, so that names cannot be tried in bulk; a refusal for a name held outside the
-    administrator's organisation goes into the operator's audit trail. Server administrators see every user."""
+    administrator's organisation goes into the operator's audit trail, and after NAME_REFUSALS_DAY of those in a day
+    no user is created either (users.nameLimitDay), so that names cannot be tried slowly. Server administrators see
+    every user."""
     if g.server_admin:
         yield
         return
@@ -2816,6 +2841,10 @@ def name_refusals_counted(username: str):
     if throttle.over(key, NAME_REFUSALS):
         audit.info("user=%s action=user-create-refused target=%s reason=limit", g.user, username)
         raise NameLimit()
+    hours = name_refusals_today(g.user)
+    if hours:
+        audit.info("user=%s action=user-create-refused target=%s reason=day-limit", g.user, username)
+        raise NameLimit(hours)
     try:
         yield
     except users.UserError as exc:

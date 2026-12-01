@@ -48,6 +48,7 @@
  "users.roleInvalid": "Bir rol seçin.",
  "users.exists": "{user} kullanıcısı zaten var.",
  "users.nameLimit": "Zaten kullanılan çok fazla kullanıcı adı denendi. {minutes} dakika sonra yeniden deneyin.",
+ "users.nameLimitDay": "Bugün diğer kuruluşlara ait çok fazla kullanıcı adı denendi. {hours} saat sonra yeniden deneyin.",
  "users.unknown": "{user} kullanıcısı yok.",
  "users.lastAdmin": "Portalın en az bir etkin sunucu yöneticisine ihtiyacı vardır.",
  "users.notSelf": "Kendi kullanıcınızı devre dışı bırakamaz, rolünü düşüremez veya kaldıramazsınız.",

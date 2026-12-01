@@ -58,9 +58,9 @@ RESERVED_STEM = re.compile(r"^(?:api|swaggerui)|^(?:portal|home|\.well-known)$",
 log = logging.getLogger("portal")
 
 
-def days_setting(name: str, default: int, low: int, high: int) -> int:
-    """A number of days from the environment (ADR 0035 §2.6): empty for the default; outside low..high, or not a whole
-    number, the default with a warning."""
+def whole_setting(name: str, default: int, low: int, high: int, unit: str = "") -> int:
+    """A whole number from the environment (ADR 0035 §2.6, ADR 0036 §2.5): empty for the default; outside low..high,
+    or not a whole number, the default with a warning."""
     text = (os.environ.get(name, "") or "").strip()
     if not text:
         return default
@@ -69,9 +69,14 @@ def days_setting(name: str, default: int, low: int, high: int) -> int:
     except ValueError:
         value = None
     if value is None or not low <= value <= high:
-        log.warning("%s must be a whole number of days from %d to %d; %d apply", name, low, high, default)
+        log.warning("%s must be a whole number%s from %d to %d; %d apply", name, unit, low, high, default)
         return default
     return value
+
+
+def days_setting(name: str, default: int, low: int, high: int) -> int:
+    """A number of days from the environment (ADR 0035 §2.6): whole_setting() in days."""
+    return whole_setting(name, default, low, high, " of days")
 
 
 RECHECK = timedelta(days=1)

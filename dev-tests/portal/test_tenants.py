@@ -441,6 +441,57 @@ store.col("login_failures").update_many({"key": "name-taken:dan"},
 check("F-019: …until the refusals leave the window", dan.post("/portal/api/users", json={
       "username": "zed", "role": "reader"}).status_code == 201 and users.get("zed")["tenant"] == delta["id"])
 
+# ADR 0036 §2.5 (F-019's residuals): names of other organisations are also counted over a day, from the operator's
+# audit trail, so that they cannot be tried slowly, 5 every 15 minutes (about 480 a day); both limits are settings
+check("F-019: the limits' defaults: 5 names in 15 minutes, 20 names of other organisations in a day",
+      portal.NAME_REFUSALS == 5 and portal.NAME_REFUSALS_DAY == 20 and portal.NAME_REFUSALS_DAY_SECONDS == 86400)
+
+
+def age_name_refusals():
+    store.col("login_failures").update_many({"key": "name-taken:dan"},
+                                            {"$set": {"at": store.now() - timedelta(seconds=portal.LOCKOUT_SECONDS + 5)}})
+
+
+age_name_refusals()
+own = code(dan.post("/portal/api/users", json={"username": "fay", "role": "reader"}))   # not counted over the day
+day_answers = []
+for i in range(16):             # with the 4 above, 20 names of other organisations today; 15-minute windows apart
+    if i % 4 == 3:
+        age_name_refusals()
+    day_answers.append(code(dan.post("/portal/api/users", json={"username": ("eve", "root", "opedit", "ana")[i % 4],
+                                                                 "role": "reader"})))
+check("F-019: names of another organisation tried slowly, below the 15-minute limit: refused one by one, each journalled",
+      day_answers == ["users.exists"] * 16 and own == "users.exists"
+      and store.col("journal").count_documents({"action": "user-create-refused", "user": "dan"}) == 20, day_answers)
+age_name_refusals()
+r = dan.post("/portal/api/users", json={"username": "yan", "role": "reader"})
+check("F-019: after 20 names of other organisations in a day, no user is created (429, the wait in hours)",
+      r.status_code == 429 and code(r) == "users.nameLimitDay" and r.get_json()["params"]["hours"] == 24
+      and users.get("yan") is None, r.get_json())
+check("F-019: …whatever the name, and the refusal is not journalled again",
+      code(dan.post("/portal/api/users", json={"username": "eve", "role": "reader"})) == "users.nameLimitDay"
+      and store.col("journal").count_documents({"action": "user-create-refused", "user": "dan"}) == 20)
+check("F-019: …per administrator: the server administrator is not limited",
+      root.post("/portal/api/users", json={"username": "yan0", "role": "reader", "tenant": delta["id"]}).status_code == 201)
+# the first refusal two hours earlier (this program does not verify the journal's seals)
+first = min(store.col("journal").find({"action": "user-create-refused", "user": "dan"}), key=lambda d: d["at"])
+store.col("journal").update_one({"_id": first["_id"]}, {"$set": {"at": first["at"] - timedelta(hours=2)}})
+oldest = first["at"] - timedelta(hours=2)
+portal.NAME_REFUSALS_DAY_SECONDS = int((store.now() - oldest).total_seconds()) + 3 * 3600 + 60
+check("F-019: …the wait is the hours until the oldest refusal of the day leaves it",
+      dan.post("/portal/api/users", json={"username": "yan", "role": "reader"}).get_json()["params"]["hours"] == 4)
+portal.NAME_REFUSALS_DAY_SECONDS = int((store.now() - oldest).total_seconds()) - 1
+check("F-019: …until it leaves the day", dan.post("/portal/api/users", json={
+      "username": "yan", "role": "reader"}).status_code == 201 and users.get("yan")["tenant"] == delta["id"])
+portal.NAME_REFUSALS_DAY_SECONDS = 86400
+settings = []
+for value, want in (("", 5), ("12", 12), ("0", 5), ("51", 5), ("x", 5), (" 50 ", 50)):
+    os.environ["PORTAL_TEST_REFUSALS"] = value
+    settings.append(portal.domains.whole_setting("PORTAL_TEST_REFUSALS", 5, 1, 50) == want)
+del os.environ["PORTAL_TEST_REFUSALS"]
+check("F-019: PORTAL_NAME_REFUSALS and PORTAL_NAME_REFUSALS_DAY: a whole number within bounds, else the default",
+      all(settings), settings)
+
 # ------------------------------------------------------------------ messages in both languages
 import re  # noqa: E402
 

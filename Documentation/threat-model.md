@@ -392,7 +392,7 @@ Phrased as controls. P1: before any use with medicines or devices; P2: before va
 | G-27 | Type validation of every JSON body with a 422 answer | Done ([ADR 0040](adr/0040-request-bodies.md), T-D8): one JSON object (else 400) and the kinds of the fields a route would misread (else 422 naming the field), before every write route of the portal's API; `test_malformed.py` sweeps every write route with every kind of value |
 | G-28 | Import: refuse files older than the records they change; one-step undo; parsing in the worker with early row limit | Preview and journal exist; early row limit, 64 columns and the unpacked size of an XLSX file done ([ADR 0032](adr/0032-spreadsheet-reading-limits.md)); parsing stays in the request, bounded |
 | G-29 | `Cache-Control: no-store` on redirects; alert when the resolver's caches cannot refresh; clock check | Short caches |
-| G-30 | Neutral refusals that do not reveal user names or e-mail addresses of other organisations | Done for addresses (unique per organisation); user names: refusals limited and journalled ([ADR 0036](adr/0036-names-and-addresses-across-organisations.md)) |
+| G-30 | Neutral refusals that do not reveal user names or e-mail addresses of other organisations | Done for addresses (unique per organisation); user names: refusals limited (5 in 15 minutes, 20 of other organisations a day, both settings) and journalled ([ADR 0036](adr/0036-names-and-addresses-across-organisations.md)) |
 | G-31 | A second site or a static emergency answer for safety-critical keys; MongoDB replica set | One host |
 
 ## 10. Plan for the code review

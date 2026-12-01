@@ -48,6 +48,7 @@
  "users.roleInvalid": "역할을 선택하십시오.",
  "users.exists": "사용자 {user}이(가) 이미 있습니다.",
  "users.nameLimit": "이미 사용 중인 사용자 이름을 너무 많이 시도했습니다. {minutes}분 후에 다시 시도하십시오.",
+ "users.nameLimitDay": "오늘 다른 조직의 사용자 이름을 너무 많이 시도했습니다. {hours}시간 후에 다시 시도하십시오.",
  "users.unknown": "사용자 {user}이(가) 없습니다.",
  "users.lastAdmin": "포털에는 활성 서버 관리자가 한 명 이상 있어야 합니다.",
  "users.notSelf": "본인 계정은 비활성화하거나 역할을 낮추거나 삭제할 수 없습니다.",

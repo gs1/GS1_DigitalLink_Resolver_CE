@@ -48,6 +48,7 @@
  "users.roleInvalid": "Wählen Sie eine Rolle.",
  "users.exists": "Der Benutzer {user} existiert bereits.",
  "users.nameLimit": "Zu viele bereits vergebene Benutzernamen wurden versucht. Versuchen Sie es in {minutes} Minute(n) erneut.",
+ "users.nameLimitDay": "Heute wurden zu viele Benutzernamen anderer Organisationen versucht. Versuchen Sie es in {hours} Stunde(n) erneut.",
  "users.unknown": "Der Benutzer {user} existiert nicht.",
  "users.lastAdmin": "Das Portal benötigt mindestens einen aktiven Serveradministrator.",
  "users.notSelf": "Sie können Ihren eigenen Benutzer nicht deaktivieren, herabstufen oder entfernen.",

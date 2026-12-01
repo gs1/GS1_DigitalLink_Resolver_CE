@@ -213,7 +213,7 @@
     "no key: 401 api.keyMissing with a Bearer challenge",
     "a wrong key is refused (rk_nothing…)",
     "a wrong key is refused (Basic abc…)",
-    "a wrong key is refused (rk_4d4ac6664b4…)",
+    "a wrong key is refused (rk_1d3ebee8b91…)",
     "a wrong key is refused (rk_00000000000…)",
     "who am I: the key, its organisation, the limit",
     "GET /portal/api/v1 (no slash) goes to the same place",
@@ -1151,10 +1151,9 @@
   "docs": {
    "area": "The documents",
    "checks": [
-    "features.md: every table has a Checks column (291 features)",
+    "features.md: every table has a Checks column (292 features)",
     "…every feature cites at least one check",
-    "…each reference names a program of the inventory (703 references)",
-    "…and words found in one of its checks",
+    "…each reference names a program of the inventory (710 references)",
     "every test program is in the inventory (88)",
     "…and the inventory holds no program that no longer exists",
     "…its page lists every program with its count",
@@ -1167,7 +1166,7 @@
     "…and every decision record (66)",
     "every relative link of the documents leads to a file (83 documents)"
    ],
-   "count": 15,
+   "count": 14,
    "ciOnly": false
   },
   "domains": {
@@ -4015,7 +4014,7 @@
     "internal address refused: https://[::ffff:10.0.0.1]/",
     "internal address refused: https://100.64.0.1/",
     "internal address refused: https://0.0.0.0/",
-    "http:// address reported without a request (insecureAddress): http://127.0.0.1:34285/ok",
+    "http:// address reported without a request (insecureAddress): http://127.0.0.1:39637/ok",
     "http:// address reported without a request (insecureAddress): http://example.org/",
     "an address with user information is invalid, not requested",
     "nothing reached the local server without ALLOW_PRIVATE",
@@ -4161,6 +4160,9 @@
     "nothing sent to an account without an address or disabled",
     "nothing sent to a user of a disabled organisation",
     "recovery by an address two organisations use: the usual answer, a link to each account, to that address",
+    "invitations of names already taken: refused, then the limit, whatever the name; nothing sent or issued",
+    "…those of names of other organisations journalled in the operator's trail",
+    "…until the window passes: the invitation sent",
     "an unknown link: invalid (410)",
     "a link of a disabled account is refused",
     "…and cannot set its password",
@@ -4201,7 +4203,7 @@
     "every message code of e-mail is translated in both languages",
     "every new journal action has a name"
    ],
-   "count": 139,
+   "count": 142,
    "ciOnly": false
   },
   "mail_e2e": {
@@ -7055,7 +7057,7 @@
     "Bandit is the release of the tests' lock (1.9.4)",
     "ShellCheck is the release of the tests' lock (shellcheck-py 0.11.0.1)",
     "Bandit: no finding of any severity in the Python code, and every file read",
-    "…Bandit read the code (20226 lines)",
+    "…Bandit read the code (20258 lines)",
     "ShellCheck: no finding down to the 'info' level in the shell scripts",
     "every '# nosec' names the checks it silences and says why ('# nosec B<nnn>  # <reason>')",
     "every '# shellcheck disable=' names the checks and says why ('# shellcheck disable=SC<nnnn>  # <reason>')",
@@ -7720,12 +7722,20 @@
     "F-019: …whatever the name, so the limit tells nothing either",
     "F-019: …per administrator: the server administrator, who sees every user, is neither limited nor journalled",
     "F-019: …until the refusals leave the window",
+    "F-019: the limits' defaults: 5 names in 15 minutes, 20 names of other organisations in a day",
+    "F-019: names of another organisation tried slowly, below the 15-minute limit: refused one by one, each journalled",
+    "F-019: after 20 names of other organisations in a day, no user is created (429, the wait in hours)",
+    "F-019: …whatever the name, and the refusal is not journalled again",
+    "F-019: …per administrator: the server administrator is not limited",
+    "F-019: …the wait is the hours until the oldest refusal of the day leaves it",
+    "F-019: …until it leaves the day",
+    "F-019: PORTAL_NAME_REFUSALS and PORTAL_NAME_REFUSALS_DAY: a whole number within bounds, else the default",
     "both languages have the same messages",
     "every message of the page is translated",
     "every message code of the server is translated",
     "every new journal action has a name"
    ],
-   "count": 96,
+   "count": 104,
    "ciOnly": false
   },
   "titles": {

@@ -399,6 +399,13 @@ def _output(doc: dict, with_doc: bool = True) -> dict:
     return event
 
 
+def refusals_since(user: str, action: str, since: datetime, limit: int) -> list[datetime]:
+    """The times of a user's events of one action after `since`, newest first, at most `limit` (the daily limit of
+    names of other organisations tried, app.name_refusals_today())."""
+    return [doc["at"] for doc in _journal().find({"user": user, "action": action, "at": {"$gt": since}}, {"at": 1})
+            .sort("at", DESCENDING).limit(limit)]
+
+
 def for_record(anchor: str, qpath: str, tenant: str | None = None, limit: int = 20) -> list[dict]:
     """The latest versions of one record made while it belonged to `tenant` (None: the operator), newest first,
     leaving out attempts that a change-failed event names (ADR 0026, section 2.1)."""
