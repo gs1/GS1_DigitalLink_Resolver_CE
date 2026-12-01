@@ -2078,3 +2078,12 @@ qualifiers that were `null`. A module of the API now checks the kind of each fie
 answers 400 naming the field; the same sweep, kept as a development test, finds none. On the way it found a valid
 Resolver CE v2 entry refused (two languages for one link: the converter read the other v2 format's field), now
 accepted. The resolver's web server answers `GET` only and reads no body. 10 mutations, all caught.
+
+Then F-024's residuals (`ce7a774`; [ADR 0041](adr/0041-queued-import-account.md) §2.4): a queued import kept writing
+after the session it was applied in was ended by a new password, a reset or signing out elsewhere; an account made
+again within the same second passed for the old one; and nobody was told when an import stopped. Each such end of
+sessions now leaves a note on the account, the job keeps the session that applied it, and the worker stops the import
+when that session was among those ended after it was applied (a normal sign-out does not stop it); each account gets a
+random id; and the user receives *Your import was stopped*. The first run of the tests caught a fragile choice: the
+time compared was the job's queue time, which the system itself moves; a field of its own, set at *Apply*, replaced
+it. 9 mutations, all caught.

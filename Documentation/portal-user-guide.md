@@ -193,7 +193,8 @@ account (another browser, another computer) is signed out; the current one stays
 system it was opened from (*Safari on iOS*), how you signed in (**Password** or **Organisation account**), when, and
 its last activity. The browser you are using comes first, marked **This browser**. **Sign out** on another line ends
 that session at once (whoever holds it goes back to the sign-in page); **Sign out of every other session** ends all of
-them but this one, and says how many. If you do not recognise a session, end it and change your password. To end the
+them but this one, and says how many; a spreadsheet import still running that was applied in an ended session stops
+too. If you do not recognise a session, end it and change your password. To end the
 session of this browser, use **Sign out** in the user menu.
 
 ### E-mail preferences
@@ -761,8 +762,11 @@ The import is written in the name of the person who applied it, with what that p
 administrator removes or disables the account, disables the organisation, or makes the person a reader before the
 import ends, it stops before the next record: *The import stopped: the account that applied it was removed or
 disabled, its organisation was disabled, or it may no longer change records.* The records written before stay, and
-the audit trail shows *Import stopped: the account could no longer write* with how many were written and left. A
-GS1 Company Prefix taken from the person meanwhile fails the remaining records of that prefix, one by one.
+the audit trail shows *Import stopped: the account could no longer write* with how many were written and left. The
+same happens when the browser session the import was applied in is ended other than by signing out — a new password,
+an administrator's reset, *Sign out of every other session* or *Sign out* of that session in Options; signing out the
+usual way does not stop it. The person receives the e-mail *Your import was stopped* with the counts. A GS1 Company
+Prefix taken from the person meanwhile fails the remaining records of that prefix, one by one.
 
 A serial number is written as in the label — `(22)V1(10)B42(21)S1` — and imported the same way: the
 record is the serial number's, and the variant and batch are kept with it as information. When an import

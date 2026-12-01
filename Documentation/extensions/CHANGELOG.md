@@ -2,6 +2,20 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### A queued import stops when its session is ended, and says so (session 78)
+- **Changed: ending sessions stops the imports applied in them** ([ADR 0041](../adr/0041-queued-import-account.md) §2.4,
+  residuals of finding F-024; code `ce7a774`). A new password, an administrator's reset, *Sign out of every other
+  session* or *Sign out* of one session on the list now also stops a spreadsheet import still running that was applied
+  in an ended session (the records written stay). Signing out the usual way does not.
+- **Changed:** an account removed and made again under the same name is always another account for a queued import,
+  even within the same second.
+- **Added: the e-mail *Your import was stopped*** to the user whose import stops for any of these reasons (and the
+  earlier ones: account removed, disabled, demoted, organisation disabled), with what was written and what was left;
+  always sent.
+- **Translators:** new message `import-stopped`, drafts in ten languages.
+- **Operators:** nothing to do (`git pull` and `docker compose up -d --build`). Accounts made before keep working;
+  imports applied before the update are not stopped by ending sessions.
+
 ### The data entry API's request bodies checked (session 78)
 - **Changed: the official data entry API answers a malformed body with 400 naming the field, no longer 500**
   ([ADR 0067](../adr/0067-data-entry-request-bodies.md), residual of finding F-023; code `ae02b27`): a link that is not

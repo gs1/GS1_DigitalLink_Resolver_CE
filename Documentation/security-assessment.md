@@ -67,7 +67,7 @@ branch; the ADR says what was decided and why, and the [changelog](extensions/CH
 | F-021 | Content-Security-Policy on every page, HTTPS only; the portal on a host name of its own, when the operator sets one | Browser | Low | [0038](adr/0038-browser-hardening.md), [0057](adr/0057-portal-own-host-name.md) | `7447750`, `6933371` | 3.2.0; own host name: unreleased |
 | F-022 | Only the installation's own host names in the resolver's answers; a host site that repeats the client's name reported by the monitoring | Resolver | Low | [0039](adr/0039-known-public-names.md) | `e8e7a23`, `d90d3f5` | 3.2.0; monitoring check: unreleased |
 | F-023 | Malformed request bodies refused before the route; the data entry API's too | Robustness | Low | [0040](adr/0040-request-bodies.md), [0067](adr/0067-data-entry-request-bodies.md) | `eda6315`, `ae02b27` | 3.2.0; data entry API: unreleased |
-| F-024 | A queued import stops when its account may no longer write | Authorisation | Low | [0041](adr/0041-queued-import-account.md) | `4bb4928` | 3.2.0 |
+| F-024 | A queued import stops when its account may no longer write, or its session is ended; the user told | Authorisation | Low | [0041](adr/0041-queued-import-account.md) | `4bb4928`, `ce7a774` | 3.2.0; sessions and e-mail: unreleased |
 | F-025 | Access logs without the client's address or the query string | Privacy | Low | [0043](adr/0043-access-logs.md) | `909b826` | 3.2.0 |
 | F-026 | Encrypted backups; single sign-on secrets sealed in the database | Secrets | Low | [0044](adr/0044-encrypted-backups-and-sealed-secrets.md) | `513b9a5` | 3.2.0 |
 | F-027 | Only the resolver on an organisation's own domain | Domains | Low | [0045](adr/0045-organisation-domains-resolver-only.md) | `f6054b0` | 3.2.0 |
