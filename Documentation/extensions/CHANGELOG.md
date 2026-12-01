@@ -2,6 +2,17 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### Your sessions, and signing out of every other one (session 77)
+- **Added: the Options dialog lists the browsers where your account is signed in** ([ADR 0066](../adr/0066-list-of-sessions.md),
+  the residual of finding F-016; code `f6ad0b2`): browser and system (*Safari on iOS*), how you signed in, when and the
+  last activity, this browser marked. **Sign out** ends another session at once, every copy of its cookie included;
+  **Sign out of every other session** ends all but this one and says how many. Both are in the activity log
+  (*Other sessions ended*, with the count).
+- **Changed:** a sign-in keeps the browser's and system's names (from short fixed lists), never the browser's full
+  identification or the address. Sessions opened before the update are listed as an unknown browser.
+- **Translators:** new texts `sessions.*` and `audit.action.sessions-end`, drafts in ten languages.
+- **Operators:** nothing to do (`git pull` and `docker compose up -d --build` as usual). Nothing for `.env`.
+
 ### Static analysis of the code (session 76)
 - **Added: the development tests analyse the Python code with Bandit and the shell scripts with ShellCheck**
   ([ADR 0065](../adr/0065-static-analysis.md), the sixth residual of finding F-015; code `1c937cf`), on every push and

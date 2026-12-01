@@ -185,6 +185,17 @@ key) keeps everything as it was. What cannot be undone has a red button.
 12 characters) and **Repeat the new password**, then **Save password**. Every other session open with your
 account (another browser, another computer) is signed out; the current one stays open.
 
+### Your sessions
+
+![Options: your sessions](images/guide/sessions.png)
+
+**Options** also lists **Your sessions**: every browser where your account is signed in now, with the browser and
+system it was opened from (*Safari on iOS*), how you signed in (**Password** or **Organisation account**), when, and
+its last activity. The browser you are using comes first, marked **This browser**. **Sign out** on another line ends
+that session at once (whoever holds it goes back to the sign-in page); **Sign out of every other session** ends all of
+them but this one, and says how many. If you do not recognise a session, end it and change your password. To end the
+session of this browser, use **Sign out** in the user menu.
+
 ### E-mail preferences
 
 ![Options: e-mail](images/guide/options-email.png)

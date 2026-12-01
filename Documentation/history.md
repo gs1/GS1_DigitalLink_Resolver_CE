@@ -2018,3 +2018,17 @@ Python code and ShellCheck over the shell scripts now run in a development test 
 fail on any finding. Their first run found a SHA-1 used as a grouping key, four `assert`s, `A && B || C` in the
 installer and a prefix used unquoted in a pattern, fixed, and a set of intended constructs and false alarms (the
 refused example passwords among them), each accepted in the code with its reason. 7 mutations, all caught.
+
+## Session 77 — the list of one's sessions
+
+The residual of F-016 (`f6ad0b2`; [ADR 0066](adr/0066-list-of-sessions.md)): since ADR 0034 every session could be
+ended on the server, but only by signing out, a password change or an administrator. Mock-ups of two layouts were
+made on the real portal; with the owner away, the recommended one was taken: a section *Your sessions* in the Options
+dialog listing the browsers where the account is signed in (browser and system read at sign-in from short fixed lists,
+how, when and the last activity, this browser marked), with *Sign out* for another session and *Sign out of every other
+session*. A session is named on the list by part of its record's digest, looked up among the user's own records only;
+the journal records `sessions-end` with the count. `test_session` gained 32 checks, among them the dialog in Chromium;
+14 mutations, 12 caught (the other two a guard the route repeats and an equivalent change). One check had first passed
+for the wrong reason: mongomock deletes an expired document when it is read, so the list's own expiry filter was never
+exercised; the check now asks the list an hour ahead.
+
