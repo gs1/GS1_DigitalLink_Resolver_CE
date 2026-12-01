@@ -126,6 +126,7 @@ class _ToolkitProcess:
                 raise ValueError('not an object')
         except (OSError, ValueError) as exc:
             self.stop()
+            # log only: every caller logs a ToolkitBusy and answers a fixed text (web_namespace._unavailable())
             raise ToolkitBusy(f'{TOOLKIT_SERVER} failed: {exc}') from exc
         except ToolkitBusy:
             self.stop()
@@ -161,6 +162,7 @@ def _ask_toolkit(op: str, arg: str) -> tuple[bool, Any]:
             try:
                 worker = _ToolkitProcess()
             except OSError as exc:
+                # log only: every caller logs a ToolkitBusy and answers a fixed text (web_namespace._unavailable())
                 raise ToolkitBusy(f'Node.js could not be started: {exc}') from exc
         answer = worker.ask({'op': op, 'arg': arg}, TOOLKIT_TIMEOUT)
         with _toolkit_idle_lock:

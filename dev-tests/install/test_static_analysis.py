@@ -92,6 +92,102 @@ def locked_version(name: str) -> str:
     return m.group(1) if m else ""
 
 
+MADE_UP_ANSWERS = """\
+import sys
+import traceback
+from flask import abort
+
+app = None
+
+
+def named(x):
+    try:
+        x()
+    except ValueError as e:
+        return {"error": str(e)}                              # 1: the name the handler binds
+
+
+def derived(x):
+    try:
+        x()
+    except ValueError as e:
+        detail = "failed: " + str(e)
+        text = detail.upper()
+        return {"error": text}                                # 2: a name taken from it, twice over
+
+
+def unnamed(x):
+    try:
+        x()
+    except Exception:
+        return traceback.format_exc()                         # 3: a traceback in a handler without a name
+
+
+def info(x):
+    try:
+        x()
+    except Exception:
+        abort(500, str(sys.exc_info()[1]))                    # 4: sys.exc_info() through abort()
+
+
+def raised(x):
+    try:
+        x()
+    except KeyError as e:
+        raise RuntimeError(f"missing {e}")                    # 5: a new exception carrying its text
+
+
+def fine(x):
+    try:
+        x()
+    except ValueError as e:
+        return {"error": type(e).__name__, "code": e.code}    # the class and the code: not its text
+    except KeyError:
+        raise                                                 # raised again as it is
+    except TypeError as e:
+        raise e
+    except OSError as e:
+        return {"error": str(e)}  # own message
+    except IndexError as e:
+        # log only: the caller logs it
+        return report(e)
+
+
+@app.get("/a")
+def route(x):
+    try:
+        x()
+    except ValueError as e:
+        return {"error": str(e)}                              # 6: in a route, the only kind read with routes_only
+"""
+
+
+def exception_rule_checks() -> None:
+    """The rule against answers built from an exception's text (finding U-006, ADR 0050 §2.5): dev-tests/
+    exception_answers.py over the resolver, the data entry API and the portal's routes, and a made-up file showing
+    what it finds and what it leaves."""
+    sys.path.insert(0, str(REPO / "dev-tests"))
+    import exception_answers
+    found = {folder: exception_answers.findings(str(REPO / folder), folder == "portal")
+             for folder in ("web_server/src", "data_entry_server/src", "portal")}
+    check(not any(found.values()), "no answer built from an exception's text in the resolver, the data entry API or "
+          "the portal's routes (a return, abort() or raise using it, a name taken from it, a traceback)", found)
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "made_up.py").write_text(MADE_UP_ANSWERS)
+        lines = MADE_UP_ANSWERS.splitlines()
+        marked = {f"made_up.py:{n}": lines[n - 1].split("# ")[1][0] for n in range(1, len(lines) + 1)
+                  if re.search(r"# \d:", lines[n - 1])}
+        every = exception_answers.findings(tmp)
+        check(len(marked) == 6 and sorted(every) == sorted(marked),
+              "the rule can fail: in a made-up file it finds the exception's name, a name taken from it, a traceback in "
+              "a handler without a name, sys.exc_info() through abort(), a new exception carrying its text and a "
+              "route's answer, and leaves the class name, the code, a bare raise, '# own message' and '# log only'",
+              (every, marked))
+        routes = exception_answers.findings(tmp, routes_only=True)
+        check(routes == [k for k, v in marked.items() if v == "6"],
+              "…and with routes only (the portal) it reads the routes' handlers alone", routes)
+
+
 def main() -> int:
     py, sh = python_files(), shell_files()
     check(len(py) >= 80 and {"portal/app.py", "web_server/src/web_logic.py", "data_entry_server/src/data_entry_logic.py",
@@ -145,6 +241,8 @@ def main() -> int:
               and NOSEC_OK.search("x = 1  # nosec B105  # a reason")
               and DIRECTIVE_OK.search("# shellcheck disable=SC2086,SC2016  # a reason"),
               "…and a bare '# nosec' or a directive without a reason is told apart from an explained one")
+
+    exception_rule_checks()
 
     failed = [label for ok, label in results if not ok]
     print(f"\n{len(results) - len(failed)}/{len(results)} checks passed")

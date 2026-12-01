@@ -46,6 +46,18 @@ left the resolver's 400 with U-002 ([ADR 0047](0047-toolkit-processes.md)). Two 
    `except … as e` block of both services and refuse any other `return` or `abort()` whose value uses the exception.
 4. **No editor.** The two Dockerfiles no longer install `nano`; their final stage installs no package from Debian's
    repository. `docker compose cp` copies a file into or out of a container; `docker compose exec` still opens a shell.
+5. **One rule, wider, for the portal's routes too** (1 December 2026, residual (2) of finding U-006; the owner away, the
+   recommended option taken). The rule of item 3 lives in `dev-tests/exception_answers.py`, shared by
+   `test_resolver.py`, `test_data_entry_api.py` and `test_static_analysis.py`. It now also finds an answer that uses a
+   name taken from the exception inside the block (`detail = str(e)`), a traceback (`traceback.format_exc()`,
+   `format_exception()`, `format_exception_only()`, `sys.exc_info()`, in a handler with or without a name), and a
+   `raise` carrying the exception's text (a bare `raise` or `raise e` passes it on as it is); the class name
+   (`type(e).__name__`) and the exception's own code (`e.code`) are not its text. `test_static_analysis.py` applies it to
+   the resolver, the data entry API and the except blocks inside the portal's route functions (the portal's other
+   functions return values, not answers), and shows on a made-up file what it finds and what it leaves. Applied, it
+   found two `ToolkitBusy` texts of [ADR 0047](0047-toolkit-processes.md) §2.7 and the portal's eight
+   `_log_unavailable(exc)` answers, all logged only and now marked `# log only`. Not taken: following a value through
+   function calls (a data-flow analysis the markers stand in for); the rule over every portal function.
 
 ## 3. Consequences
 
@@ -60,9 +72,8 @@ left the resolver's 400 with U-002 ([ADR 0047](0047-toolkit-processes.md)). Two 
 
 - The services' logs hold the exceptions' texts, as before: they are read by the operator only (the log files and
   `docker compose logs` on the host).
-- A new `except` that answers from the exception fails the tests only when it sits in `web_server/src` or
-  `data_entry_server/src` and binds the exception to a name; the portal has its own error handling (its message codes,
-  ADR 0006) and is not covered by this rule.
+- The rule (§2.5) reads one except block at a time: a value passed through another function, or a portal function
+  that is not a route but builds an answer, is not followed; the markers say which calls only log.
 
 ## 5. Delivery
 

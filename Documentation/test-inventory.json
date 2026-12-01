@@ -213,7 +213,7 @@
     "no key: 401 api.keyMissing with a Bearer challenge",
     "a wrong key is refused (rk_nothing…)",
     "a wrong key is refused (Basic abc…)",
-    "a wrong key is refused (rk_98620d9e8d8…)",
+    "a wrong key is refused (rk_11c0a03517a…)",
     "a wrong key is refused (rk_00000000000…)",
     "who am I: the key, its organisation, the limit",
     "GET /portal/api/v1 (no slash) goes to the same place",
@@ -4165,7 +4165,7 @@
     "internal address refused: https://[::ffff:10.0.0.1]/",
     "internal address refused: https://100.64.0.1/",
     "internal address refused: https://0.0.0.0/",
-    "http:// address reported without a request (insecureAddress): http://127.0.0.1:44859/ok",
+    "http:// address reported without a request (insecureAddress): http://127.0.0.1:44547/ok",
     "http:// address reported without a request (insecureAddress): http://example.org/",
     "an address with user information is invalid, not requested",
     "nothing reached the local server without ALLOW_PRIVATE",
@@ -7242,9 +7242,12 @@
     "…accepted Bandit findings few and reviewed (23 lines, at most 30)",
     "the check can fail: Bandit reports a shell command built from text (B602, high)",
     "…and ShellCheck an unquoted argument (SC2086)",
-    "…and a bare '# nosec' or a directive without a reason is told apart from an explained one"
+    "…and a bare '# nosec' or a directive without a reason is told apart from an explained one",
+    "no answer built from an exception's text in the resolver, the data entry API or the portal's routes (a return, abort() or raise using it, a name taken from it, a traceback)",
+    "the rule can fail: in a made-up file it finds the exception's name, a name taken from it, a traceback in a handler without a name, sys.exc_info() through abort(), a new exception carrying its text and a route's answer, and leaves the class name, the code, a bare raise, '# own message' and '# log only'",
+    "…and with routes only (the portal) it reads the routes' handlers alone"
    ],
-   "count": 13,
+   "count": 16,
    "ciOnly": false
   },
   "store": {

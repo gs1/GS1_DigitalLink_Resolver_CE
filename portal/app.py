@@ -3605,7 +3605,7 @@ def list_requests():
     try:
         found = requestlog.list_events(request.args, scope, organisations=g.tenants if whole else None)
     except PyMongoError as exc:
-        return _log_unavailable(exc)
+        return _log_unavailable(exc)                # log only: a fixed message answers
     return jsonify(**found, days=requestlog.days_for(g.tenant, g.tenants), whole=whole)
 
 
@@ -3620,7 +3620,7 @@ def request_places():
     try:
         found = requestlog.places(request.args, scope)
     except PyMongoError as exc:
-        return _log_unavailable(exc)
+        return _log_unavailable(exc)                # log only: a fixed message answers
     return jsonify(**found, whole=whole)
 
 
@@ -3639,7 +3639,7 @@ def requests_csv():
                                        limit=requestlog.MAX_EXPORT if limit is None else min(requestlog.MAX_EXPORT, limit + 1),
                                        organisations=g.tenants if whole else None)
     except PyMongoError as exc:
-        return _log_unavailable(exc)
+        return _log_unavailable(exc)                # log only: a fixed message answers
     refused = export_refused(len(found["events"]))
     if refused:
         return refused
@@ -3669,7 +3669,7 @@ def requests_per_day():
     try:
         return jsonify(days=requestlog.per_day(scope, whole, days), timeZone=str(requestlog.zone()))
     except PyMongoError as exc:
-        return _log_unavailable(exc)
+        return _log_unavailable(exc)                # log only: a fixed message answers
 
 
 def _retention_editable(tenant_id: str | None) -> bool:
@@ -3702,7 +3702,7 @@ def request_retention():
                          for t in managed]
         total = requestlog.space() if server else None
     except PyMongoError as exc:
-        return _log_unavailable(exc)
+        return _log_unavailable(exc)                # log only: a fixed message answers
     limit = requestlog.max_bytes() if server else None
     return jsonify(enabled=bool(requestlog.log_days()), default=requestlog.log_days(), days=whole,
                    max=requestlog.MAX_DAYS, scopeDays=requestlog.days_for(g.tenant, g.tenants),
@@ -3756,7 +3756,7 @@ def tenant_api_calls():
     try:
         return jsonify(**requestlog.list_api_calls(request.args, g.tenant, whole, names, g.tenants), whole=whole)
     except PyMongoError as exc:
-        return _log_unavailable(exc)
+        return _log_unavailable(exc)                # log only: a fixed message answers
 
 
 # --------------------------------------------------------------------------- domains (ADR 0009)
@@ -4263,7 +4263,7 @@ def get_overview():
     try:
         return jsonify(overview_data(request.args.get("days"), organisation=request.args.get("tenant")))
     except PyMongoError as exc:
-        return _log_unavailable(exc)
+        return _log_unavailable(exc)                # log only: a fixed message answers
 
 
 @app.post("/portal/api/overview/export")
@@ -4280,7 +4280,7 @@ def export_overview():
     try:
         found = overview_data(data.get("days"), overview.TOP_EXPORT, organisation=data.get("tenant"))
     except PyMongoError as exc:
-        return _log_unavailable(exc)
+        return _log_unavailable(exc)                # log only: a fixed message answers
     stamp = time.strftime("%Y%m%d-%H%M")
     log_event("overview-export", detail=f'{data.get("format")} days={found["period"]["days"]}')
     if data.get("format") == "csv":

@@ -993,25 +993,13 @@ SECRET = "db-host.internal:27017 (secret detail)"
 
 
 def answers_from_exception(folder):
-    """Every return or abort() inside an 'except ... as e' block whose value uses e: an answer built from the
-    exception's text (the official code answered 'Database error: ' + str(e) and the like). A line marked
-    '# own message' (on it or just above) answers a refusal whose text the service's own code wrote; '# log only'
-    passes the exception to a function that only logs it."""
-    found = []
-    for path in sorted(glob.glob(os.path.join(REPO, folder, "*.py"))):
-        with open(path, encoding="utf-8") as fh:
-            source = fh.read()
-        tree, lines = ast.parse(source), [""] + source.splitlines()
-        for handler in ast.walk(tree):
-            if not isinstance(handler, ast.ExceptHandler) or not handler.name:
-                continue
-            for node in ast.walk(handler):
-                value = node.value if isinstance(node, ast.Return) else node if isinstance(node, ast.Call) \
-                    and getattr(node.func, "id", getattr(node.func, "attr", "")) == "abort" else None
-                if value is not None and any(isinstance(n, ast.Name) and n.id == handler.name for n in ast.walk(value)) \
-                        and not re.search("# (own message|log only)", lines[node.lineno] + lines[node.lineno - 1]):
-                    found.append(f"{os.path.basename(path)}:{node.lineno}")
-    return found
+    """Every answer built from an exception's text (the official code answered 'Database error: ' + str(e) and the like):
+    dev-tests/exception_answers.py, the rule shared with the portal's routes (ADR 0050 §2.5): a return, abort() or raise
+    in an except block using the exception, a name taken from it, or a traceback; '# own message' and '# log only'
+    mark the lines that may."""
+    sys.path.insert(0, os.path.join(REPO, "dev-tests"))
+    import exception_answers
+    return exception_answers.findings(os.path.join(REPO, folder))
 
 
 class LogLines(logging.Handler):
