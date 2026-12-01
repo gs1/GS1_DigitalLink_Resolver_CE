@@ -2163,3 +2163,9 @@ Then U-002's residual (2) (`ad2b350`; [ADR 0047](adr/0047-toolkit-processes.md) 
 became settings with ranges, read when a server process starts, a wrong value kept at the default with a warning that
 names the range. A mutation that left the value untrimmed first survived (Python's `int()` already ignores spaces);
 a blank value now counts as unset, and a check says so. 7 mutations, all caught.
+
+Last before the release, F-027's residual (2) (`9ea7b19`; ADR 0045 §2.8): the root of an organisation's domain still
+showed the operator's home page, with its name and links, under a name the organisation controls. The rule file every
+organisation's site includes now sends `/` and `/home/…` to the installation's own name, as it already did for the
+portal. A page of the organisation's own at the root, or a setting for where the root leads, was left as a candidate
+for later: a new screen in twelve languages for little use. 6 mutations, all caught.

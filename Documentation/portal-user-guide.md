@@ -1158,8 +1158,8 @@ so) and **how it reaches the resolver**:
   *Certificate pending*, then *Served over HTTPS* with the certificate's end date, or *Certificate failed* with the
   reason and the next attempt (usually the DNS does not point here yet; the server tries again, waiting longer each
   time). The resolver answers on the domain only for your organisation's codes, and the domain serves nothing else:
-  the portal stays on the installation's address (a link to the portal on your domain leads there) and the official
-  data entry API is not offered on it. The same holds for any other name that reaches the server: the portal's
+  the portal stays on the installation's address (a link to the portal on your domain leads there), so does the
+  home page (the domain's root leads to the installation's), and the official data entry API is not offered on it. The same holds for any other name that reaches the server: the portal's
   pages answer on the installation's address only, so sign in there.
 - **My server redirects** — your own web server answers each scan with a redirect to the resolver, keeping the path
   (without the stem) and the query string. *How to set up each mode* shows the rule for nginx and Apache.

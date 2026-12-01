@@ -2,6 +2,15 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### The home page off an organisation's own domain (session 80)
+- **Changed: the root of an organisation's domain leads to the installation's home page**
+  ([ADR 0045](../adr/0045-organisation-domains-resolver-only.md) §2.8, residual of finding F-027; code `9ea7b19`): the
+  home page, with the operator's name, links and notices, was shown at `https://<organisation's domain>/`. Now `/` and
+  `/home/…` on that domain are redirected (302) to the same page on the installation's own name, as the portal's
+  addresses already were. Codes and the description file answer on the domain as before.
+- **Operators:** `git pull`. The next run of `custom-domains.sh` (every 5 minutes) rewrites the rule every
+  organisation's site includes and reloads nginx; or run `sudo scripts/custom-domains.sh apply` at once.
+
 ### The toolkit's limits in `.env` (session 80)
 - **Added: `RESOLVER_TOOLKIT_PROCESSES`, `RESOLVER_TOOLKIT_WAIT_MS` and `RESOLVER_TOOLKIT_TIMEOUT_MS`**
   ([ADR 0047](../adr/0047-toolkit-processes.md) §2.8, residual of finding U-002; code `ad2b350`): the limits of the GS1
