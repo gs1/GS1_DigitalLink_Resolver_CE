@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (21 November 2026) |
+| Status | **Accepted** (21 November 2026); §2.4 added on 1 December 2026 (F-020's residuals (1) and (5)) |
 | Backlog item | 10.1, phase 1 of the security assessment ([ADR 0020](0020-security-assessment.md)); threat T-D2, gap G-12 of the [threat model](../threat-model.md); finding F-020 |
 | Decided by | the owner of the branch's standing instruction (take the recommended option and carry on): the deceptive and private forms refused for every organisation; an optional list of hosts per organisation (and for the operator's keys), empty by default, applied to every link type when a record is saved. A list made mandatory for safety-critical types, and a check of the records already saved, were not taken |
 | Amends | the target rule of the editor (`gs1.normalise_url()`, HTTPS only, no spaces or invisible characters) and the forwarding destinations of [ADR 0018](0018-forwarding.md) |
@@ -83,14 +83,37 @@ tests and the guides use them. Forwarding destinations keep their own earlier re
 - *Refusing the forms in the resolver*: records written by other tools through the official data entry API would
   still redirect; the official service's behaviour is kept (its token is closed to the internet, ADR 0021).
 
+### 2.4 The lists in the report, and the constants as settings (1 December 2026)
+
+F-020's residuals (1) and (5), the owner away, the recommended option taken:
+
+- **Records saved before** ([ADR 0056](0056-records-outside-the-rules.md), the report *Records outside the rules*):
+  besides the targets the general rule refuses (since ADR 0048 the data entry API refuses them too), the report lists
+  `targetNotListed`, a target the rule accepts whose host is not on the list of the organisation holding the key (the
+  operator's list for keys no organisation holds), when that list is not empty. The record's own page is not checked.
+  A server administrator reads it on request; an organisation's administrator who sets a list can ask for it.
+- **The installation's own private names**: `TARGET_PRIVATE_NAMES` (names separated by spaces or commas; a leading
+  `*.` or dot dropped; internationalised names in their Punycode form) adds names that only the installation's network
+  answers — an intranet under a public domain, `intra.example.com` — to the private top-level names of §2.1: the name
+  itself and every name under it are refused (`link.urlHost`) by the portal (`gs1.private_names()`) and by the data
+  entry API (`target_rule.py`, the same variable through `.env`), and cannot be put on a list. A value that is not a
+  host name is ignored with a warning. The built-in names stay: the setting cannot allow them.
+- **The size of a list**: `PORTAL_TARGET_HOSTS_MAX` (1 to 1000, 50 when empty; `targets.MAX_HOSTS`).
+
+Still not taken: a list mandatory for safety-critical types (§2.3); resolving names at save time (§2.3).
+
 ## 3. Consequences
 
 - Finding F-020 fixed for every write through the portal: the deceptive and private forms cannot be saved, and an
   organisation can restrict its targets to its own sites.
 - An editor who saves a record whose earlier target uses a refused form, or a host the list does not hold, must
   correct it first: the message names the address and the reason.
-- Residuals: records saved before keep their targets (no report of those outside a list or using a refused form); the
-  official data entry API, open only to listed addresses, still accepts any target; a public name may resolve to a
-  private address; a list is optional and the same for every link type; `PRIVATE_TOP_NAMES` is a constant.
+- Residuals: records saved before keep their targets (no report of those outside a list or using a refused form) —
+  reported since ADR 0056 and §2.4; the official data entry API, open only to listed addresses, still accepts any
+  target — refused since ADR 0048; a public name may resolve to a private address; a list is optional and the same for
+  every link type; `PRIVATE_TOP_NAMES` is a constant — extended by `TARGET_PRIVATE_NAMES` and `MAX_HOSTS` a setting
+  since §2.4; forwarding destinations keep `forwarding.urlInvalid` for a user name (their own earlier message).
 - Tests: `test_targets.py` (every refused form, the accepted ones, the editor, the API, imports, forwarding, the list:
-  who may set it, cleaning, refusals, matching, the item's page, the operator's scope, support access, the journal).
+  who may set it, cleaning, refusals, matching, the item's page, the operator's scope, support access, the journal;
+  since §2.4 the list's size and the private names as settings), `test_data_entry_api.py` (both rules with
+  `TARGET_PRIVATE_NAMES`), `test_legacy.py` (`targetNotListed`).

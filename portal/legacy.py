@@ -16,10 +16,13 @@ Each row is one of:
   targetNotHttps  a target that is not an https address (http:, javascript:, data:, mailto: …)
   targetHost      an https target whose host is an address, a name that is not a public one, or has a user name
   targetForm      any other target the rule refuses: empty, spaces or control characters, a port that is not a number
+  targetNotListed a target the rule accepts whose host is not on the list of the organisation holding the key (the
+                  operator's list for keys no organisation holds; ADR 0037 §2.2), when that list is not empty
 
 The record's own page (gs1:defaultLink to its GS1 Digital Link with ?linkType=linkset&view=page) is the portal's
-and is not checked. Per-organisation host lists (ADR 0037) are not applied: the rule is the one the data entry API
-applies to everyone (data_entry_server/src/target_rule.py).
+and is not checked. The first four target problems are the rule the data entry API applies to everyone
+(data_entry_server/src/target_rule.py); the last is the portal's narrower rule for each organisation, which the data
+entry API does not know (ADR 0037 §2.4).
 """
 import csv
 import io
@@ -30,11 +33,12 @@ from openpyxl.utils import get_column_letter
 
 import gs1
 import sheet
+import targets as targets_mod
 import tenants as tenants_mod
 from gs1 import ValidationError
 
 ANCHOR_PROBLEMS = ("anchorShape", "keyValue")
-TARGET_PROBLEMS = ("targetNotHttps", "targetHost", "targetForm")
+TARGET_PROBLEMS = ("targetNotHttps", "targetHost", "targetForm", "targetNotListed")
 PROBLEMS = ANCHOR_PROBLEMS + TARGET_PROBLEMS
 SCREEN_ROWS = 20                     # rows the screen shows; the files hold every row
 COLUMNS = ("problem", "anchor", "qualifiers", "organisation", "linkType", "target")
@@ -76,18 +80,22 @@ def _qualifiers(line: dict) -> str:
     return "".join(out)
 
 
-def rows(lines: list[dict], tenant_list: list[dict]) -> list[dict]:
+def rows(lines: list[dict], tenant_list: list[dict], operator_hosts: list[str] | None = None) -> list[dict]:
     """The report's rows for the summary lines (GET /summary?links=true), anchors first, then targets, each in the
     summary's order. organisation: the name of the organisation whose prefix holds the anchor ("" for the operator's
-    or an anchor without one)."""
+    or an anchor without one). tenant_list as tenants.load() gives it (with each one's targetHosts); operator_hosts:
+    the operator's list, for the keys no organisation holds."""
     names = {t["id"]: t.get("name") or t["id"] for t in tenant_list}
+    lists = {t["id"]: t.get("targetHosts") or [] for t in tenant_list}
     anchors, targets, seen = [], [], set()
     for line in lines:
         if not isinstance(line, dict):
             continue
         anchor = line.get("anchor") if isinstance(line.get("anchor"), str) else ""
         problem = anchor_problem(anchor)
-        owner = "" if problem == "anchorShape" else names.get(tenants_mod.owner(anchor, tenant_list), "")
+        owner_id = tenants_mod.owner(anchor, tenant_list)
+        owner = "" if problem == "anchorShape" else names.get(owner_id, "")
+        listed = lists.get(owner_id, []) if owner_id is not None else (operator_hosts or [])
         if problem and anchor not in seen:
             seen.add(anchor)
             anchors.append({"problem": problem, "anchor": anchor, "qualifiers": "", "organisation": owner,
@@ -96,6 +104,8 @@ def rows(lines: list[dict], tenant_list: list[dict]) -> list[dict]:
             if not isinstance(link, dict) or gs1.is_landing(link):
                 continue
             found = target_problem(link.get("href"))
+            if not found and listed and not targets_mod.allowed(link["href"].strip(), listed):
+                found = "targetNotListed"
             if found:
                 targets.append({"problem": found, "anchor": anchor, "qualifiers": _qualifiers(line),
                                 "organisation": owner, "linkType": str(link.get("linktype") or ""),

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (27 November 2026) |
+| Status | **Accepted** (27 November 2026); targets outside an organisation's list of hosts reported since [ADR 0037](0037-target-addresses.md) §2.4 (1 December 2026) |
 | Backlog item | 10.1, the security assessment ([ADR 0020](0020-security-assessment.md)); the *GS1 data* control and threats T-D1/T-D2 of the [threat model](../threat-model.md); residuals of findings U-004 ([ADR 0049](0049-data-entry-anchors.md) §4) and U-003 ([ADR 0048](0048-data-entry-target-rule.md) §4), code from the official project |
 | Decided by | the owner's standing instruction for the assessment's residuals (every residual, one per delivery, in the proposed order), the owner away: the recommended option taken — one report, read on request by a server administrator on the *Organisations* screen, of every anchor and target the resolver holds that the data entry API now refuses; the counts and the first rows on the screen, every row in CSV or Excel. Not taken: rewriting or deleting such records (the anchor's intended key, or the right target, cannot be guessed, and they are still resolved); a monitoring check with e-mail alerts and daily reminders (the state of old records does not change by itself; an alert that can only be silenced by editing records is noise); counting them on the *Overview* (it would read every record with its links each time the page opens); showing an organisation its own (the records were written through the operator's API, and an anchor of another shape has no organisation) |
 | Amends | nothing; closes the first residual of ADR 0048 §4 and of ADR 0049 §4 |
@@ -63,7 +63,8 @@ The operator had no way to find either without reading the database.
 ## 4. Residuals
 
 - The per-organisation host lists ([ADR 0037](0037-target-addresses.md) §2.2) are not applied: a target outside an
-  organisation's own list but within the general rule is not reported.
+  organisation's own list but within the general rule is not reported — reported since ADR 0037 §2.4
+  (`targetNotListed`, against the list of the organisation holding the key, or the operator's).
 - A public name that resolves to a private address is not detected (DNS rebinding), as in the rule itself.
 - Qualifiers of other shapes are not reported here: the portal already lists such records as *other* entries.
 

@@ -3356,7 +3356,7 @@ def legacy_records():
         raise UpstreamError("upstream.readFailed", 502, body)
     else:
         lines = body.get("data") or []
-    found = legacy.rows(lines, tenants.load())
+    found = legacy.rows(lines, tenants.load(), targets.hosts(None)["hosts"])
     numbers = legacy.counts(found)
     if fmt == "json":
         return jsonify({**numbers, "rows": found[:legacy.SCREEN_ROWS]})

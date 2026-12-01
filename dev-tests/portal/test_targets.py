@@ -315,5 +315,43 @@ index = open(os.path.join(PORTAL, "static", "index.html"), encoding="utf-8").rea
 check("the organisation's page has the tab and its editor", 'data-tab="targets"' in index
       and 'api("PUT", "targets/hosts"' in app_js and "org-target-hosts" in app_js)
 
+# ADR 0037 §2.4 (F-020's residual 5): the size of a list and the installation's own private names are settings
+import subprocess  # noqa: E402
+
+saved_max = targets.MAX_HOSTS
+targets.MAX_HOSTS = 3
+r = put_hosts(ana, acme["id"], "a.example.org b.example.org c.example.org d.example.org")
+answer = (r.status_code, code(r), (r.get_json() or {}).get("params"))
+three = put_hosts(ana, acme["id"], "a.example.org b.example.org c.example.org").status_code
+targets.MAX_HOSTS = saved_max
+
+
+def max_hosts_with(value):
+    """targets.MAX_HOSTS in a fresh process with PORTAL_TARGET_HOSTS_MAX set (it is read when the module loads)."""
+    env = {**os.environ, "PORTAL_TARGET_HOSTS_MAX": value}
+    out = subprocess.run([sys.executable, "-c", "import targets; print(targets.MAX_HOSTS)"], cwd=PORTAL, env=env,
+                         capture_output=True, text=True, timeout=60)   # nosec B603  # the test's own interpreter
+    return out.stdout.strip()
+
+
+check("PORTAL_TARGET_HOSTS_MAX: a list longer than the limit refused (targets.tooMany with it), one as long kept",
+      answer == (422, "targets.tooMany", {"max": 3}) and three == 200, answer)
+check("…the limit read from the setting, 1 to 1000, else the default 50",
+      [max_hosts_with(v) for v in ("3", "1000", "1001", "0", "x", "")] == ["3", "1000", "50", "50", "50", "50"])
+os.environ["TARGET_PRIVATE_NAMES"] = "intra.example.com"
+try:
+    targets.clean("wiki.intra.example.com")
+    listed = "accepted"
+except targets.TargetsError as exc:
+    listed = exc.code
+try:
+    gs1.normalise_url("https://wiki.intra.example.com/p", 1)
+    saved = "accepted"
+except ValidationError as exc:
+    saved = exc.code
+del os.environ["TARGET_PRIVATE_NAMES"]
+check("TARGET_PRIVATE_NAMES: a name under one is no target (link.urlHost) and cannot be listed (targets.hostInvalid)",
+      saved == "link.urlHost" and listed == "targets.hostInvalid", (saved, listed))
+
 print(f"\n{'ALL PASSED' if not failures else f'{len(failures)} FAILED'}")
 sys.exit(1 if failures else 0)

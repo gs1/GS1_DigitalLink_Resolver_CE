@@ -881,6 +881,20 @@ check("targets: …the same private top-level names", target_rule.PRIVATE_TOP_NA
       target_rule.PRIVATE_TOP_NAMES ^ portal_gs1.PRIVATE_TOP_NAMES)
 check("targets: …a target with spaces around it refused, not trimmed (the portal trims what a person typed)",
       target_rule.target_problem(" https://example.com/p") == "urlChars")
+# ADR 0037 §2.4 (F-020's residual 5): the installation's own private names, TARGET_PRIVATE_NAMES, read by both rules
+PRIVATE = {"https://intra.example.com/p": "link.urlHost", "https://a.intra.example.com/p": "link.urlHost",
+           "https://INTRA.example.com./p": "link.urlHost", "https://corp.example.net/p": "link.urlHost",
+           "https://b.corp.example.net/p": "link.urlHost", "https://xn--bcher-kva.example/": "link.urlHost",
+           "https://bücher.example/": "link.urlHost", "https://xintra.example.com/p": None,
+           "https://intra.example.com.br/p": None, "https://example.com/p": None}
+os.environ["TARGET_PRIVATE_NAMES"] = "intra.example.com, *.corp.example.net Bücher.example bad/name"
+both = {u: (portal_code(u), target_rule.target_problem(u)) for u in PRIVATE}
+del os.environ["TARGET_PRIVATE_NAMES"]
+check("targets: TARGET_PRIVATE_NAMES: each name and every name under it refused by both rules (urlHost), others not",
+      all(p == PRIVATE[u] and (None if a is None else "link." + a) == PRIVATE[u] for u, (p, a) in both.items()), both)
+check("targets: …a value that is not a host name ignored; without the variable those names are public again",
+      portal_gs1.private_names() == () and portal_code("https://intra.example.com/p") is None
+      and target_rule.target_problem("https://intra.example.com/p") is None)
 
 # ---- Anchors and document ids (ADR 0049, finding U-004) ----
 # The official API stored an anchor of any shape under an id with every "/" turned into "_", skipped the registration

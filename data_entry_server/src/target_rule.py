@@ -8,6 +8,9 @@ however written; no name that only a network's own resolvers answer (localhost, 
 The portal's module is not imported: the data entry API is an image of its own. dev-tests/resolver/test_data_entry_api.py
 compares the two rules on the same addresses, so that they cannot drift apart.
 """
+import functools
+import logging
+import os
 import re
 import unicodedata
 from urllib.parse import urlparse, urlsplit
@@ -31,6 +34,31 @@ REASONS = {
                "without a dot)",
 }
 
+# portal/gs1.py's private_names(): the installation's own names, refused with every name under them (ADR 0037 §2.4).
+PRIVATE_NAMES_VARIABLE = "TARGET_PRIVATE_NAMES"
+
+
+@functools.lru_cache(maxsize=4)
+def _parse_private_names(text: str) -> tuple:
+    names = []
+    for item in text.replace(",", " ").split():
+        name = unicodedata.normalize("NFKC", item.strip()).lower().lstrip("*").strip(".")
+        labels = [label if label.isascii() else "xn--" + label.encode("punycode").decode("ascii")
+                  for label in name.split(".")]
+        name = ".".join(labels)
+        if name and all(_HOST_LABEL.fullmatch(label) for label in labels):
+            names.append(name)
+        else:
+            logging.getLogger(__name__).warning("%s: %r is not a host name and is ignored", PRIVATE_NAMES_VARIABLE,
+                                                item)
+    return tuple(sorted(set(names)))
+
+
+def _under_private_name(labels: list) -> bool:
+    host = ".".join(label if label.isascii() else "xn--" + label.encode("punycode").decode("ascii") for label in labels)
+    names = _parse_private_names(os.environ.get(PRIVATE_NAMES_VARIABLE, "") or "")
+    return any(host == name or host.endswith("." + name) for name in names)
+
 
 def _host_problem(host: str) -> str | None:
     """portal/gs1.py's host_problem(): urlAddress, urlHost or None for the host as urlsplit() gives it."""
@@ -47,7 +75,7 @@ def _host_problem(host: str) -> str | None:
     if any(not _HOST_LABEL.fullmatch(label) and not all(ord(c) > 127 or _HOST_LABEL.fullmatch(c) for c in label)
            for label in labels):
         return "urlHost"
-    if len(labels) < 2 or labels[-1] in PRIVATE_TOP_NAMES:
+    if len(labels) < 2 or labels[-1] in PRIVATE_TOP_NAMES or _under_private_name(labels):
         return "urlHost"
     return None
 

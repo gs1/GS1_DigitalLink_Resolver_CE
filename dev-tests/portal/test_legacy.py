@@ -165,7 +165,8 @@ data = r.get_json() or {}
 check("report: a server administrator gets the counts (200, JSON by default)",
       r.status_code == 200 and (data.get("total"), data.get("anchors"), data.get("targets")) == (6, 2, 4), data)
 check("report: …by problem", data.get("byProblem") == {"anchorShape": 1, "keyValue": 1, "targetNotHttps": 3,
-                                                        "targetHost": 1, "targetForm": 0}, data.get("byProblem"))
+                                                        "targetHost": 1, "targetForm": 0, "targetNotListed": 0},
+      data.get("byProblem"))
 rows = data.get("rows") or []
 check("report: …anchors first, one row per anchor, then the targets in the summary's order",
       [(x["problem"], x["anchor"]) for x in rows] == [
@@ -249,6 +250,41 @@ check("empty resolver: nothing outside the rules", data.get("total") == 0 and da
 put(f"01_{A}", [([], [link("https://acme.example.com/p")])])
 data = root.post("/portal/api/legacy-records", json={}, headers=ORIGIN).get_json()
 check("records within the rules: nothing reported", data.get("total") == 0, data)
+
+# Lists of hosts (ADR 0037 §2.2, §2.4; F-020's residual 1): a target the general rule accepts but whose host is not on
+# the list of the organisation holding the key (the operator's for keys no organisation holds) is reported too
+import targets  # noqa: E402
+
+targets.set_hosts(acme["id"], "acme.example.com bücher.example", "root")
+mock_data_entry.DB.clear()
+put(f"01_{A}", [([], [link("https://acme.example.com/p"), link("https://shop.acme.example.com/x"),
+                      link("https://xn--bcher-kva.example/b"), link("https://other.example.net/y"),
+                      link("http://other.example.net/z"), link(PAGE, "gs1:defaultLink")])])
+put(f"01_{B}", [([], [link("https://op.example.org/z")])])
+data = root.post("/portal/api/legacy-records", json={}, headers=ORIGIN).get_json()
+rows = data.get("rows") or []
+check("lists: a target outside the organisation's list reported (targetNotListed), its organisation named",
+      [(x["problem"], x["target"], x["organisation"]) for x in rows] == [
+          ("targetNotListed", "https://other.example.net/y", "Acme Foods"),
+          ("targetNotHttps", "http://other.example.net/z", "Acme Foods")]
+      and data["byProblem"]["targetNotListed"] == 1 and data["targets"] == 2, rows)
+check("lists: …a listed host, a name under it and its Punycode form are not; the rule's own problem comes first; "
+      "the record's own page is never checked; with no operator's list, the operator's keys allow any public host",
+      not any(x["target"].startswith(("https://acme.", "https://shop.", "https://xn--", "https://op.")) for x in rows))
+targets.set_hosts(None, "ops.example.com", "root")
+rows = root.post("/portal/api/legacy-records", json={}, headers=ORIGIN).get_json().get("rows") or []
+check("lists: …the operator's list applies to the keys no organisation holds",
+      ("targetNotListed", f"/01/{B}", "https://op.example.org/z", "") in
+      [(x["problem"], x["anchor"], x["target"], x["organisation"]) for x in rows], rows)
+r = root.post("/portal/api/legacy-records", json={"format": "csv", "labels": {
+    "legacy.problem.targetNotListed": "Outside the list"}}, headers=ORIGIN)
+check("lists: …in the files too, with the browser's label", r.status_code == 200
+      and r.get_data().decode("utf-8").count("Outside the list") == 2, r.get_data()[:300])
+targets.set_hosts(acme["id"], "", "root")
+targets.set_hosts(None, "", "root")
+check("lists: …and none once the lists are empty again", root.post("/portal/api/legacy-records", json={},
+      headers=ORIGIN).get_json().get("total") == 1)
+
 saved = portal.DATA_ENTRY_URL
 portal.DATA_ENTRY_URL = "http://127.0.0.1:9/api"
 r = root.post("/portal/api/legacy-records", json={}, headers=ORIGIN)

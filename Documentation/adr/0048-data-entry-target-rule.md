@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (22 November 2026) |
+| Status | **Accepted** (22 November 2026); the installation's own private names (`TARGET_PRIVATE_NAMES`) read by both rules since [ADR 0037](0037-target-addresses.md) §2.4 (1 December 2026) |
 | Backlog item | 10.1, the security assessment ([ADR 0020](0020-security-assessment.md)); threat T-D2 and gap G-12 of the [threat model](../threat-model.md); finding U-003 (code from the official project) |
 | Decided by | the owner's standing instruction for the assessment's findings, the owner away: the recommended option taken — the rule of [ADR 0037](0037-target-addresses.md) §2.1 for every target the data entry API is sent, a target the key's document already holds accepted as it is. Not taken: a setting that lets an operator switch the rule off or allow `http:` (no installation has asked for one; the portal has no such switch either); refusing targets already stored (a rewrite of an old record by the portal would then fail for a target it did not choose, and the records would stay in the database anyway); the per-organisation host lists of ADR 0037 §2.2 (the data entry API does not know organisations); a check that the target answers (a request from the server for every write) |
 | Amends | the official data entry API (`data_entry_server/src/data_entry_logic.py`, whose `_validate_data()` is a stub that returns every document unchanged), deliberately; recorded in the CHANGELOG |

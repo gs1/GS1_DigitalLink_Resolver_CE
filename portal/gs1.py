@@ -9,7 +9,9 @@ Validation failures raise ValidationError with a message *code* and parameters r
 a sentence. The browser turns the code into text in the user's language (see static/i18n.js),
 so this module stays language-neutral.
 """
+import functools
 import json
+import logging
 import os
 import re
 import unicodedata
@@ -789,6 +791,36 @@ PRIVATE_TOP_NAMES = frozenset(("localhost", "local", "localdomain", "internal", 
 _NUMERIC_LABEL = re.compile(r"(?:0x[0-9a-f]*|[0-9]+)")
 _HOST_LABEL = re.compile(r"[a-z0-9_-]+")
 
+# Names an installation's own network answers (an intranet under a public domain, say intra.example.com), refused like
+# the names above, the host itself and every name under it: TARGET_PRIVATE_NAMES, separated by spaces or commas
+# (Documentation/adr/0037-target-addresses.md, section 2.4). The data entry API reads the same variable.
+PRIVATE_NAMES_VARIABLE = "TARGET_PRIVATE_NAMES"
+
+
+@functools.lru_cache(maxsize=4)
+def _parse_private_names(text: str) -> tuple[str, ...]:
+    names = []
+    for item in text.replace(",", " ").split():
+        name = unicodedata.normalize("NFKC", item.strip()).lower().lstrip("*").strip(".")
+        labels = [label if label.isascii() else "xn--" + label.encode("punycode").decode("ascii")
+                  for label in name.split(".")]
+        name = ".".join(labels)
+        if name and all(_HOST_LABEL.fullmatch(label) for label in labels):
+            names.append(name)
+        else:
+            logging.getLogger("portal").warning("%s: %r is not a host name and is ignored", PRIVATE_NAMES_VARIABLE, item)
+    return tuple(sorted(set(names)))
+
+
+def private_names() -> tuple[str, ...]:
+    """The installation's own private names (TARGET_PRIVATE_NAMES), in ASCII (Punycode) and lower case."""
+    return _parse_private_names(os.environ.get(PRIVATE_NAMES_VARIABLE, "") or "")
+
+
+def _under_private_name(labels: list[str]) -> bool:
+    host = ".".join(label if label.isascii() else "xn--" + label.encode("punycode").decode("ascii") for label in labels)
+    return any(host == name or host.endswith("." + name) for name in private_names())
+
 
 def host_problem(host: str) -> str | None:
     """Why a host name cannot be a target's (a message code: link.urlAddress for an address literal, link.urlHost for
@@ -810,7 +842,7 @@ def host_problem(host: str) -> str | None:
     if any(not _HOST_LABEL.fullmatch(label) and not all(ord(c) > 127 or _HOST_LABEL.fullmatch(c) for c in label)
            for label in labels):
         return "link.urlHost"
-    if len(labels) < 2 or labels[-1] in PRIVATE_TOP_NAMES:
+    if len(labels) < 2 or labels[-1] in PRIVATE_TOP_NAMES or _under_private_name(labels):
         return "link.urlHost"
     return None
 

@@ -2926,7 +2926,7 @@ async function uploadGcp(event) {
 /* Records outside the rules (Documentation/adr/0056-records-outside-the-rules.md): anchors and targets the resolver
    holds that the data entry API now refuses, the whole installation's; the screen shows the counts and the first rows,
    the files every row. */
-const LEGACY_PROBLEMS = ["anchorShape", "keyValue", "targetNotHttps", "targetHost", "targetForm"];
+const LEGACY_PROBLEMS = ["anchorShape", "keyValue", "targetNotHttps", "targetHost", "targetForm", "targetNotListed"];
 const LEGACY_COLUMNS = ["problem", "anchor", "qualifiers", "organisation", "linkType", "target"];
 
 function legacyStatus(kind, key, params) {

@@ -213,7 +213,7 @@
     "no key: 401 api.keyMissing with a Bearer challenge",
     "a wrong key is refused (rk_nothing…)",
     "a wrong key is refused (Basic abc…)",
-    "a wrong key is refused (rk_1d3ebee8b91…)",
+    "a wrong key is refused (rk_19ee9fd267e…)",
     "a wrong key is refused (rk_00000000000…)",
     "who am I: the key, its organisation, the limit",
     "GET /portal/api/v1 (no slash) goes to the same place",
@@ -736,6 +736,8 @@
     "targets: the API's rule refuses the 47 sample addresses as the portal's does, with the same codes",
     "targets: …the same private top-level names",
     "targets: …a target with spaces around it refused, not trimmed (the portal trims what a person typed)",
+    "targets: TARGET_PRIVATE_NAMES: each name and every name under it refused by both rules (urlHost), others not",
+    "targets: …a value that is not a host name ignored; without the variable those names are public again",
     "anchors: POST /new refuses three slashes (a qualifier in the anchor) → 400 naming the anchor, nothing stored",
     "anchors: POST /new refuses one slash → 400 naming the anchor, nothing stored",
     "anchors: POST /new refuses no leading slash → 400 naming the anchor, nothing stored",
@@ -792,7 +794,7 @@
     "Chromium: the Swagger UI starts under its policy and reads the description",
     "Chromium: the policy refused nothing on the Swagger UI"
    ],
-   "count": 248,
+   "count": 250,
    "ciOnly": false
   },
   "datamatrix": {
@@ -1151,9 +1153,9 @@
   "docs": {
    "area": "The documents",
    "checks": [
-    "features.md: every table has a Checks column (292 features)",
+    "features.md: every table has a Checks column (293 features)",
     "…every feature cites at least one check",
-    "…each reference names a program of the inventory (710 references)",
+    "…each reference names a program of the inventory (718 references)",
     "every test program is in the inventory (88)",
     "…and the inventory holds no program that no longer exists",
     "…its page lists every program with its count",
@@ -2453,7 +2455,7 @@
     "nginx starts while a service name has no address yet",
     "…and answers that service's paths with an error meanwhile (502)",
     "…while the other services answer",
-    "the service is found once its name has an address, without restarting nginx (2.1 s)",
+    "the service is found once its name has an address, without restarting nginx (1.9 s)",
     "GET / → 200 text/html",
     "GET / serves the home page, not the resolver",
     "GET / carries the Content Security Policy",
@@ -3908,9 +3910,14 @@
     "screen: …the file holds them all",
     "empty resolver: nothing outside the rules",
     "records within the rules: nothing reported",
+    "lists: a target outside the organisation's list reported (targetNotListed), its organisation named",
+    "lists: …a listed host, a name under it and its Punycode form are not; the rule's own problem comes first; the record's own page is never checked; with no operator's list, the operator's keys allow any public host",
+    "lists: …the operator's list applies to the keys no organisation holds",
+    "lists: …in the files too, with the browser's label",
+    "lists: …and none once the lists are empty again",
     "resolver unreachable: an error answer, no report"
    ],
-   "count": 55,
+   "count": 60,
    "ciOnly": false
   },
   "legacy_e2e": {
@@ -4014,7 +4021,7 @@
     "internal address refused: https://[::ffff:10.0.0.1]/",
     "internal address refused: https://100.64.0.1/",
     "internal address refused: https://0.0.0.0/",
-    "http:// address reported without a request (insecureAddress): http://127.0.0.1:39637/ok",
+    "http:// address reported without a request (insecureAddress): http://127.0.0.1:33799/ok",
     "http:// address reported without a request (insecureAddress): http://example.org/",
     "an address with user information is invalid, not requested",
     "nothing reached the local server without ALLOW_PRIVATE",
@@ -7057,7 +7064,7 @@
     "Bandit is the release of the tests' lock (1.9.4)",
     "ShellCheck is the release of the tests' lock (shellcheck-py 0.11.0.1)",
     "Bandit: no finding of any severity in the Python code, and every file read",
-    "…Bandit read the code (20258 lines)",
+    "…Bandit read the code (20313 lines)",
     "ShellCheck: no finding down to the 'info' level in the shell scripts",
     "every '# nosec' names the checks it silences and says why ('# nosec B<nnn>  # <reason>')",
     "every '# shellcheck disable=' names the checks and says why ('# shellcheck disable=SC<nnnn>  # <reason>')",
@@ -7622,9 +7629,12 @@
     "an empty list accepts any public host again: targets.savedAny",
     "each change journalled once, in the organisation's (or the operator's) trail",
     "the journal's label in both languages",
-    "the organisation's page has the tab and its editor"
+    "the organisation's page has the tab and its editor",
+    "PORTAL_TARGET_HOSTS_MAX: a list longer than the limit refused (targets.tooMany with it), one as long kept",
+    "…the limit read from the setting, 1 to 1000, else the default 50",
+    "TARGET_PRIVATE_NAMES: a name under one is no target (link.urlHost) and cannot be listed (targets.hostInvalid)"
    ],
-   "count": 94,
+   "count": 97,
    "ciOnly": false
   },
   "tenants": {
