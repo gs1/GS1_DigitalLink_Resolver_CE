@@ -2,6 +2,16 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### The toolkit's limits in `.env` (session 80)
+- **Added: `RESOLVER_TOOLKIT_PROCESSES`, `RESOLVER_TOOLKIT_WAIT_MS` and `RESOLVER_TOOLKIT_TIMEOUT_MS`**
+  ([ADR 0047](../adr/0047-toolkit-processes.md) §2.8, residual of finding U-002; code `ad2b350`): the limits of the GS1
+  Digital Link Toolkit's processes (2 per server process, a request waiting up to 1 second for one, a process
+  replaced when it has not answered in 3 seconds) can be changed in `.env`. A value outside its range keeps the
+  default, with a warning in the resolver's log; the limits in force are written there at start.
+- **Operators:** nothing to do. To raise the processes where labels carry compressed links:
+  `grep -q '^RESOLVER_TOOLKIT_PROCESSES=' .env || printf 'RESOLVER_TOOLKIT_PROCESSES=4\n' >> .env`, then
+  `docker compose up -d web-service`.
+
 ### The containers' output kept no longer than 14 days (session 80)
 - **Added: `scripts/resolver-log-trim.sh`, daily at 03:40** ([ADR 0043](../adr/0043-access-logs.md) §2.6, residual
   of finding F-025; code `db78906`): Docker keeps each container's output up to a size (`LOG_MAX_SIZE` ×

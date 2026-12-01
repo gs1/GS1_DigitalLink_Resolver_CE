@@ -2158,3 +2158,8 @@ removes or empties every file of a container's output whose first line is older 
 journal driver and a rotation of the proxy's own files were weighed and not taken: the first changes the whole host,
 the second hides the proxy from `docker compose logs`. The first test found that the script read only Docker's own
 spacing of the JSON line; it now reads either. 8 mutations, all caught.
+
+Then U-002's residual (2) (`ad2b350`; [ADR 0047](adr/0047-toolkit-processes.md) §2.8): the toolkit's three limits
+became settings with ranges, read when a server process starts, a wrong value kept at the default with a warning that
+names the range. A mutation that left the value untrimmed first survived (Python's `int()` already ignores spaces);
+a blank value now counts as unset, and a check says so. 7 mutations, all caught.
