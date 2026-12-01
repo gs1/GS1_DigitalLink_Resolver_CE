@@ -1098,7 +1098,9 @@ The default notice says that a scanner's address is not kept. The servers' techn
 request log does: one line per request with the time, the first part of the path, the status and the time taken, and
 no address, query string or browser identification (the operator's setting `PROXY_ACCESS_LOG`); the server's own web
 server keeps no access log for the installation's name or the organisations' domains. If the operator turns
-the full access log on for a diagnosis, it holds addresses for as long as it is on: say so in the notice meanwhile.
+the full access log on for a diagnosis, it holds addresses for as long as it is on, and for up to the days of the
+operator's setting `LOG_MAX_DAYS` (14 by default) afterwards: say so in the notice meanwhile. The servers' output
+is never kept longer than those days.
 
 ### Forwarding (server administrators)
 

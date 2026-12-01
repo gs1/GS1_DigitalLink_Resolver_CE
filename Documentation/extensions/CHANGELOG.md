@@ -2,6 +2,16 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### The containers' output kept no longer than 14 days (session 80)
+- **Added: `scripts/resolver-log-trim.sh`, daily at 03:40** ([ADR 0043](../adr/0043-access-logs.md) §2.6, residual
+  of finding F-025; code `db78906`): Docker keeps each container's output up to a size (`LOG_MAX_SIZE` ×
+  `LOG_MAX_FILES`) but for any time, so a quiet installation kept for months nginx's error lines, which name the
+  client, and the full access log's lines while it was on. Now a file of a container's output whose first line is
+  older than `LOG_MAX_DAYS` days (14 by default, as the backups; `0` keeps the size limit only) is removed, or emptied
+  when Docker is writing it. Each change is written to `/var/log/resolver-log-trim.log`.
+- **Operators:** `git pull`, then `sudo scripts/install.sh` (it installs `/etc/cron.d/resolver-logs`). To change the
+  limit, `grep -q '^LOG_MAX_DAYS=' .env || printf 'LOG_MAX_DAYS=30\n' >> .env`; no restart is needed.
+
 ### Error answers: one rule in the tests, for the portal's routes too (session 80)
 - **Changed (development tests): the rule against answers built from an exception's text is wider**
   ([ADR 0050](../adr/0050-error-answers.md) §2.5, residual of finding U-006; code `d41784e`): one rule, in

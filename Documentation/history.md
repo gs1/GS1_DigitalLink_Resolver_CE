@@ -2150,3 +2150,11 @@ built from an exception's text read only the resolver and the data entry API, an
 traceback and a `raise`, and reads the portal's route functions as well. Its first run found the session's own
 `ToolkitBusy` texts and the portal's `_log_unavailable()` answers, all logged and never sent, and now marked so.
 8 mutations, all caught.
+
+The owner then chose (1 December) to do the residuals worth doing before the release and the rest after it. First,
+F-025's residual (3) (`db78906`; [ADR 0043](adr/0043-access-logs.md) §2.6): Docker bounds each container's output by
+size only, so a quiet installation kept nginx's error lines, which name the client, for months. A daily host task now
+removes or empties every file of a container's output whose first line is older than `LOG_MAX_DAYS` days (14). Docker's
+journal driver and a rotation of the proxy's own files were weighed and not taken: the first changes the whole host,
+the second hides the proxy from `docker compose logs`. The first test found that the script read only Docker's own
+spacing of the JSON line; it now reads either. 8 mutations, all caught.
