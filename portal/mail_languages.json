@@ -38,6 +38,10 @@
     "Una clave de API caduca pronto",
     "Hola:\n\nLa clave de API «{name}» ({id}) que creó para {scope} caduca el {expires} (UTC). A partir de entonces, los sistemas que la usan serán rechazados.\n\nPara que sigan funcionando, cree una nueva clave en el portal (Claves de API), configúrela en esos sistemas y revoque la antigua."
    ],
+   "import-stopped": [
+    "Su importación se detuvo",
+    "Hola:\n\nLa importación de hoja de cálculo que inició en el portal de gestión de enlaces se detuvo antes de terminar, porque su cuenta cambió: su función, organización o estado, o se cerró la sesión desde la que la aplicó (una contraseña nueva, un restablecimiento o el cierre de las demás sesiones).\n\nRegistros creados: {created}\nRegistros actualizados: {updated}\nRegistros con error: {failed}\nRegistros no escritos: {left}\n\nLos registros escritos se mantienen. Si todavía puede modificar registros, abra el portal e importe la hoja de nuevo. Si no lo esperaba, avise a su administrador."
+   ],
    "import-finished": [
     "Su importación ha terminado",
     "Hola:\n\nLa importación de hoja de cálculo que inició en el portal de gestión de enlaces ha terminado:\n\nRegistros creados: {created}\nRegistros actualizados: {updated}\nRegistros fallidos: {failed}\n\nLos detalles están en el portal mientras la página siga abierta, y en la pista de auditoría.\n\nRecibe este mensaje porque lo eligió en Opciones → Correo electrónico."
@@ -186,6 +190,10 @@
    "api-key-expiring": [
     "Une clé d’API expire bientôt",
     "Bonjour,\n\nLa clé d’API « {name} » ({id}) que vous avez créée pour {scope} expire le {expires} (UTC). Les systèmes qui l’utilisent seront alors refusés.\n\nPour qu’ils continuent de fonctionner, créez une nouvelle clé dans le portail (Clés d’API), installez-la dans ces systèmes et révoquez l’ancienne."
+   ],
+   "import-stopped": [
+    "Votre importation a été arrêtée",
+    "Bonjour,\n\nL’importation de tableur que vous avez lancée dans le portail de gestion des liens a été arrêtée avant la fin, parce que votre compte a changé : son rôle, son organisation ou son état, ou la session depuis laquelle vous l’avez appliquée a été fermée (un nouveau mot de passe, une réinitialisation ou la déconnexion des autres sessions).\n\nEnregistrements créés : {created}\nEnregistrements mis à jour : {updated}\nEnregistrements en échec : {failed}\nEnregistrements non écrits : {left}\n\nLes enregistrements écrits restent. Si vous pouvez encore modifier des enregistrements, ouvrez le portail et importez de nouveau le tableur. Si vous ne vous y attendiez pas, prévenez votre administrateur."
    ],
    "import-finished": [
     "Votre import est terminé",
@@ -336,6 +344,10 @@
     "Ein API-Schlüssel läuft bald ab",
     "Guten Tag,\n\nder API-Schlüssel „{name}“ ({id}), den Sie für {scope} erstellt haben, läuft am {expires} (UTC) ab. Die Systeme, die ihn verwenden, werden dann abgewiesen.\n\nDamit sie weiter funktionieren, erstellen Sie im Portal (API-Schlüssel) einen neuen Schlüssel, hinterlegen Sie ihn in diesen Systemen und widerrufen Sie den alten."
    ],
+   "import-stopped": [
+    "Ihr Import wurde angehalten",
+    "Hallo,\n\nDer Tabellenimport, den Sie im Linkverwaltungsportal gestartet haben, wurde vor dem Ende angehalten, weil sich Ihr Konto geändert hat: seine Rolle, Organisation oder sein Status, oder die Sitzung, in der Sie ihn angewendet haben, wurde beendet (ein neues Passwort, ein Zurücksetzen oder das Abmelden der anderen Sitzungen).\n\nErstellte Einträge: {created}\nAktualisierte Einträge: {updated}\nFehlgeschlagene Einträge: {failed}\nNicht geschriebene Einträge: {left}\n\nDie geschriebenen Einträge bleiben. Wenn Sie weiterhin Einträge ändern dürfen, öffnen Sie das Portal und importieren Sie die Tabelle erneut. Wenn Sie das nicht erwartet haben, informieren Sie Ihren Administrator."
+   ],
    "import-finished": [
     "Ihr Import ist abgeschlossen",
     "Guten Tag,\n\nder Tabellenimport, den Sie im Linkverwaltungsportal gestartet haben, ist abgeschlossen:\n\nAngelegte Einträge: {created}\nAktualisierte Einträge: {updated}\nFehlgeschlagene Einträge: {failed}\n\nDie Details finden Sie im Portal, solange die Seite geöffnet bleibt, und im Aktivitätsprotokoll.\n\nSie erhalten diese Nachricht, weil Sie sie unter Optionen → E-Mail ausgewählt haben."
@@ -484,6 +496,10 @@
    "api-key-expiring": [
     "Una chiave API sta per scadere",
     "Buongiorno,\n\nla chiave API \"{name}\" ({id}) che ha creato per {scope} scade il {expires} (UTC). Da quel momento i sistemi che la usano verranno rifiutati.\n\nPer mantenerli in funzione, crei una nuova chiave nel portale (Chiavi API), la inserisca in quei sistemi e revochi quella vecchia."
+   ],
+   "import-stopped": [
+    "La sua importazione è stata interrotta",
+    "Salve,\n\nL'importazione del foglio di calcolo che ha avviato nel portale di gestione dei link è stata interrotta prima della fine, perché il suo account è cambiato: il ruolo, l'organizzazione o lo stato, oppure la sessione da cui l'ha applicata è stata chiusa (una nuova password, un ripristino o l'uscita dalle altre sessioni).\n\nRecord creati: {created}\nRecord aggiornati: {updated}\nRecord non riusciti: {failed}\nRecord non scritti: {left}\n\nI record scritti restano. Se può ancora modificare i record, apra il portale e importi di nuovo il foglio. Se non se lo aspettava, avvisi il suo amministratore."
    ],
    "import-finished": [
     "La Sua importazione è terminata",
@@ -634,6 +650,10 @@
     "Bir API anahtarının süresi yakında doluyor",
     "Merhaba,\n\n{scope} için oluşturduğunuz \"{name}\" ({id}) API anahtarının süresi {expires} (UTC) tarihinde doluyor. Onu kullanan sistemler o zaman reddedilecek.\n\nÇalışmaya devam etmeleri için portalda (API anahtarları) yeni bir anahtar oluşturun, bu sistemlere girin ve eskisini iptal edin."
    ],
+   "import-stopped": [
+    "İçe aktarmanız durduruldu",
+    "Merhaba,\n\nBağlantı yönetim portalında başlattığınız tablo içe aktarması bitmeden durduruldu, çünkü hesabınız değişti: rolü, kuruluşu veya durumu ya da içe aktarmayı uyguladığınız oturum sonlandırıldı (yeni bir parola, bir sıfırlama veya diğer oturumlardan çıkış).\n\nOluşturulan kayıtlar: {created}\nGüncellenen kayıtlar: {updated}\nBaşarısız kayıtlar: {failed}\nYazılmayan kayıtlar: {left}\n\nYazılan kayıtlar kalır. Hâlâ kayıt değiştirebiliyorsanız portalı açın ve tabloyu yeniden içe aktarın. Bunu beklemiyorsanız yöneticinize bildirin."
+   ],
    "import-finished": [
     "İçe aktarmanız tamamlandı",
     "Merhaba,\n\nBağlantı yönetim portalında başlattığınız elektronik tablo içe aktarması tamamlandı:\n\nOluşturulan kayıtlar: {created}\nGüncellenen kayıtlar: {updated}\nBaşarısız olan kayıtlar: {failed}\n\nAyrıntılar, sayfa açık kaldığı sürece portalda ve denetim kaydındadır.\n\nBu iletiyi Seçenekler → E-posta'da seçtiğiniz için alıyorsunuz."
@@ -782,6 +802,10 @@
    "api-key-expiring": [
     "API密钥即将到期",
     "您好：\n\n您为{scope}创建的API密钥“{name}”（{id}）将于{expires}（UTC）到期。届时使用该密钥的系统将被拒绝访问。\n\n为保证这些系统正常运行，请在门户中（API密钥）创建新密钥，将其配置到这些系统中，然后撤销旧密钥。"
+   ],
+   "import-stopped": [
+    "您的导入已被停止",
+    "您好：\n\n您在链接管理门户中启动的电子表格导入在完成前被停止，因为您的账户发生了变化：其角色、组织或状态有变，或者您应用导入时所用的会话已被结束（新密码、重置或退出其他会话）。\n\n已创建记录：{created}\n已更新记录：{updated}\n失败记录：{failed}\n未写入记录：{left}\n\n已写入的记录保留。如果您仍可修改记录，请打开门户并重新导入该表格。如果这出乎您的意料，请告知您的管理员。"
    ],
    "import-finished": [
     "您的导入已完成",
@@ -932,6 +956,10 @@
     "APIキーの有効期限が近づいています",
     "こんにちは。\n\nあなたが {scope} 用に作成したAPIキー「{name}」（{id}）は、{expires}（UTC）に有効期限が切れます。その後、このキーを使用しているシステムは拒否されます。\n\nシステムを引き続き動作させるには、ポータル（APIキー）で新しいキーを作成してそれらのシステムに設定し、古いキーを失効させてください。"
    ],
+   "import-stopped": [
+    "インポートが停止されました",
+    "こんにちは。\n\nリンク管理ポータルで開始したスプレッドシートのインポートは、完了前に停止されました。アカウントが変更されたためです（役割、組織、状態の変更、またはインポートを適用したセッションの終了：新しいパスワード、リセット、他のセッションからのサインアウト）。\n\n作成したレコード：{created}\n更新したレコード：{updated}\n失敗したレコード：{failed}\n書き込まれなかったレコード：{left}\n\n書き込まれたレコードはそのまま残ります。引き続きレコードを変更できる場合は、ポータルを開いてスプレッドシートを再度インポートしてください。心当たりがない場合は、管理者に知らせてください。"
+   ],
    "import-finished": [
     "インポートが完了しました",
     "こんにちは。\n\nリンク管理ポータルで開始したスプレッドシートのインポートが完了しました：\n\n作成されたレコード：{created}\n更新されたレコード：{updated}\n失敗したレコード：{failed}\n\n詳細は、ページを開いている間はポータルで、また監査証跡で確認できます。\n\nこのメッセージは、「オプション → メール」で受信を選択されたためお送りしています。"
@@ -1080,6 +1108,10 @@
    "api-key-expiring": [
     "API 키가 곧 만료됩니다",
     "안녕하십니까?\n\n{scope}용으로 생성하신 API 키 \"{name}\"({id})이(가) {expires}(UTC)에 만료됩니다. 만료되면 이 키를 사용하는 시스템은 거부됩니다.\n\n계속 작동하게 하려면 포털(API 키)에서 새 키를 생성하여 해당 시스템에 적용한 후 이전 키를 폐기하십시오."
+   ],
+   "import-stopped": [
+    "가져오기가 중지되었습니다",
+    "안녕하세요.\n\n링크 관리 포털에서 시작한 스프레드시트 가져오기가 끝나기 전에 중지되었습니다. 계정이 변경되었기 때문입니다: 역할, 조직 또는 상태가 바뀌었거나, 가져오기를 적용한 세션이 종료되었습니다(새 비밀번호, 재설정 또는 다른 세션에서 로그아웃).\n\n생성된 레코드: {created}\n업데이트된 레코드: {updated}\n실패한 레코드: {failed}\n기록되지 않은 레코드: {left}\n\n기록된 레코드는 그대로 남습니다. 아직 레코드를 변경할 수 있다면 포털을 열고 스프레드시트를 다시 가져오십시오. 예상하지 못한 일이라면 관리자에게 알리십시오."
    ],
    "import-finished": [
     "가져오기가 완료되었습니다",
@@ -1230,6 +1262,10 @@
     "एक API कुंजी जल्द समाप्त होगी",
     "नमस्ते,\n\nआपके द्वारा {scope} के लिए बनाई गई API कुंजी “{name}” ({id}) {expires} (UTC) को समाप्त हो रही है। उसके बाद इसका उपयोग करने वाले सिस्टम अस्वीकार कर दिए जाएँगे।\n\nउन्हें चालू रखने के लिए, पोर्टल (API कुंजियाँ) में नई कुंजी बनाएँ, उसे उन सिस्टम में डालें और पुरानी कुंजी निरस्त करें।"
    ],
+   "import-stopped": [
+    "आपका आयात रोक दिया गया",
+    "नमस्ते,\n\nलिंक प्रबंधन पोर्टल में आपके द्वारा शुरू किया गया स्प्रेडशीट आयात पूरा होने से पहले रोक दिया गया, क्योंकि आपका खाता बदल गया: उसकी भूमिका, संगठन या स्थिति, या वह सत्र जिससे आपने इसे लागू किया था समाप्त कर दिया गया (नया पासवर्ड, रीसेट, या अन्य सत्रों से साइन आउट)।\n\nबनाए गए रिकॉर्ड: {created}\nअपडेट किए गए रिकॉर्ड: {updated}\nविफल रिकॉर्ड: {failed}\nन लिखे गए रिकॉर्ड: {left}\n\nलिखे गए रिकॉर्ड बने रहते हैं। यदि आप अब भी रिकॉर्ड बदल सकते हैं, तो पोर्टल खोलें और स्प्रेडशीट फिर से आयात करें। यदि आपको इसकी अपेक्षा नहीं थी, तो अपने व्यवस्थापक को बताएँ।"
+   ],
    "import-finished": [
     "आपका आयात पूरा हो गया है",
     "नमस्ते,\n\nलिंक प्रबंधन पोर्टल में आपके द्वारा शुरू किया गया स्प्रेडशीट आयात पूरा हो गया है:\n\nबनाए गए रिकॉर्ड: {created}\nअपडेट किए गए रिकॉर्ड: {updated}\nविफल रिकॉर्ड: {failed}\n\nविवरण पोर्टल में तब तक उपलब्ध है जब तक पेज खुला रहता है, और ऑडिट ट्रेल में भी।\n\nआपको यह संदेश इसलिए मिल रहा है क्योंकि आपने इसे विकल्प → ईमेल में चुना है।"
@@ -1378,6 +1414,10 @@
    "api-key-expiring": [
     "تنتهي صلاحية مفتاح API قريبًا",
     "مرحبًا،\n\nتنتهي صلاحية مفتاح API «{name}» ‏({id}) الذي أنشأته لـ {scope} في {expires} ‏(UTC). وعندئذٍ ستُرفض الأنظمة التي تستخدمه.\n\nلكي تستمر في العمل، أنشئ مفتاحًا جديدًا في البوابة (مفاتيح API)، وضَعه في تلك الأنظمة، ثم ألغِ المفتاح القديم."
+   ],
+   "import-stopped": [
+    "تم إيقاف عملية الاستيراد",
+    "مرحبًا،\n\nتم إيقاف استيراد جدول البيانات الذي بدأته في بوابة إدارة الروابط قبل اكتماله، لأن حسابك تغيّر: دوره أو مؤسسته أو حالته، أو أُنهيت الجلسة التي طبّقته منها (كلمة مرور جديدة أو إعادة تعيين أو تسجيل الخروج من الجلسات الأخرى).\n\nالسجلات المنشأة: {created}\nالسجلات المحدَّثة: {updated}\nالسجلات التي فشلت: {failed}\nالسجلات غير المكتوبة: {left}\n\nتبقى السجلات المكتوبة. إذا كان لا يزال بإمكانك تغيير السجلات، فافتح البوابة واستورد جدول البيانات مرة أخرى. وإذا لم تكن تتوقع ذلك، فأبلغ مسؤولك."
    ],
    "import-finished": [
     "انتهى الاستيراد الذي بدأته",

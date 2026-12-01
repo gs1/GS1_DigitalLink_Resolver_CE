@@ -98,6 +98,24 @@ def list_user(user: str, current=None) -> list:
     return rows
 
 
+def _record_end(user: str, keep=None, only=None) -> None:
+    """Notes on the account when its sessions were ended other than by signing out (a new password, a reset, signing
+    out elsewhere: users field "sessionsEnded" {at, keep, only}, digests), so that a queued import applied in one of
+    them stops (finding F-024, Documentation/adr/0041-queued-import-account.md §2.4)."""
+    store.col("users").update_one({"_id": user}, {"$set": {"sessionsEnded": {
+        "at": store.now(), "keep": digest(keep) if keep else None, "only": only}}})
+
+
+def ended(record: dict | None, session_digest: str | None, since) -> bool:
+    """Whether the account's "sessionsEnded" (record) ended the session named by session_digest after since: every
+    session but the kept one, or that one session. A job without its session (prepared before) is not stopped."""
+    if not record or not session_digest or not record.get("at") or since is None or record["at"] <= since:
+        return False
+    if record.get("only"):
+        return record["only"] == session_digest
+    return record.get("keep") != session_digest
+
+
 def end_ref(user: str, name: str, keep=None) -> int:
     """Ends the user's session named name on the list (never the one named by keep); returns how many (0 or 1)."""
     if not isinstance(name, str) or not REF_PATTERN.fullmatch(name):
@@ -106,7 +124,10 @@ def end_ref(user: str, name: str, keep=None) -> int:
     if keep:
         query["_id"]["$ne"] = digest(keep)
     record = _col().find_one(query)
-    return _col().delete_one({"_id": record["_id"], "user": user}).deleted_count if record else 0
+    if not record:
+        return 0
+    _record_end(user, only=record["_id"])
+    return _col().delete_one({"_id": record["_id"], "user": user}).deleted_count
 
 
 def valid(sid, user: str, idle_seconds: float, max_seconds: float) -> bool:
@@ -132,6 +153,7 @@ def end(sid) -> None:
 def end_user(user: str, keep=None) -> int:
     """Ends every session of the user (but the one named by keep); returns how many."""
     query = {"user": user, **({"_id": {"$ne": digest(keep)}} if keep else {})}
+    _record_end(user, keep)
     return _col().delete_many(query).deleted_count
 
 

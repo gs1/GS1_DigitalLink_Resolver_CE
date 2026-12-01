@@ -656,10 +656,10 @@ users.create("edda", "a-long-test-password", "editor", must_change=False)
 edda = signed_in("edda")
 token = applied(edda, sheet_of("9506001", 40, 2))
 users.remove("edda")
-time.sleep(1.1)                                 # creation dates are kept to the second
-users.create("edda", "a-long-test-password", "admin", must_change=False)
+users.create("edda", "a-long-test-password", "admin", must_change=False)     # within the same second: another uid
 w.run_once()
-check("F-024: an account of the same name made after the preview is another account: nothing written",
+check("F-024: an account of the same name made after the preview, even within the same second, is another account "
+      "(its uid): nothing written",
       refused_as(token, 0) and written("9506001", 40, 2) == [False] * 2
       and refusals()[-1]["detail"].startswith("reason=replaced "), (job(token), refusals()[-1]))
 
@@ -712,18 +712,80 @@ check("F-024: a prefix taken from the user during the import: the next records f
 # a job queued before the job kept its account's organisation and date still runs
 users.update("pia", prefixes=["9506002", "9506003"])
 token = applied(pia, sheet_of("9506003", 1, 2))
-store.col("jobs").update_one({"_id": token}, {"$unset": {"tenant": "", "accountCreated": ""}})
+OLD_FIELDS = {"tenant": "", "accountCreated": "", "accountUid": "", "session": "", "appliedAt": ""}
+store.col("jobs").update_one({"_id": token}, {"$unset": OLD_FIELDS})
 w.run_once()
 check("F-024: a job queued before this change (without the account's organisation and date) still runs",
       job(token)["state"] == "finished" and written("9506003", 1, 2) == [True, True], job(token))
 before = len(refusals())
 token = applied(pia, sheet_of("9506003", 10, 2))
-store.col("jobs").update_one({"_id": token}, {"$unset": {"tenant": "", "accountCreated": ""}})
+store.col("jobs").update_one({"_id": token}, {"$unset": OLD_FIELDS})
 users.update("pia", role="reader")
 w.run_once()
 check("F-024: ... and is refused like the others when its account may no longer write",
       refused_as(token, 0) and len(refusals()) == before + 1, job(token))
 users.update("pia", role="editor")
+
+# ADR 0041 §2.4 (F-024's residuals): the session that applied an import, ended other than by signing out, stops it;
+# the user is told by e-mail
+import notify  # noqa: E402
+import sessions as sessions_mod  # noqa: E402
+
+TOLD = []
+real_send = notify.send
+notify.send = lambda user, template, **params: TOLD.append((user, template, params)) or True
+pia_a, pia_b = signed_in("pia"), signed_in("pia")
+token = applied(pia_a, sheet_of("9506003", 20, 2))
+doc = job(token)
+check("F-024: the job keeps the account's uid, the applying session (its digest) and when it was applied",
+      doc.get("accountUid") == users.get("pia")["uid"] and len(doc.get("session") or "") == 64 and doc.get("appliedAt"),
+      {k: doc.get(k) for k in ("accountUid", "session", "appliedAt")})
+users.clear_password("pia")                     # an administrator's reset: every session ends
+w.run_once()
+check("F-024: an administrator's reset after Apply: nothing written, reason=sessions",
+      refused_as(token, 0) and written("9506003", 20, 2) == [False] * 2
+      and refusals()[-1]["detail"].startswith("reason=sessions "), (job(token), refusals()[-1]))
+check("F-024: …the user told by e-mail, with what was written and left (category security, always sent)",
+      TOLD and TOLD[-1][0] == "pia" and TOLD[-1][1] == "import-stopped" and TOLD[-1][2] == {
+          "created": 0, "updated": 0, "failed": 0, "left": 2} and notify.TEMPLATES["import-stopped"] == "security", TOLD)
+users.set_password("pia", "a-long-test-password")
+pia_a, pia_b = signed_in("pia"), signed_in("pia")
+token_a = applied(pia_a, sheet_of("9506003", 30, 2))
+token_b = applied(pia_b, sheet_of("9506003", 40, 2))
+r = pia_b.post("/portal/api/sessions/end-others", json={})
+w.run_once()
+w.run_once()
+check("F-024: signing out everywhere else: the import applied in the other session stops, this one's runs",
+      r.status_code == 200 and refused_as(token_a, 0) and job(token_b)["state"] == "finished"
+      and written("9506003", 30, 2) == [False] * 2 and written("9506003", 40, 2) == [True] * 2,
+      (r.status_code, job(token_a)["state"], job(token_b)["state"]))
+pia_a = signed_in("pia")
+token_a = applied(pia_a, sheet_of("9506003", 50, 2))
+token_b = applied(pia_b, sheet_of("9506003", 60, 2))
+ref_a = next(row["id"] for row in pia_a.get("/portal/api/sessions").get_json()["sessions"] if row["current"])
+r = pia_b.delete(f"/portal/api/sessions/{ref_a}")
+w.run_once()
+w.run_once()
+check("F-024: one other session signed out from the list: its import stops, the others run",
+      r.status_code == 200 and refused_as(token_a, 0) and job(token_b)["state"] == "finished", (r.status_code, job(token_a)))
+pia_a = signed_in("pia")
+token_a = applied(pia_a, sheet_of("9506003", 70, 2))
+pia_a.post("/portal/api/logout")
+w.run_once()
+check("F-024: signing out after Apply (the usual way) does not stop the import",
+      job(token_a)["state"] == "finished" and written("9506003", 70, 2) == [True] * 2, job(token_a))
+token_b = applied(pia_b, sheet_of("9506003", 80, 2))
+store.col("users").update_one({"_id": "pia"}, {"$set": {"sessionsEnded": {
+    "at": job(token_b)["appliedAt"] - timedelta(seconds=1), "keep": None, "only": None}}})
+w.run_once()
+check("F-024: sessions ended before the import was applied do not stop it",
+      job(token_b)["state"] == "finished", job(token_b))
+check("F-024: sessions.ended(): every session but the kept one, or that one only, after the time",
+      [sessions_mod.ended({"at": 5, "keep": "k", "only": None}, s, 4) for s in ("k", "x")] == [False, True]
+      and [sessions_mod.ended({"at": 5, "keep": None, "only": "o"}, s, 4) for s in ("o", "x")] == [True, False]
+      and not sessions_mod.ended({"at": 5, "keep": None, "only": None}, None, 4)
+      and not sessions_mod.ended({"at": 5, "keep": None, "only": None}, "x", 5))
+notify.send = real_send
 
 # ------------------------------------------------------------------ link checks through the API
 HITS = {"count": 0}

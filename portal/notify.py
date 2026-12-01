@@ -38,7 +38,7 @@ TEMPLATES = {
     "invite": "account", "password-recovery": "account", "password-reset-admin": "account",
     "password-changed": "security", "email-changed-old": "security", "email-changed-new": "security",
     "sign-in-failures": "security", "api-key-created": "security", "api-key-expiring": "security",
-    "import-finished": "jobs", "linkcheck-finished": "jobs",
+    "import-finished": "jobs", "linkcheck-finished": "jobs", "import-stopped": "security",
     "alert-resolver-down": "alerts", "alert-resolver-up": "alerts", "alert-backup-failed": "alerts",
     "alert-backup-ok": "alerts", "alert-certificate": "alerts", "alert-certificate-ok": "alerts",
     "alert-404-spike": "alerts", "alert-log-space": "alerts", "alert-log-space-ok": "alerts",

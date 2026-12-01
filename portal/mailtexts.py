@@ -166,6 +166,12 @@ TEXTS = {
                   "Para mantê-los funcionando, crie uma chave nova no portal (Chaves de API), coloque-a nesses "
                   "sistemas e revogue a antiga."),
     },
+    "import-stopped": {
+        "en-GB": ("Your import was stopped",
+                  "Hello,\n\nThe spreadsheet import you started in the link management portal was stopped before it finished, because your account changed: its role, organisation or state, or the session you applied it from was ended (a new password, a reset, or signing out elsewhere).\n\nRecords created: {created}\nRecords updated: {updated}\nRecords that failed: {failed}\nRecords not written: {left}\n\nThe records written stay. If you may still change records, open the portal and import the spreadsheet again. If you did not expect this, tell your administrator."),
+        "pt-BR": ("A sua importação foi interrompida",
+                  "Olá,\n\nA importação de planilha que você iniciou no portal de gestão de links foi interrompida antes de terminar, porque a sua conta mudou: o papel, a organização ou a situação, ou a sessão em que você a aplicou foi encerrada (uma senha nova, uma redefinição ou a saída das outras sessões).\n\nCadastros criados: {created}\nCadastros atualizados: {updated}\nCadastros com falha: {failed}\nCadastros não gravados: {left}\n\nOs cadastros gravados continuam. Se você ainda pode alterar cadastros, abra o portal e importe a planilha de novo. Se não esperava por isto, avise o seu administrador."),
+    },
     "import-finished": {
         "en-GB": ("Your import has finished",
                   "Hello,\n\n"

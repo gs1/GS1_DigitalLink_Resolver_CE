@@ -2436,7 +2436,8 @@ def _import_preview(data: dict, content: bytes):
     # the account that prepared it: the worker writes only while it is still this account, able to (F-024, ADR 0041)
     token = jobs.create("import", g.user, "prepared", len(plan), plan=_storable_plan(plan),
                         keyRecords=_storable_plan(key_records.values()), results=[],
-                        tenant=g.account_tenant, accountCreated=(users.get(g.user) or {}).get("created"))
+                        tenant=g.account_tenant, accountCreated=(users.get(g.user) or {}).get("created"),
+                        accountUid=(users.get(g.user) or {}).get("uid"))
     counts = {action: sum(1 for i in report if i["action"] == action)
               for action in ("create", "update", "unchanged", "error")}
     errors.sort(key=lambda e: e["row"])
@@ -2455,12 +2456,15 @@ def _storable_plan(plan) -> list[dict]:
 
 def import_refusal(job: dict, account: dict | None) -> str | None:
     """Why the account of a queued import may no longer write its records (ADR 0041), or None: "removed" (no
-    account), "replaced" (an account of the same name made after the preview, or of another organisation),
+    account), "replaced" (an account of the same name made after the preview, or of another organisation: another
+    uid, or for accounts made before uids another creation date), "sessions" (the session that applied it was ended
+    other than by signing out: a new password, a reset, signing out elsewhere; ADR 0041 §2.4),
     "disabled", "organisation" (its organisation disabled or removed) or "role" (below editor). Jobs prepared
     before the job kept the account's organisation and date are compared on what they have."""
     if account is None:
         return "removed"
-    if ("accountCreated" in job and account.get("created") != job["accountCreated"]
+    if ("accountUid" in job and account.get("uid") != job["accountUid"]
+            or "accountCreated" in job and account.get("created") != job["accountCreated"]
             or "tenant" in job and account.get("tenant") != job["tenant"]):
         return "replaced"
     if account.get("disabled"):
@@ -2469,6 +2473,8 @@ def import_refusal(job: dict, account: dict | None) -> str | None:
         return "organisation"
     if users.ROLES.index(account.get("role", "reader")) < users.ROLES.index("editor"):
         return "role"
+    if sessions.ended(account.get("sessionsEnded"), job.get("session"), job.get("appliedAt")):
+        return "sessions"
     return None
 
 
@@ -2500,6 +2506,8 @@ def run_import_job(job: dict, reporter: "jobs.Reporter") -> None:
         trail = job["tenant"] if "tenant" in job else (account or {}).get("tenant")
         log_event("import-refused", tenant=trail, actor_tenant=trail, user=user, detail=detail)
         reporter.give_up("import.accountChanged")
+        if account is not None:                         # the user told by e-mail (ADR 0041 §2.4)
+            notify.send(user, "import-stopped", **counts, left=len(plan) - len(results))
 
     with app.test_request_context():
         for index in range(len(results), len(plan)):
@@ -2553,7 +2561,10 @@ def import_apply():
     if data.get("createKeyRecords") and job.get("keyRecords"):
         # the keys' own records go first (section 2.5.9: a default link above every qualified record)
         plan = job["keyRecords"] + plan
-    queued = jobs.queue_prepared(token, g.user, plan=plan, total=len(plan))
+    # the session that applied it: ended other than by signing out, the import stops (ADR 0041 §2.4)
+    sid = session.get(sessions.COOKIE_KEY)
+    queued = jobs.queue_prepared(token, g.user, plan=plan, total=len(plan), session=sessions.digest(sid) if sid else None,
+                                 appliedAt=store.now())
     if not queued:                                      # applied (or expired) by another request meanwhile
         raise ValidationError("import.alreadyApplied" if jobs.get(token, g.user, "import") else "import.expired")
     worker.wake()
