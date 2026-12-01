@@ -330,9 +330,12 @@ def _convert_v2_to_v3(data_entry_v2_doc: dict[str, Any]) -> dict[str, Any]:
         found = False
         for link_existing in rec_v3['links']:
             if link_existing['linktype'] == link['linktype'] and link_existing['href'] == link['href']:
-                # first make sure that the language is not already in the list
-                if response['language'] not in link_existing['hreflang']:
-                    link_existing['hreflang'].append(response['language'])
+                # first make sure that the language is not already in the list (the language of either format: the
+                # official code read 'language' here, so a Resolver CE v2 entry with two languages for one link was
+                # refused, "Missing key during conversion"; ADR 0067)
+                language = link['hreflang'][0]
+                if language not in link_existing['hreflang']:
+                    link_existing['hreflang'].append(language)
                 found = True
                 break
 

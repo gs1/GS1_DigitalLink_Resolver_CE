@@ -213,7 +213,7 @@
     "no key: 401 api.keyMissing with a Bearer challenge",
     "a wrong key is refused (rk_nothing…)",
     "a wrong key is refused (Basic abc…)",
-    "a wrong key is refused (rk_3acc6fbc434…)",
+    "a wrong key is refused (rk_d6ab3e2d4dc…)",
     "a wrong key is refused (rk_00000000000…)",
     "who am I: the key, its organisation, the limit",
     "GET /portal/api/v1 (no slash) goes to the same place",
@@ -797,6 +797,24 @@
    "count": 250,
    "ciOnly": false
   },
+  "data_entry_bodies": {
+   "area": "Resolution: the resolver, its pages and its log",
+   "checks": [
+    "valid: POST /new of one entry stores it",
+    "valid: every route's own body is accepted (2xx)",
+    "not JSON, nested past the parser, or not an object where one is needed: 400 on every route (76 requests)",
+    "…an entry of a list that is not an object: 400 naming it, nothing stored",
+    "a field of another kind: 400 naming its place, nothing changed (25 cases)",
+    "…a record's removal keeps its own refusal (ADR 0023)",
+    "…a target that is not a text keeps the target rule's answer, naming the link (ADR 0048)",
+    "…fields the API does not read are still ignored",
+    "sweep: 2232 bodies (every place of every route's body replaced by 18 values) never answered 500",
+    "…every refusal says why",
+    "a Resolver CE v2 entry with two languages for one link: stored as one link with both"
+   ],
+   "count": 11,
+   "ciOnly": false
+  },
   "datamatrix": {
    "area": "Labels, RFID and NFC",
    "checks": [
@@ -1153,10 +1171,11 @@
   "docs": {
    "area": "The documents",
    "checks": [
-    "features.md: every table has a Checks column (294 features)",
+    "features.md: every table has a Checks column (295 features)",
     "…every feature cites at least one check",
-    "…each reference names a program of the inventory (725 references)",
-    "every test program is in the inventory (88)",
+    "…each reference names a program of the inventory (731 references)",
+    "…and words found in one of its checks",
+    "every test program is in the inventory (89)",
     "…and the inventory holds no program that no longer exists",
     "…its page lists every program with its count",
     "…and gathers every search and filter, the search by EPC included",
@@ -1165,10 +1184,10 @@
     "dev-tests/README.md: a line for every program",
     "the API reference is what portal/openapi.json gives (gen_api_reference.py --check)",
     "the documentation index names every manual",
-    "…and every decision record (66)",
-    "every relative link of the documents leads to a file (83 documents)"
+    "…and every decision record (67)",
+    "every relative link of the documents leads to a file (84 documents)"
    ],
-   "count": 14,
+   "count": 15,
    "ciOnly": false
   },
   "domains": {
@@ -4021,7 +4040,7 @@
     "internal address refused: https://[::ffff:10.0.0.1]/",
     "internal address refused: https://100.64.0.1/",
     "internal address refused: https://0.0.0.0/",
-    "http:// address reported without a request (insecureAddress): http://127.0.0.1:37045/ok",
+    "http:// address reported without a request (insecureAddress): http://127.0.0.1:41541/ok",
     "http:// address reported without a request (insecureAddress): http://example.org/",
     "an address with user information is invalid, not requested",
     "nothing reached the local server without ALLOW_PRIVATE",
@@ -6471,9 +6490,12 @@
     "eight requests at once: at most 2 toolkit processes running (peak 2)",
     "without the engine's library, a busy toolkit makes a resolution 503 (not 400: the code may be valid)",
     "…an EPC binary string too",
-    "…and a compression asked for answers 503 in its body"
+    "…and a compression asked for answers 503 in its body",
+    "bodies: a write method on the resolver's routes answers 405, never 500 (108 requests)",
+    "…every route of the web server's table answers GET only (no handler reads a body)",
+    "…a GET with a malformed body is answered as without one"
    ],
-   "count": 299,
+   "count": 302,
    "ciOnly": false
   },
   "safety_warnings": {
@@ -7077,7 +7099,7 @@
     "Bandit is the release of the tests' lock (1.9.4)",
     "ShellCheck is the release of the tests' lock (shellcheck-py 0.11.0.1)",
     "Bandit: no finding of any severity in the Python code, and every file read",
-    "…Bandit read the code (20377 lines)",
+    "…Bandit read the code (20413 lines)",
     "ShellCheck: no finding down to the 'info' level in the shell scripts",
     "every '# nosec' names the checks it silences and says why ('# nosec B<nnn>  # <reason>')",
     "every '# shellcheck disable=' names the checks and says why ('# shellcheck disable=SC<nnnn>  # <reason>')",

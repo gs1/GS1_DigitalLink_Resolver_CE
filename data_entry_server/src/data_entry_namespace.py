@@ -5,6 +5,7 @@ from typing import Any
 from flask import request, abort, Response
 from flask_restx import Namespace, Resource, fields
 import logging
+import bodies
 import data_entry_logic
 import revision
 from models.request_models import register_request_models
@@ -29,17 +30,22 @@ new_document_model, new_document_link_model = register_request_models(data_entry
 new_document_response_item_model = register_response_models(data_entry_namespace)
 
 
-def _json_body(object_only: bool = False) -> tuple[Any, tuple[dict[str, Any], int] | None]:
+def _json_body(object_only: bool = False, kind: str = "") -> tuple[Any, tuple[dict[str, Any], int] | None]:
     """
     The request's JSON body and None, or None and the 400 answer when it cannot be read (or, with object_only, is not
     an object). The official handlers read request.json inside their catch-all, so a body that was not JSON answered
     500 "Error creating document:400 Bad Request", and a DELETE with one went on to delete the whole document.
+    kind ("entries", "put", "delete"): the body's fields checked too (bodies.problem(), ADR 0067), 400 naming the
+    first one that does not have its kind; the official handlers answered 500 to most of them.
     """
     data = request.get_json(silent=True)
     if data is None:
         return None, ({"response_status": 400, "error": "Request body is not valid JSON"}, 400)
     if object_only and not isinstance(data, dict):
         return None, ({"response_status": 400, "error": "Request body must be a JSON object"}, 400)
+    problem = bodies.problem(data, kind) if kind else None
+    if problem:
+        return None, ({"response_status": 400, "error": problem}, 400)
     return data, None
 
 
@@ -146,7 +152,7 @@ class NewDocOperations(TokenResource):
             if not request.is_json:
                 return "Request must be in JSON format", 415
 
-            data, refusal = _json_body()
+            data, refusal = _json_body(kind="entries")
             if refusal:
                 return refusal
             response_data, http_response_status = data_entry_logic.create_document(data, _precondition())
@@ -171,7 +177,7 @@ class ValidateOperations(TokenResource):
             return token_result['message'], 403
         if not request.is_json:
             return "Request must be in JSON format", 415
-        data, refusal = _json_body()
+        data, refusal = _json_body(kind="entries")
         if refusal:
             return refusal
         return data_entry_logic.validate_documents(data), 200
@@ -266,7 +272,7 @@ class DocOperations(TokenResource):
             if not request.is_json:
                 return "Request must be in JSON format", 415
 
-            data, refusal = _json_body(object_only=True)
+            data, refusal = _json_body(object_only=True, kind="put")
             if refusal:
                 return refusal
             document_id = _document_id(anchor_ai_code, anchor_ai)
@@ -308,7 +314,7 @@ class DocOperations(TokenResource):
             # A JSON body removes the links it names (a partial delete); without a body the whole document is
             # deleted. A body that cannot be read, or names no link, is refused, never taken for no body.
             if request.is_json and request.content_length:
-                data, refusal = _json_body(object_only=True)
+                data, refusal = _json_body(object_only=True, kind="delete")
                 if refusal:
                     return refusal
                 if 'removeRecord' in data:

@@ -1128,5 +1128,28 @@ if NODE:
 else:
     print("SKIP the toolkit's Node.js processes (node not found)")
 
+# ---------------------------------------------------------------- request bodies (F-023's residual 2, ADR 0067)
+# The resolver's web server answers GET (and HEAD) only: a write method with any body, on every route of its table, is
+# refused 405 by the framework before any handler, and a GET's body is never read.
+client = create_app().test_client()
+ROUTE_PATHS = ["/api/01/09506000134352", "/api/01/09506000134352/10/ABC", "/api/.well-known/gs1resolver",
+               "/api/heartbeat", "/api/robots.txt", "/api/favicon.ico", "/api/_click?a=x", "/api/_brand/950600",
+               "/api/SLOWabcd0124"]
+BODIES = [b"[", b"null", b'{"links": [1]}', b"{" * 3000 + b"}" * 3000, b"\xff\xfe", b'"x"']
+writes = [(method, path, getattr(client, method)(path, data=body, headers={"Content-Type": "application/json"}).status_code)
+          for path in ROUTE_PATHS for method in ("post", "put", "patch", "delete") for body in BODIES[:3]]
+check(f"bodies: a write method on the resolver's routes answers 405, never 500 ({len(writes)} requests)",
+      all(status == 405 for _, _, status in writes), [w for w in writes if w[2] != 405][:5])
+check("…every route of the web server's table answers GET only (no handler reads a body)",
+      all(set(rule.methods) <= {"GET", "HEAD", "OPTIONS"} for rule in client.application.url_map.iter_rules()
+          if rule.endpoint != "static"), sorted(r.rule for r in client.application.url_map.iter_rules()
+                                                  if not set(r.methods) <= {"GET", "HEAD", "OPTIONS"}))
+plain = client.get("/api/.well-known/gs1resolver")
+with_bodies = [client.open("/api/.well-known/gs1resolver", method="GET", data=body,
+                           headers={"Content-Type": "application/json"}) for body in BODIES]
+check("…a GET with a malformed body is answered as without one",
+      all(r.status_code == plain.status_code and r.get_data() == plain.get_data() for r in with_bodies),
+      [r.status_code for r in with_bodies])
+
 print(f"\n{len(failures)} failure(s)")
 sys.exit(1 if failures else 0)
