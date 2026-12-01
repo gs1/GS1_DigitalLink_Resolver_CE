@@ -2,6 +2,19 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### User names of other organisations: a daily limit, and the limits as settings (session 78)
+- **Changed: an organisation's administrator can no longer try other organisations' user names slowly**
+  ([ADR 0036](../adr/0036-names-and-addresses-across-organisations.md) §2.5, residuals of finding F-019; code `a9f4bc3`).
+  Besides the five names already taken every 15 minutes, an administrator who meets twenty names of other
+  organisations within a day creates no user, whatever the name, until the oldest of them is a day old; the portal says
+  how many hours to wait. Names of the organisation's own users do not count towards the day. Server administrators
+  are not limited.
+- **Added: two settings** — `PORTAL_NAME_REFUSALS` (names already taken in 15 minutes, 5) and
+  `PORTAL_NAME_REFUSALS_DAY` (names of other organisations in a day, 20), each within bounds; empty keeps the defaults.
+- **Translators:** new text `users.nameLimitDay`, drafts in ten languages.
+- **Operators:** nothing to do (`git pull` and `docker compose up -d --build`); the two settings are optional
+  (`.env.example` shows them).
+
 ### Single sign-on approvals that lapse, and the domains' periods as settings (session 77)
 - **Changed: a server administrator's approval of a single sign-on domain no longer lasts for ever**
   ([ADR 0035](../adr/0035-domain-claims-and-lapsed-proofs.md) §2.7, residuals of finding F-018; code `08d19b4`). The

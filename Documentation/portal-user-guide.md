@@ -877,7 +877,9 @@ same address to a user of its own (someone who works with both); a recovery by t
 account. **User names** are unique in the whole installation, because they are what people type to sign in: when the
 portal answers that a user already exists, choose another name. An organisation's administrator who meets five names
 already taken within 15 minutes is asked to wait 15 minutes before creating users, and a name that belongs to another
-organisation is recorded in the server administrators' audit trail (*User name of another organisation tried*). You cannot disable, demote or remove
+organisation is recorded in the server administrators' audit trail (*User name of another organisation tried*); after
+twenty such names within a day, no user can be created until the oldest is a day old (the portal says how many hours).
+The operator can change both numbers. You cannot disable, demote or remove
 your own user, and the portal always keeps at least one active server administrator. Users created before roles
 existed are administrators.
 
@@ -1416,6 +1418,7 @@ the tenant API (`GET /portal/api/v1/stats`, API keys with the scope *Read statis
 | *This identifier is outside what your user can reach (its organisation or GS1 Company Prefixes).* | The identifier belongs to another organisation, or to a prefix your user is not given: ask an administrator. |
 | *Your user's organisation is disabled. Contact the server administrator.* | The organisation was disabled by the server administrator. |
 | *Too many user names already in use were tried. Try again in 15 minute(s).* | An organisation's administrator met five user names already taken within 15 minutes; wait, then choose names nobody uses (user names are unique in the installation). |
+| *Too many user names of other organisations were tried today. Try again in N hour(s).* | An organisation's administrator met twenty user names of other organisations within a day; wait the hours shown. A server administrator can create the user meanwhile. |
 | *Prefix N overlaps M, which belongs to the organisation X.* | Each prefix belongs to one organisation only: check the prefix with GS1. |
 | *Your role does not allow this action.* | Ask an administrator for the editor role. |
 | *The content does not fit version N with correction L.* | Choose a higher version or *Automatic*, a lower correction, or fewer attributes. |

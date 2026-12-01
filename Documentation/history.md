@@ -2040,3 +2040,16 @@ their own to the administrators, until approved again; the Single sign-on screen
 periods of claims and lapses became settings (`PORTAL_DOMAIN_CLAIM_DAYS`, `PORTAL_DOMAIN_LAPSE_DAYS`). 10 mutations,
 all caught.
 
+
+## Session 78 — other organisations' user names, a daily limit
+
+The residuals of F-019 (`a9f4bc3`; [ADR 0036](adr/0036-names-and-addresses-across-organisations.md) §2.5): user names
+are the installation's sign-in names, so an organisation's administrator who is told a name already exists may learn
+that someone elsewhere uses it. Five refusals every 15 minutes still allowed about 480 guesses a day, and the limit was
+a constant. With the owner away, the recommended option was taken: the refusals for names of other organisations,
+already journalled in the operator's trail, are now also counted over a day from that trail; with twenty, no user is
+created, whatever the name, until the oldest is a day old, and the portal says how many hours to wait. Both limits
+became settings (`PORTAL_NAME_REFUSALS`, `PORTAL_NAME_REFUSALS_DAY`), and a test now proves that an invitation by
+e-mail is counted like any other creation and sends nothing when refused. 8 mutations, all caught (one first survived:
+the test's refusals were all made within seconds, so the oldest and the newest could not be told apart; the first one
+is now two hours older).
