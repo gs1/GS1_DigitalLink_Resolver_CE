@@ -3060,6 +3060,23 @@ def recheck_domains() -> int:
     return len(lapsed)
 
 
+def retire_refused_stems() -> int:
+    """Housekeeping of the worker (hourly): a domain's stem saved before the rule refused it (ADR 0045 §2.7, F-027's
+    residual (3)) is removed, journalled in its scope's trail (domain-update, by "-") and logged; labels made from
+    then on carry the domain alone. Returns how many were removed."""
+    retired = domains.retire_refused_stems()
+    for item in retired:
+        log.warning("Domains: the stem %s of %s was removed: the installation's proxy gives that path to something "
+                    "other than the resolver, so codes printed under it never resolved; new labels carry the domain "
+                    "alone (Documentation/adr/0045-organisation-domains-resolver-only.md).", item["stem"], item["name"])
+        with app.test_request_context():
+            g.tenants = tenants.load()
+            log_event("domain-update", tenant=item["tenant"], actor_tenant=item["tenant"], user="-",
+                      detail=f'{item["name"]} stem={item["stem"]} removed: refused since ADR 0045, its codes never '
+                             f'reached the resolver')
+    return len(retired)
+
+
 # --------------------------------------------------------------------------- tenants (server administrators)
 def lacking_safety(tenant_id: str | None) -> dict | None:
     """The batch and serial records of an organisation (None: the operator's keys) that lack a safety-critical link
@@ -4435,7 +4452,7 @@ def label_response(anchor: str, args) -> Response:
 JOB_RUNNERS = {"import": run_import_job, "linkcheck": run_link_job, "mail": notify.run_mail_job}
 # What the worker runs about once an hour, outside any job (worker.HOUSEKEEPING_SECONDS)
 HOUSEKEEPING = [notify_expiring_keys, requestlog.aggregate, requestlog.fold_noise, requestlog.apply_retention,
-                requestlog.apply_size_limit, recheck_domains, journal.checkpoint, failcount.journal_closed_hours]
+                requestlog.apply_size_limit, recheck_domains, retire_refused_stems, journal.checkpoint, failcount.journal_closed_hours]
 # What the worker runs every PORTAL_MONITOR_MINUTES (Documentation/adr/0008-monitoring-and-alerts.md)
 MONITORING = [monitor.run]
 MONITOR_SECONDS = monitor.minutes() * 60

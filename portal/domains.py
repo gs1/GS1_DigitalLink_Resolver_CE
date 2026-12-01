@@ -424,6 +424,25 @@ def upgrade(now=None) -> int:
     return changed
 
 
+def retire_refused_stems() -> list[dict]:
+    """Stems saved before clean_stem() refused them (ADR 0045 §2.5): a first segment the installation's proxy gives to
+    something other than the resolver (/portal, /api…, /home …), so a code printed under it never reached the resolver.
+    Each is removed, and labels made from then on carry the domain alone, which the resolver answers (it removes a stem
+    only from a path that starts with it). ADR 0045 §2.7, F-027's residual (3). Idempotent; returns [{"name", "tenant",
+    "stem"}] of the domains this call changed (replicas running it together change, and report, each one once)."""
+    retired = []
+    for doc in _col().find({"stem": {"$nin": ["", None]}}):
+        stem = doc.get("stem")
+        try:
+            clean_stem(stem)
+            continue
+        except UserError:
+            pass
+        if _col().update_one({"_id": doc["_id"], "stem": stem}, {"$set": {"stem": ""}}).modified_count:
+            retired.append({"name": name_of(doc), "tenant": doc.get("tenant"), "stem": stem})
+    return retired
+
+
 def probe(url: str) -> requests.Response:
     """One request through a domain without following redirects, connected to a checked public address of the name
     (outbound.request(), ADR 0029); PermissionError for a private address. Replaced by the tests."""

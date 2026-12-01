@@ -61,6 +61,15 @@ portal at all.
    [ADR 0039](0039-known-public-names.md)); the names in `FQDN_ALIASES` kept as the portal's (the proxy does not read
    them, and a redirect to the one name keeps one cookie and one sign-in page); the redirect also for addresses (an
    operator on the server's address, behind a firewall, may not reach the public name).
+7. **Stems saved before item 5 removed** (1 December 2026, F-027's residual (3); the owner away, the recommended option
+   taken). The worker's hourly housekeeping (`app.retire_refused_stems()`, `domains.retire_refused_stems()`) empties
+   each stored stem `clean_stem()` refuses: codes printed under it never reached the resolver, and labels made from
+   then on carry the domain alone, which the resolver answers (it removes a stem only from a path that starts with
+   it). Each removal is logged and journalled (`domain-update`, by `-`, in the scope's trail, naming the stem); a stem
+   an administrator changed after it was read is left as saved. Not taken: refusing labels for such a domain until an
+   administrator changes the stem (labels would stop for a stem that never worked, with no new message to explain
+   it); an e-mail to the administrators (a new message in twelve languages for what is most likely no domain at all:
+   the portal refused nothing of the kind before 22 November 2026, and no staging domain had such a stem).
 
 ## 3. Consequences
 
@@ -77,8 +86,8 @@ portal at all.
   own, ADR 0057). What stays: a development set-up whose resolver's host is `localhost` or an address serves it on
   every name, and the server's own addresses keep it.
 - The home page, with the operator's name and links, is still shown at the root of an organisation's domain.
-- A domain saved before with one of the stems now refused keeps it (its codes never resolved; the portal refuses the
-  stem again only when it is changed).
+- ~~A domain saved before with one of the stems now refused keeps it.~~ Closed by §2.7: the stem is removed within an
+  hour, journalled. Labels printed with it before still lead to the portal's redirect, as they always did.
 
 ## 5. Delivery
 
