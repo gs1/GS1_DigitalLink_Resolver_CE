@@ -2102,3 +2102,14 @@ and a refused site is put back byte for byte. A first version, one `sed` that mo
 `server_name`, was dropped: it moved the installer's own lines and comments, and a site whose program could not run
 would have been written back empty — both scripts now refuse to write an empty or unreadable result. 13
 mutations, all caught.
+
+Then F-026's residuals (1), (2) and (5) of ADR 0044 (`38272d5`; [ADR 0044](adr/0044-encrypted-backups-and-sealed-secrets.md)
+§2.3): a backup written in clear (`BACKUP_ENCRYPTION=off`) showed only in the backup's log; replacing the backup key
+was left to the operator by hand; and the upgrade from the official resolver wrote its one backup unencrypted. The
+backup's record now says whether it was encrypted and the portal alerts on one written in clear, with the existing
+backup alert and its reason rather than a new message to translate; `rotate-secrets.sh backup-key` writes a new key
+and keeps the former in a `.previous` file that the restore rehearsal also reads (archives already written are not
+re-encrypted: doing so after a suspected leak would decrypt them all on the server); and the upgrade script installs
+age, makes the key when there is none and encrypts its backup, the way back decrypting it. 14 mutations, all caught
+(one first survived: the script's umask already made the `.previous` file mode 600; a file copied back with
+another mode is now tested).

@@ -2,6 +2,21 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### Backups: written in clear alerted, the key rotated, the pre-upgrade backup encrypted (session 79)
+- **Added: the monitoring alerts on a backup written unencrypted** ([ADR 0044](../adr/0044-encrypted-backups-and-sealed-secrets.md)
+  §2.3, residuals of finding F-026; code `38272d5`): with `BACKUP_ENCRYPTION=off`, the server administrators receive
+  the backup alert (*the daily backup did not succeed*, the problem naming `BACKUP_ENCRYPTION=off`), reminded daily,
+  resolved when an encrypted backup follows. Until now only the backup's log said so.
+- **Added: `sudo scripts/rotate-secrets.sh backup-key`** replaces the backup key: a new key in the same file, the
+  former one kept in `/etc/resolver-backup.key.previous`, which the restore rehearsal also uses, so the archives
+  written before still restore. No service is restarted. Copy the new key off the server at once.
+- **Changed: `scripts/upgrade-from-official.sh` encrypts its backup** (`pre-upgrade-<date>.archive.gz.age`) to the
+  backup key, which it creates when there is none (and installs age when missing); the installer and the daily
+  backups then use the same key. The way back it prints decrypts the backup.
+- **Operators:** `git pull` and `docker compose up -d --build` (the portal's monitoring). Keep a copy of
+  `/etc/resolver-backup.key` off the server; after a rotation, copy the new key too and keep the `.previous` file
+  while older archives exist.
+
 ### The server's nginx sites turn their access log off themselves (session 79)
 - **Changed: the installer and `custom-domains.sh` give `access_log off;` to every server of the host's sites that
   lacks it** ([ADR 0043](../adr/0043-access-logs.md) §2.5, residual of finding F-025; code `6e7cc68`): a kept Let's

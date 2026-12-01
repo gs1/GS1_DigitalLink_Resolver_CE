@@ -205,7 +205,8 @@ With e-mail, **Options** also shows **E-mail**: the address messages go to (only
 the **Language of the messages** (at first the language of the page you sign in with) and the messages you want.
 Security notices are always sent; **When an import or link check I started has finished** is optional, useful for
 long imports and for **Check every record's links**. Administrators also choose **Monitoring alerts** (on until
-switched off): the resolver not answering, a daily backup that failed or is late, the HTTPS certificate about to
+switched off): the resolver not answering, a daily backup that failed, is late or was written unencrypted, the HTTPS
+certificate about to
 expire, and spikes of scans of codes nobody registered (an organisation's administrators receive these for its codes
 only); an organisation's administrators also receive, under the same choice, the DNS record of one of its domains gone
 missing and a forwarding rule of the server administrators that starts or stops sending its codes to another resolver
