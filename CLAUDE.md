@@ -109,3 +109,7 @@ python3 -m pytest dev-tests -k requestlog                                       
 - At 65 % of the context (`get_session`: `external_metadata.context_usage`), finish the activity under way (the
   delivery and its CI), update the handover and start the next session (`create_session`; at the lineage limit, give
   the maintainer the prompt for it in the last message).
+- Effort (the owner, 1 December 2026): never `max`. A session started with `create_session` gets `effort` set:
+  `xhigh` for the security assessment (findings, residuals, reviews, refutation, the decisions of their ADRs), `high`
+  for features, documents, translations and releases. When the effort cannot be set or the session cannot be created,
+  the last message gives the maintainer the prompt and the effort to choose for it.
