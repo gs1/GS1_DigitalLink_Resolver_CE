@@ -193,13 +193,28 @@ esac
 # When PORTAL_ORIGIN names a host other than the resolver's (RESOLVER_PUBLIC_URL, else FQDN), the portal answers only on
 # that name and nothing else does: portal-host.conf maps the request's host and path ($uri, as the locations see it) to
 # the address nginx.conf redirects to (302), empty to serve the request. On every other name the tenant API and the
-# public files the home page reads stay; the portal's other paths go to its name. Otherwise one origin, as before.
+# public files the home page reads stay; the portal's other paths go to its name. Otherwise one origin: when the
+# resolver's host is a name (not localhost, not an address), the portal's pages answer on that name only and its other
+# addresses on any other name go there (Documentation/adr/0045-organisation-domains-resolver-only.md §2.6, F-027's
+# residual (1)); this machine's own addresses (localhost, 127.0.0.1, ::1, any IP address) keep the portal, and so do
+# the tenant API, the public files and the health check on every name.
 # origin <value>: a plain http(s) origin in lower case without a final slash, else nothing
 origin() {
   value=$(printf '%s' "$1" | tr -d ' ' | tr '[:upper:]' '[:lower:]' | sed 's|/$||')
   if printf '%s\n' "$value" | grep -Eq '^https?://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$'; then echo "$value"; fi
 }
 host_of() { printf '%s\n' "$1" | sed -E 's|^https?://||; s|:[0-9]+$||'; }
+# is_name <host>: a host name, not localhost and not an IP address (an address or localhost cannot be redirected to)
+is_name() {
+  case $1 in localhost|*.localhost|\[*) return 1 ;; esac
+  ! printf '%s\n' "$1" | grep -Eq '^[0-9.]+$'
+}
+# the paths that stay on every name (a value of the map below): the tenant API, the public files the home page reads
+stays() {
+  printf '    "~^%s/portal/api/v1(?:/|$)" "";\n' "$1"
+  for path in /portal/api/appearance /portal/appearance.css /portal/appearance/logo /portal/appearance/icon \
+              /portal/logo.svg /portal/favicon.png; do printf '    "%s%s" "";\n' "$1" "$path"; done
+}
 
 PORTAL_HOST_OUT="${PORTAL_HOST_FILE:-/etc/nginx/portal-host.conf}"
 portal_origin=$(origin "${PORTAL_ORIGIN:-}")
@@ -222,17 +237,29 @@ map \"\$portal_name\$uri\" \$host_redirect {
     default \"\";
     \"~^1/portal(?:/|\$)\" \"\";
     \"~^1\" \"$resolver_origin\$request_uri\";
-    \"~^0/portal/api/v1(?:/|\$)\" \"\";
-    \"0/portal/api/appearance\" \"\";
-    \"0/portal/appearance.css\" \"\";
-    \"0/portal/appearance/logo\" \"\";
-    \"0/portal/appearance/icon\" \"\";
-    \"0/portal/logo.svg\" \"\";
-    \"0/portal/favicon.png\" \"\";
+$(stays 0)
     \"~^0/portal(?:/|\$)\" \"$portal_origin\$request_uri\";
 }"
   say "portal: on $portal_host only ($portal_origin); its other addresses on every other name redirected there, the resolver's on $portal_host to $resolver_origin"
-else
+elif [ -z "$(printf '%s' "${PORTAL_ORIGIN:-}" | tr -d ' ')" ] || [ -n "$portal_origin" ]; then
+  resolver_host=$(host_of "$resolver_origin")
+fi
+if [ -z "$portal_host" ] && [ -n "${resolver_host:-}" ] && is_name "$resolver_host"; then
+  write "$PORTAL_HOST_OUT" "map \$host \$portal_name {
+    default 0;
+    \"$resolver_host\" 1;
+    localhost 1;
+    \"~^[0-9.]+\$\" 1;
+    \"~^\\[\" 1;
+}
+map \"\$portal_name\$uri\" \$host_redirect {
+    default \"\";
+$(stays 0)
+    \"0/portal/healthz\" \"\";
+    \"~^0/portal(?:/|\$)\" \"$resolver_origin\$request_uri\";
+}"
+  say "portal: on $resolver_host (one origin with the resolver, $resolver_origin) and this machine's addresses; its other addresses on every other name redirected there"
+elif [ -z "$portal_host" ]; then
   write "$PORTAL_HOST_OUT" "map \$host \$host_redirect { default \"\"; }"
   say "portal: on every name (one origin with the resolver)"
 fi

@@ -45,6 +45,22 @@ portal at all.
    to something other than the resolver — `api…`, `swaggerui…`, `portal`, `home` — or that the resolver answers
    itself (`.well-known`), in any case, is refused by the portal (`domains.stemInvalid`, `domains.clean_stem()`): codes
    printed under it would have reached the portal, the data entry API or the home page, and never their links.
+6. **The portal on one name in the installation's proxy too** (1 December 2026, F-027's residual (1); the owner away,
+   the recommended option taken). With one origin for the portal and the resolver (`PORTAL_ORIGIN` empty or naming the
+   resolver's host) and a resolver's host that is a name — `RESOLVER_PUBLIC_URL`'s, else `FQDN` — neither `localhost`
+   nor `*.localhost` nor an IP address, `frontend_proxy_server/api-access.sh` writes `portal-host.conf` as
+   [ADR 0057](0057-portal-own-host-name.md) does for a portal of its own name: the portal answers on the resolver's
+   name and on this machine's own addresses (`localhost`, any IPv4 address, any bracketed IPv6 address, which
+   `install.sh`'s health checks, the tests and an operator on the server's address use); on any other name — a site
+   written by hand, the host's default site, an organisation's site written before the rule, a name pointed at the
+   server by someone else — its addresses answer **302** to the same path on the resolver's origin, without reaching
+   the portal. The tenant API (`/portal/api/v1`), the public files the home page reads (as in ADR 0057) and
+   `/portal/healthz` stay on every name; the resolver, the home page and the description file are untouched. A
+   resolver's host that is `localhost` or an address (a development set-up), no resolver's name, or a `PORTAL_ORIGIN`
+   that is not an origin keep the portal on every name, as before. Not taken: refusing other names (421, refused in
+   [ADR 0039](0039-known-public-names.md)); the names in `FQDN_ALIASES` kept as the portal's (the proxy does not read
+   them, and a redirect to the one name keeps one cookie and one sign-in page); the redirect also for addresses (an
+   operator on the server's address, behind a firewall, may not reach the public name).
 
 ## 3. Consequences
 
@@ -56,9 +72,10 @@ portal at all.
 
 ## 4. Residuals
 
-- Only the sites `custom-domains.sh` manages carry the rule: a site an operator writes by hand for another name, and
-  any name that reaches the installation's own site (the host's default), still reach the portal; the installation's
-  proxy serves the portal on whatever name it is given.
+- ~~Only the sites `custom-domains.sh` manages carry the rule; the installation's proxy serves the portal on whatever
+  name it is given.~~ Closed by §2.6: the installation's proxy keeps the portal on the resolver's name (or the portal's
+  own, ADR 0057). What stays: a development set-up whose resolver's host is `localhost` or an address serves it on
+  every name, and the server's own addresses keep it.
 - The home page, with the operator's name and links, is still shown at the root of an organisation's domain.
 - A domain saved before with one of the stems now refused keeps it (its codes never resolved; the portal refuses the
   stem again only when it is changed).

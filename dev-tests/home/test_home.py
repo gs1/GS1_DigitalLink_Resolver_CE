@@ -801,9 +801,8 @@ def portal_host_checks(base: str, workdir: Path) -> None:
     status, location, _, _ = answered_by(base, "/01/1", PORTAL_NAME)
     check(status == 302 and location == "https://r.example.net/01/1",
           f"portal's name: RESOLVER_PUBLIC_URL is the resolver's address before FQDN ({location})")
-    # one origin: the same host, a value that is not an address, no resolver's name
+    # every name: a value that is not an address, no resolver's name
     for settings, said, label in (
-            ({"PORTAL_ORIGIN": "https://ID.example.org", "FQDN": RESOLVER_NAME}, "portal: on every name", "the resolver's own host"),
             ({"PORTAL_ORIGIN": "https://x.example/; return 302 https://evil", "FQDN": RESOLVER_NAME},
              "is not an address like https://portal.example.org", "a value that is not an address"),
             ({"PORTAL_ORIGIN": "javascript:alert(1)", "FQDN": RESOLVER_NAME}, "is not an address", "another scheme"),
@@ -814,8 +813,72 @@ def portal_host_checks(base: str, workdir: Path) -> None:
         status, location, seen, _ = answered_by(base, "/portal/", RESOLVER_NAME)
         check(said in printed and "evil" not in written and "javascript" not in written and status == 200
               and seen == ["portal"], f"portal's name: {label} → one origin, said ({status}, {seen})")
+    one_origin_checks(base, workdir)
     write_api_access(workdir, {})                       # back to the start's settings for the checks that follow
     reload_nginx(workdir)
+
+
+def one_origin_checks(base: str, workdir: Path) -> None:
+    """One origin whose host is a name (ADR 0045 §2.6, F-027's residual (1)): the portal's pages answer on the
+    resolver's name and on this machine's own addresses only; on any other name they are redirected there, while the
+    tenant API, the public files the home page reads and the health check stay. localhost or an address as the
+    resolver's host, or no resolver's name at all: the portal on every name, as before."""
+    for settings, origin, label in (({"FQDN": RESOLVER_NAME}, f"https://{RESOLVER_NAME}", "FQDN alone"),
+                                    ({"PORTAL_ORIGIN": "https://ID.example.org", "FQDN": RESOLVER_NAME},
+                                     f"https://{RESOLVER_NAME}", "PORTAL_ORIGIN on the resolver's own host"),
+                                    ({"RESOLVER_PUBLIC_URL": "http://R.example.net:8080/", "FQDN": RESOLVER_NAME},
+                                     "http://r.example.net:8080", "RESOLVER_PUBLIC_URL before FQDN, its port kept")):
+        printed = write_api_access(workdir, settings)
+        reload_nginx(workdir)
+        host = origin.split("//")[1].split(":")[0]
+        check(f"portal: on {host} (one origin with the resolver, {origin})" in printed,
+              f"one origin ({label}): the script names the portal's one name ({printed.strip().splitlines()[-1]!r})")
+        for name in (host, host.upper() + ":443", "localhost", "127.0.0.1", "10.1.2.3", "[::1]"):
+            status, location, seen, _ = answered_by(base, "/portal/login?next=1", name)
+            check(status == 200 and seen == ["portal"],
+                  f"one origin ({label}): the portal answers on {name} ({status}, {location}, {seen})")
+    # the last settings above stay: the resolver on r.example.net:8080
+    origin = "http://r.example.net:8080"
+    for host in (RESOLVER_NAME, "evil.example", "org-domain.example.com"):
+        for path in ("/portal/", "/portal", "/portal/login?next=%2Fportal%2F", "/portal/api/me", "/portal/app.js",
+                     "/portal/sso/callback?code=x&state=y", "/portal/locales/en-GB.json", "/portal/api/about"):
+            status, location, seen, _ = answered_by(base, path, host)
+            check(status == 302 and location == origin + path and not seen,
+                  f"one origin: on {host}, GET {path} → 302 to the resolver's name, same path and query, the portal "
+                  f"never reached ({status}, {location}, {seen})")
+    status, location, seen, _ = answered_by(base, "/portal/api/login", "evil.example", "POST")
+    check(status == 302 and location == origin + "/portal/api/login" and not seen,
+          f"one origin: POST /portal/api/login on another name → 302, the sign-in never reached ({status}, {seen})")
+    status, location, seen, _ = answered_by(base, "/%70ortal/login", "evil.example")
+    check(status == 302 and location == origin + "/%70ortal/login" and not seen,
+          f"one origin: a path written another way (/%70ortal/) is matched as nginx routes it ({status}, {location})")
+    for path, method in (("/portal/api/v1", "GET"), ("/portal/api/v1/records?page=2", "GET"),
+                         ("/portal/api/v1/records", "POST"), ("/portal/api/appearance", "GET"),
+                         ("/portal/appearance.css", "GET"), ("/portal/appearance/logo?v=1", "GET"),
+                         ("/portal/appearance/icon", "GET"), ("/portal/logo.svg", "GET"), ("/portal/favicon.png", "GET"),
+                         ("/portal/healthz", "GET")):
+        status, location, seen, _ = answered_by(base, path, "evil.example", method)
+        check(status == 200 and seen == ["portal"],
+              f"one origin: on another name, {method} {path} stays (tenant API, public files, health) ({status}, {seen})")
+    for path, upstream in (("/01/09506000134352", "resolver"), ("/.well-known/gs1resolver", "resolver"),
+                           ("/portalx", "resolver")):
+        status, location, seen, _ = answered_by(base, path, "evil.example")
+        check(status == 200 and seen == [upstream],
+              f"one origin: on another name, GET {path} → {upstream}, as before ({status}, {seen})")
+    _, _, _, answer = answered_by(base, "/portal/", "evil.example", headers={"X-Forwarded-Proto": "https"})
+    check(answer.get("Strict-Transport-Security") == HSTS, "one origin: the redirect carries HSTS over HTTPS")
+    # localhost or an address as the resolver's host (a development set-up), or none: the portal on every name
+    for settings, label in (({"FQDN": "localhost"}, "FQDN=localhost"),
+                            ({"RESOLVER_PUBLIC_URL": "http://localhost:8080"}, "RESOLVER_PUBLIC_URL on localhost"),
+                            ({"FQDN": "192.0.2.10"}, "an address as FQDN"),
+                            ({"RESOLVER_PUBLIC_URL": "http://[2001:db8::1]:8080", "FQDN": "dev.localhost"},
+                             "a .localhost name"),
+                            ({}, "no resolver's name")):
+        printed = write_api_access(workdir, settings)
+        reload_nginx(workdir)
+        status, location, seen, _ = answered_by(base, "/portal/", "evil.example")
+        check("portal: on every name" in printed and status == 200 and seen == ["portal"],
+              f"one origin ({label}): the portal on every name, said ({status}, {location}, {seen})")
 
 
 class Cluster:
