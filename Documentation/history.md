@@ -2126,3 +2126,11 @@ on every name: the tenant API, the public files the home page reads and the heal
 addresses (`localhost`, IP addresses), which the installer's checks, the tests and an operator behind a firewall use;
 and nothing changes when the resolver's name is itself `localhost` or an address, where a redirect would lead nowhere.
 9 mutations, all caught.
+
+Then F-027's residual (3) (`bd74c17`; ADR 0045 §2.7): since ADR 0045 the portal refuses a stem the installation's proxy
+gives to something else, but a domain saved before kept it, and labels kept carrying it, though no code under it ever
+reached the resolver. The worker's hourly housekeeping now removes such a stem and records it in the organisation's
+history; the resolver already answered the domain's codes without a stem. Refusing labels until an administrator
+changed the stem, and an e-mail in twelve languages, were weighed and not taken for what is most likely no domain at
+all. A mutation of the guard against a stem changed meanwhile first survived; a check with a stale read now catches
+it. 7 mutations, all caught.

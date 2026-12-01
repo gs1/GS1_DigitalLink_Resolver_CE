@@ -1148,7 +1148,8 @@ sees every domain of the installation with its organisation; during support acce
 
 **Add a domain**: its name, an optional path stem (one to three parts; a part of only 2 to 4 digits is refused,
 because it would read as a GS1 Application Identifier, and so is a first part the server uses for something else —
-`api…`, `swaggerui…`, `portal`, `home`, `.well-known`) and **how it reaches the resolver**:
+`api…`, `swaggerui…`, `portal`, `home`, `.well-known`; one saved before this rule is removed, and the history says
+so) and **how it reaches the resolver**:
 
 - **Points at this server** — in DNS, a CNAME (or A/AAAA) record from the domain to the resolver's address. Once the
   domain is verified, the server sets up its site and HTTPS certificate by itself within about 5 minutes; the card says

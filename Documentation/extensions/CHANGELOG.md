@@ -2,6 +2,17 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### A domain's stem that could never resolve is removed (session 80)
+- **Changed: the portal removes a domain's path stem saved before 3.2.0 refused it**
+  ([ADR 0045](../adr/0045-organisation-domains-resolver-only.md) §2.7, residual of finding F-027; code `bd74c17`): a stem
+  whose first part the installation's proxy gives to something other than the resolver (`/portal`, `/api…`,
+  `/swaggerui…`, `/home`, `/.well-known`) sent every code printed under it to the portal or the home page, never to
+  its links. Within an hour of the update the portal's worker removes such a stem, records it in the organisation's
+  history (*Domain changed*, naming the stem) and in the portal's log; labels made from then on carry the domain
+  alone, which resolves. Any other stem is kept.
+- **Operators:** `git pull` and `docker compose up -d --build` (the portal). Nothing to do; a warning
+  `Domains: the stem … was removed` in `docker compose logs portal-worker` names any domain changed.
+
 ### The portal answers on the installation's own name only (session 80)
 - **Changed: the installation's proxy keeps the portal's pages on the resolver's name**
   ([ADR 0045](../adr/0045-organisation-domains-resolver-only.md) §2.6, residual of finding F-027; code `c489203`): with one
