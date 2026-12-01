@@ -2,6 +2,20 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### Targets outside a list in the report, and the target settings (session 78)
+- **Added: *Records outside the rules* also lists targets outside an organisation's list of hosts**
+  ([ADR 0037](../adr/0037-target-addresses.md) §2.4, residuals of finding F-020; code `d90fba4`): a link saved before
+  the organisation listed its hosts, whose host is not on the list, is shown as *Target outside the organisation's list
+  of hosts* (the operator's list for codes no organisation holds), in the screen and in both files.
+- **Added: two settings** — `TARGET_PRIVATE_NAMES`, names only the installation's own network answers (an intranet
+  under a public domain), refused as targets by the portal and by the data entry API with every name under them; and
+  `PORTAL_TARGET_HOSTS_MAX`, how many hosts an organisation's list may hold (50).
+- **Translators:** new text `legacy.problem.targetNotListed` and a sentence added to `legacy.intro`, drafts in ten
+  languages.
+- **Operators:** nothing to do (`git pull` and `docker compose up -d --build`); the two settings are optional
+  (`.env.example` shows them). After setting `TARGET_PRIVATE_NAMES`, links already saved to those names stay until
+  edited.
+
 ### User names of other organisations: a daily limit, and the limits as settings (session 78)
 - **Changed: an organisation's administrator can no longer try other organisations' user names slowly**
   ([ADR 0036](../adr/0036-names-and-addresses-across-organisations.md) §2.5, residuals of finding F-019; code `a9f4bc3`).

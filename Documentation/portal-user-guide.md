@@ -319,7 +319,8 @@ Each target is one web page or document. For each target fill in:
 - **Address (URL)** — the full address, starting with `https://`. Copy it from the browser's address bar;
   spaces, line breaks and invisible characters are refused, and so are a user name or password before the site's
   name (`https://name@…`), an IP address instead of the name, and names that only work inside a network
-  (`localhost`, a name without a dot, `.local`, `.internal`…). If the organisation lists the hosts its links may
+  (`localhost`, a name without a dot, `.local`, `.internal`…, and any the operator names as the installation's own
+  network's). If the organisation lists the hosts its links may
   point to (section 14, *Targets*), the address must be on one of them.
 - **Title** (optional) — a short name shown in lists of links and on the item's page. Left empty, the link gets its
   type's name in the link's language (Portuguese or English) — and a new one if you change the language later.
@@ -987,7 +988,9 @@ belong to no organisation (the operator's).
 - **Records outside the rules**: records the resolver keeps from before today's rules, written through the official
   data entry API — an identifier that is not a GS1 key with a value the portal accepts (a qualifier written into the
   identifier, such as `/01/09506000134352_10_LOT`, an AI that is not a primary key, a wrong check digit, a `_`), or a
-  target that is not a public HTTPS address (`http:`, `javascript:`, an address inside a network). They are still
+  target that is not a public HTTPS address (`http:`, `javascript:`, an address inside a network), or a target outside
+  the list of hosts of the organisation that holds the identifier (*Targets* tab; the operator's list for codes no
+  organisation holds), when it has one. They are still
   resolved as they are, and some never appear in *Registered records*. **Check the records** reads every record of the
   installation (on a large one it takes as long as an export) and changes nothing: it says how many identifiers and
   targets are outside the rules and shows the first 20, each with its problem, the organisation that holds its prefix,
@@ -1046,8 +1049,9 @@ requests the strict mode would withhold, and the records to open in the editor b
 line — the name only, such as `example.com`, without `https://`, a path or a port — and **Save hosts**: from then on a
 record is saved only when each of its links points to one of them or to a name under one (`shop.example.com` is under
 `example.com`; `example.com.other.net` is not). It applies in the editor, imports (each refused row is named), the
-tenant API and when a version is restored; records saved before do not change until they are edited, and the item's
-page is never refused. The audit trail records each change (*Link hosts changed*). On the operator's page the same tab
+tenant API and when a version is restored; records saved before do not change until they are edited (a server
+administrator's *Records outside the rules* lists those whose links point elsewhere), and the item's page is never
+refused. A list holds up to 50 hosts unless the operator sets another number. The audit trail records each change (*Link hosts changed*). On the operator's page the same tab
 sets the list for the codes no organisation holds; read only in support access. Whatever the list, no organisation's
 link may carry a user name or password, an IP address or a name that only exists inside a network. The server's older data entry API, when the operator opens it to a system, refuses the same addresses for every new link ([ADR 0048](adr/0048-data-entry-target-rule.md)).
 

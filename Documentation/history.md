@@ -2053,3 +2053,11 @@ became settings (`PORTAL_NAME_REFUSALS`, `PORTAL_NAME_REFUSALS_DAY`), and a test
 e-mail is counted like any other creation and sends nothing when refused. 8 mutations, all caught (one first survived:
 the test's refusals were all made within seconds, so the oldest and the newest could not be told apart; the first one
 is now two hours older).
+
+Then F-020's residuals (`d90fba4`; [ADR 0037](adr/0037-target-addresses.md) §2.4): an organisation's list of hosts
+applied only to what was saved after it was set, and the private names and a list's size were constants. The report
+*Records outside the rules* now also lists the targets outside the list of the organisation holding the key (the
+operator's for codes no organisation holds); `TARGET_PRIVATE_NAMES` lets an operator add the names only its own
+network answers, read alike by the portal and by the data entry API, and `PORTAL_TARGET_HOSTS_MAX` sets a list's size.
+12 mutations, all caught (one first survived: the test listed an internationalised name in both its forms, so the
+conversion to Punycode was never needed).
