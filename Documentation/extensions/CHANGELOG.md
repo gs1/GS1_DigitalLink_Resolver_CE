@@ -4,7 +4,7 @@
 
 ### Compressed GS1 Digital Links without a Node.js start-up per scan (session 80)
 - **Changed: the resolver keeps its GS1 Digital Link Toolkit processes running**
-  ([ADR 0047](../adr/0047-toolkit-processes.md) §2.7, residual of finding U-002; code `5297c47`): a compressed GS1
+  ([ADR 0047](../adr/0047-toolkit-processes.md) §2.7, residual of finding U-002; code `a416d35`): a compressed GS1
   Digital Link (one path segment such as `/ARFKk4XBoA`) and `?compress=true` were each answered by a new Node.js
   process, about 30 to 40 ms of CPU for its start-up. Up to two processes per server process now start once and
   answer every request, in about a tenth of a millisecond each. The answers are the same; the limits too (a request

@@ -2135,7 +2135,7 @@ changed the stem, and an e-mail in twelve languages, were weighed and not taken 
 all. A mutation of the guard against a stem changed meanwhile first survived; a check with a stale read now catches
 it. 7 mutations, all caught.
 
-Then U-002's residual (1) (`5297c47`; [ADR 0047](adr/0047-toolkit-processes.md) §2.7): a compressed GS1 Digital Link
+Then U-002's residual (1) (`a416d35`; [ADR 0047](adr/0047-toolkit-processes.md) §2.7): a compressed GS1 Digital Link
 was decompressed by a Node.js process started for that request, about 30 ms of CPU for each start-up, so a flood of
 made-up segments, two processes at a time, kept real compressed links waiting. The toolkit now runs in processes kept
 between requests, which load it once and answer one request at a time over their input and output: about 0.1 ms each

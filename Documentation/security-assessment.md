@@ -78,7 +78,7 @@ branch; the ADR says what was decided and why, and the [changelog](extensions/CH
 | F-032 | One time budget for a request's database reads | Availability | Low | [0052](adr/0052-database-time-budget.md) | `990b469` | 3.2.0 |
 | F-033 | Settings the resolver cannot read again expire, with an alert | Resolver | Low | [0053](adr/0053-settings-age.md) | `5df16ce` | 3.2.0 |
 | U-001 | Template values can no longer change a redirect's target | Official resolver | Medium | — | `8c06f72` | 3.2.0 |
-| U-002 | Compressed links decompressed within limits, by toolkit processes kept between requests | Official resolver | Medium | [0047](adr/0047-toolkit-processes.md) | `642839d`, `5297c47` | 3.2.0; processes kept: unreleased |
+| U-002 | Compressed links decompressed within limits, by toolkit processes kept between requests | Official resolver | Medium | [0047](adr/0047-toolkit-processes.md) | `642839d`, `a416d35` | 3.2.0; processes kept: unreleased |
 | U-003 | Targets sent to the data entry API follow the portal's rule; targets stored before reported to the operator | Official data entry API | Medium | [0048](adr/0048-data-entry-target-rule.md), [0056](adr/0056-records-outside-the-rules.md) | `af12fac` | 3.2.0; report: unreleased |
 | U-004 | Anchors of one shape and one document id per anchor; anchors stored before under other shapes reported to the operator | Official data entry API | Low | [0049](adr/0049-data-entry-anchors.md), [0056](adr/0056-records-outside-the-rules.md) | `af12fac` | 3.2.0; report: unreleased |
 | U-005 | No lost update in the data entry API's writes | Official data entry API | Medium | [0027](adr/0027-conditional-writes.md) | `875db4b` | 3.2.0 |
