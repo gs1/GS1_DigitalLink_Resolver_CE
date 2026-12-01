@@ -15,6 +15,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import sys
 import types
 
@@ -69,6 +70,9 @@ os.environ["RESOLVER_ORG_NAME"] = "Example Org"      # an operator is configured
 os.environ.setdefault("MONGO_URI", "mongodb://unused")
 import web_logic  # noqa: E402
 REAL_TOOLKIT = web_logic._call_gs1_toolkit           # the production check (gs1_syntax.py, else Node.js)
+if shutil.which("node"):                             # the toolkit where the repository keeps it, as the image runs it
+    web_logic.NODE_PATH = shutil.which("node")
+    web_logic.TOOLKIT_DIR = os.path.join(REPO, "web_server", "src", "gs1-digitallink-toolkit")
 web_logic._call_gs1_toolkit = lambda s: True
 ENGINE = os.environ.get("GS1_SYNTAX_ENGINE")        # optional: the real GS1 Barcode Syntax Engine
 
@@ -951,21 +955,18 @@ if ENGINE_DIR:
           (r_ok.status_code, r_bad.status_code, started))
 
     # without the library the check falls back to Node.js, as the official code always did
-    class FakeProcess:
-        returncode = 1
-
-        def communicate(self, timeout=None):
-            return b"", b"Error: refused"
-    web_logic.subprocess.Popen = lambda args, **k: started.append(args) or FakeProcess()
+    asked = []
+    real_ask = web_logic._ask_toolkit
+    web_logic._ask_toolkit = lambda op, arg: asked.append((op, arg)) or (False, "Error: refused")
     loaded = gs1_syntax._module
     gs1_syntax._module = False
     answer = REAL_TOOLKIT(DL + G + "/10/ABC")
     gs1_syntax._module = loaded
+    web_logic._ask_toolkit = real_ask
     web_logic.subprocess.Popen = real_popen
     web_logic._call_gs1_toolkit = lambda s: True
-    check("without the engine's library the check starts Node.js and follows its answer",
-          answer is False and len(started) == 1 and started[0][1].endswith("callGS1encoder.js")
-          and started[0][2] == DL + G + "/10/ABC", (answer, started))
+    check("without the engine's library the check asks the toolkit's Node.js process and follows its answer",
+          answer is False and asked == [("check", DL + G + "/10/ABC")], (answer, asked))
     run = subprocess.run([sys.executable, "-c", "import gs1_syntax; gs1_syntax.check('y'); print(gs1_syntax.available(), gs1_syntax.check('x'))"],
                          cwd=os.path.join(REPO, "web_server", "src"), capture_output=True, text=True,
                          env={**os.environ, "GS1_SYNTAX_ENGINE_DIR": "/nonexistent"})
@@ -1000,12 +1001,33 @@ else:
 
 # ---------------------------------------------------------------- the toolkit's Node.js processes (ADR 0047)
 # A one-segment path that may be a compressed GS1 Digital Link is decompressed by the GS1 Digital Link Toolkit in a
-# Node.js process: refused by pattern first, at most TOOLKIT_PROCESSES at once, killed after TOOLKIT_TIMEOUT, 503.
+# Node.js process: refused by pattern first; at most TOOLKIT_PROCESSES processes, each started once and kept
+# (toolkit-server.js, §2.7); one that does not answer within TOOLKIT_TIMEOUT killed; 503 when none is free in time.
 import shutil  # noqa: E402
 import subprocess  # noqa: E402
 import tempfile  # noqa: E402
 import threading  # noqa: E402
+import time  # noqa: E402
 NODE = shutil.which("node")
+TOOLKIT_SRC = os.path.join(REPO, "web_server", "src", "gs1-digitallink-toolkit")
+
+
+def stop_toolkit_processes():
+    """Ends the processes kept between requests (each test below starts from none)."""
+    with web_logic._toolkit_idle_lock:
+        kept, web_logic._toolkit_idle[:] = list(web_logic._toolkit_idle), []
+    for worker in kept:
+        worker.stop()
+
+
+def fake_toolkit(body: str) -> str:
+    """A folder whose toolkit-server.js is this script."""
+    folder = tempfile.mkdtemp()
+    with open(os.path.join(folder, "toolkit-server.js"), "w") as fh:
+        fh.write(body)
+    return folder
+
+
 if NODE:
     real_popen = web_logic.subprocess.Popen
     started = []
@@ -1016,95 +1038,132 @@ if NODE:
         return process
     web_logic.subprocess.Popen = counting_popen
     web_logic.NODE_PATH = NODE
-    web_logic.TOOLKIT_DIR = os.path.join(REPO, "web_server", "src", "gs1-digitallink-toolkit")
+    web_logic.TOOLKIT_DIR = TOOLKIT_SRC
+    stop_toolkit_processes()
     getattr(web_logic._uncompressed, "cache_clear", lambda: None)()
+    requests_sent = []
+    real_ask_process = web_logic._ToolkitProcess.ask
+
+    def counting_ask(self, request, timeout):
+        requests_sent.append(request)
+        return real_ask_process(self, request, timeout)
+    web_logic._ToolkitProcess.ask = counting_ask
 
     for segment in ("wp-login.php", "a%20b", "config.bak", "abc", "A" * 1025, "x~y", "a(b)"):
         r = get("/" + segment)
         check(f"one-segment path that cannot be a compressed GS1 Digital Link ({segment[:20]}): 400, no Node.js process",
-              r.status_code == 400 and not started, (r.status_code, len(started)))
+              r.status_code == 400 and not started and not requests_sent, (r.status_code, len(started)))
     expected = location_of("/01/09506000134352")
     check("a compressed GS1 Digital Link (/ARFKk4XBoA) is decompressed by the toolkit and resolves as /01/09506000134352",
           location_of("/ARFKk4XBoA") == expected and expected[0] == 307 and len(started) == 1
-          and started[0][0][1].endswith("callGS1toolkit.js") and started[0][0][2:] == ["ARFKk4XBoA", "uncompress"],
-          (location_of("/ARFKk4XBoA"), [a for a, _ in started]))
+          and started[0][0][1].endswith("toolkit-server.js") and len(started[0][0]) == 2
+          and requests_sent == [{"op": "uncompress", "arg": "ARFKk4XBoA"}],
+          (location_of("/ARFKk4XBoA"), [a for a, _ in started], requests_sent))
     location_of("/ARFKk4XBoA")
-    check("…the same code again starts no other process (recent answers kept)", len(started) == 1, len(started))
+    check("…the same code again is not asked again (recent answers kept)", len(requests_sent) == 1, len(requests_sent))
     r = get("/ABCDabcd0123-_")
     check("a base64url segment that does not decompress: 400, its answer kept too",
-          r.status_code == 400 and len(started) == 2 and get("/ABCDabcd0123-_").status_code == 400 and len(started) == 2,
-          (r.status_code, len(started)))
+          r.status_code == 400 and len(requests_sent) == 2 and get("/ABCDabcd0123-_").status_code == 400
+          and len(requests_sent) == 2, (r.status_code, len(requests_sent)))
     check("…and the toolkit's own error text is not sent to the client",
           (r.get_json(force=True) or {}).get("error") == "Not a GS1 Digital Link", r.get_data(as_text=True)[:200])
-    check("every toolkit process has ended", all(p.poll() is not None for _, p in started), [p.poll() for _, p in started])
+    check("…answered by the same process, kept between requests (no Node.js start-up per request)",
+          len(started) == 1 and started[0][1].poll() is None, (len(started), started[0][1].poll()))
+    began = time.monotonic()
+    for i in range(100):
+        web_logic.uncompress_gs1_digital_link(f"SPEEDab{i:05d}")
+    per_request = (time.monotonic() - began) / 100 * 1000
+    check(f"a hundred codes not seen before: one process, a few milliseconds each ({per_request:.1f} ms; a Node.js "
+          "start-up per request took tens)", len(started) == 1 and per_request < 15, (len(started), per_request))
+    compressed = web_logic.compress_gs1_digital_link("/01/09506000134352")
+    check("?compress=true is asked of the same process (/01/09506000134352 → /ARFKk4XBoA)",
+          compressed.get("COMPRESSED") == "/ARFKk4XBoA" and len(started) == 1, (compressed, len(started)))
 
-    # a process that does not finish: killed, 503 with Retry-After, the slot given back
-    slow = tempfile.mkdtemp()
-    with open(os.path.join(slow, "callGS1toolkit.js"), "w") as fh:
-        fh.write("setTimeout(() => {}, 30000);\n")
-    web_logic.TOOLKIT_DIR, saved_timeout = slow, web_logic.TOOLKIT_TIMEOUT
-    web_logic.TOOLKIT_TIMEOUT = 0.5
-    import time  # noqa: E402
+    # a process that ends when its input closes (the server process that started it has gone)
+    worker = web_logic._toolkit_idle[0]
+    worker.process.stdin.close()
+    try:
+        worker.process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
+    check("a toolkit process ends by itself when its input closes", worker.process.poll() == 0, worker.process.poll())
+    r = get("/ENDEDab0123")
+    check("…and the next request, finding it ended, is answered by a new process",
+          r.status_code == 400 and len(started) == 2 and started[1][1].poll() is None, (r.status_code, len(started)))
+    stop_toolkit_processes()
+
+    # a process that does not answer: killed, 503 with Retry-After, the slot given back, the next request a new process
+    web_logic.TOOLKIT_DIR = fake_toolkit("process.stdin.on('data', () => {}); setTimeout(() => {}, 30000);\n")
+    saved_timeout, web_logic.TOOLKIT_TIMEOUT = web_logic.TOOLKIT_TIMEOUT, 0.5
+    count = len(started)
     began = time.monotonic()
     r = get("/SLOWabcd0123")
     took = time.monotonic() - began
-    check(f"a toolkit process still running after TOOLKIT_TIMEOUT: 503 with Retry-After within the limit ({took:.1f} s)",
+    check(f"a toolkit process with no answer after TOOLKIT_TIMEOUT: 503 with Retry-After within the limit ({took:.1f} s)",
           r.status_code == 503 and r.headers.get("Retry-After") == "1" and took < 3
           and (r.get_json(force=True) or {}).get("response_status") == 503, (r.status_code, dict(r.headers), took))
-    check("…and that process was killed", started[-1][1].poll() is not None, started[-1][1].poll())
+    check("…and that process was killed, not kept", started[-1][1].poll() is not None and not web_logic._toolkit_idle,
+          started[-1][1].poll())
     r = client.get("/api/SLOWabcd0124", headers={"Accept": "text/html"})
     check("…as an HTML page for a browser (try again in a moment)", r.status_code == 503 and r.mimetype == "text/html"
           and r.headers.get("Retry-After") == "1", (r.status_code, r.mimetype))
     r = get("/SLOWabcd0123")
-    check("…a timeout is not kept as the code's answer (the toolkit is asked again)", r.status_code == 503
-          and sum(1 for a, _ in started if a[2] == "SLOWabcd0123") == 2, [a[2] for a, _ in started])
+    check("…a timeout is not kept as the code's answer (the toolkit is asked again, by a new process)",
+          r.status_code == 503 and len(started) == count + 3, len(started) - count)
     check("…and every slot is given back", web_logic._toolkit_slots._value == web_logic.TOOLKIT_PROCESSES,
           web_logic._toolkit_slots._value)
     web_logic.TOOLKIT_TIMEOUT = saved_timeout
 
-    # every slot taken: the request waits TOOLKIT_WAIT for a turn, then 503 without starting a process
+    # a process that answers something else than a line of JSON: killed, 503
+    web_logic.TOOLKIT_DIR = fake_toolkit("process.stdin.on('data', () => process.stdout.write('hello\\n'));\n")
+    r = get("/JUNKabcd0123")
+    check("a toolkit process answering something that is not JSON: 503, the process killed",
+          r.status_code == 503 and started[-1][1].poll() is not None and not web_logic._toolkit_idle,
+          (r.status_code, started[-1][1].poll()))
+
+    # every process busy: the request waits TOOLKIT_WAIT for one, then 503 without starting another
+    web_logic.TOOLKIT_DIR = TOOLKIT_SRC
     saved_wait, web_logic.TOOLKIT_WAIT = web_logic.TOOLKIT_WAIT, 0.2
     for _ in range(web_logic.TOOLKIT_PROCESSES):
         web_logic._toolkit_slots.acquire()
     count = len(started)
     r = get("/BUSYabcd0123")
-    check(f"{web_logic.TOOLKIT_PROCESSES} toolkit processes already running: 503 with Retry-After, no other process",
+    check(f"{web_logic.TOOLKIT_PROCESSES} toolkit processes busy: 503 with Retry-After, no other process",
           r.status_code == 503 and r.headers.get("Retry-After") == "1" and len(started) == count, (r.status_code, len(started)))
     for _ in range(web_logic.TOOLKIT_PROCESSES):
         web_logic._toolkit_slots.release()
     web_logic.TOOLKIT_WAIT = saved_wait
 
-    # many requests at once never run more than TOOLKIT_PROCESSES processes
-    web_logic.TOOLKIT_DIR = os.path.join(REPO, "web_server", "src", "gs1-digitallink-toolkit")
-    running, peak, lock = [0], [0], threading.Lock()
-
-    def peak_popen(args, **kwargs):
-        with lock:
-            running[0] += 1
-            peak[0] = max(peak[0], running[0])
-        process = real_popen(args, **kwargs)
-        real_communicate = process.communicate
-
-        def communicate(timeout=None):
-            try:
-                return real_communicate(timeout=timeout)
-            finally:
-                with lock:
-                    running[0] -= 1
-        process.communicate = communicate
-        return process
-    web_logic.subprocess.Popen = peak_popen
+    # many requests at once: never more than TOOLKIT_PROCESSES processes, each kept for the next requests
+    stop_toolkit_processes()
+    count = len(started)
     answers = []
 
     def many(i):
         answers.append(web_logic.uncompress_gs1_digital_link(f"MANYabcd{i:04d}").get("SUCCESS"))
-    threads = [threading.Thread(target=many, args=(i,)) for i in range(8)]
+    threads = [threading.Thread(target=many, args=(i,)) for i in range(16)]
     for t in threads:
         t.start()
     for t in threads:
         t.join()
-    check(f"eight requests at once: at most {web_logic.TOOLKIT_PROCESSES} toolkit processes running (peak {peak[0]})",
-          0 < peak[0] <= web_logic.TOOLKIT_PROCESSES and len(answers) == 8, (peak[0], answers))
+    check(f"sixteen requests at once: at most {web_logic.TOOLKIT_PROCESSES} toolkit processes started, every request "
+          f"answered ({len(started) - count})", 0 < len(started) - count <= web_logic.TOOLKIT_PROCESSES
+          and len(answers) == 16, (len(started) - count, answers))
+    check("…and kept for the next requests", len(web_logic._toolkit_idle) == len(started) - count
+          and all(p.poll() is None for _, p in started[count:]), len(web_logic._toolkit_idle))
+
+    # a process is replaced after TOOLKIT_REQUESTS requests
+    stop_toolkit_processes()
+    saved_requests, web_logic.TOOLKIT_REQUESTS = web_logic.TOOLKIT_REQUESTS, 3
+    count = len(started)
+    for i in range(4):
+        web_logic.uncompress_gs1_digital_link(f"RECYab{i:04d}")
+    check("a process that has answered TOOLKIT_REQUESTS requests is replaced by a new one",
+          len(started) == count + 2 and started[count][1].poll() is not None and started[count + 1][1].poll() is None,
+          (len(started) - count, [p.poll() for _, p in started[count:]]))
+    web_logic.TOOLKIT_REQUESTS = saved_requests
+    stop_toolkit_processes()
+    web_logic._ToolkitProcess.ask = real_ask_process
 
     # the syntax check's fallback (the engine's library missing) answers 503 when the toolkit is busy, not 400
     import gs1_syntax  # noqa: E402
@@ -1125,6 +1184,8 @@ if NODE:
     check("…an EPC binary string too", e.status_code == 503 and e.headers.get("Retry-After") == "1", e.status_code)
     check("…and a compression asked for answers 503 in its body", c.get("response_status") == 503, c)
     web_logic.subprocess.Popen = real_popen
+    check("every toolkit process started here has ended", all(p.poll() is not None for _, p in started),
+          [p.poll() for _, p in started])
 else:
     print("SKIP the toolkit's Node.js processes (node not found)")
 

@@ -138,7 +138,7 @@ if engine and shutil.which("node") and os.path.isdir(os.path.join(engine, "node_
 import {GS1encoder} from "gs1encoder";
 const g = new GS1encoder(); await g.init();
 const out = {};
-// as the resolver's callGS1encoder.js: parse the element string, then build the Digital Link URI
+// as the resolver's toolkit-server.js (its check): parse the element string, then build the Digital Link URI
 for (const s of JSON.parse(process.argv[2])) { try { g.aiDataStr = s; g.getDLuri(null); out[s] = null; } catch (e) { out[s] = e.message; } }
 g.free(); console.log(JSON.stringify(out));
 """

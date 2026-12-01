@@ -4,8 +4,10 @@ import logging
 import math
 import os
 import re
+import select
 import subprocess  # nosec B404  # the toolkit's scripts only: an argument list, no shell
 import threading
+import time
 from typing import Any
 from urllib.parse import quote, unquote
 
@@ -69,38 +71,101 @@ def _validate_gs1_input(value: str) -> str:
 # server thread for ever; Documentation/adr/0047-toolkit-processes.md).
 NODE_PATH = "/usr/bin/node"
 TOOLKIT_DIR = "/app/gs1-digitallink-toolkit"
+TOOLKIT_SERVER = "toolkit-server.js"
 # A compressed GS1 Digital Link is one path segment in the URI-safe base64 alphabet (URI Syntax 1.7, section 6):
-# anything else is refused without starting Node.js. The shortest key compresses to 7 characters; the bound above
+# anything else is refused without asking Node.js. The shortest key compresses to 7 characters; the bound above
 # is far beyond any GS1 Digital Link and below what the proxies let through.
 COMPRESSED_DL = re.compile(r'[A-Za-z0-9_-]{4,1024}')
-# At most TOOLKIT_PROCESSES Node.js processes at once in each server process (gunicorn's WEB_CONCURRENCY of them,
-# 8 threads each): a request waits up to TOOLKIT_WAIT seconds for a turn, and a process still running after
-# TOOLKIT_TIMEOUT seconds (they answer in about 40 ms) is killed; either way the answer is 503 with Retry-After.
+# At most TOOLKIT_PROCESSES Node.js processes in each server process (gunicorn's WEB_CONCURRENCY of them, 8 threads
+# each). Each is started once and kept (toolkit-server.js: the toolkit loaded once, one request at a time as a line of
+# JSON; ADR 0047 §2.7, residual (1) of U-002), so a request costs the toolkit's own work, well under a millisecond,
+# not a Node.js start-up. A request waits up to TOOLKIT_WAIT seconds for a free process; one that has not answered
+# after TOOLKIT_TIMEOUT seconds is killed (the next request starts another); either way the answer is 503 with
+# Retry-After. A process is replaced after TOOLKIT_REQUESTS requests, so that nothing it keeps grows for ever.
 TOOLKIT_PROCESSES = 2
 TOOLKIT_WAIT = 1.0
 TOOLKIT_TIMEOUT = 3.0
+TOOLKIT_REQUESTS = 10000
 _toolkit_slots = threading.BoundedSemaphore(TOOLKIT_PROCESSES)
+_toolkit_idle: list["_ToolkitProcess"] = []          # started processes no request is using
+_toolkit_idle_lock = threading.Lock()
 
 
 class ToolkitBusy(Exception):
-    """No Node.js process could be started, or finished, in time: the resolver answers 503 (try again)."""
+    """No Node.js process was free, or answered, in time: the resolver answers 503 (try again)."""
 
 
-def _run_toolkit(script: str, *args: str) -> tuple[int, bytes, bytes]:
-    """Runs one of the toolkit's scripts with Node.js, within the limits above: (return code, stdout, stderr)."""
-    if not _toolkit_slots.acquire(timeout=TOOLKIT_WAIT):
-        raise ToolkitBusy(f'no free Node.js slot within {TOOLKIT_WAIT} s')
-    try:
-        process = subprocess.Popen([NODE_PATH, os.path.join(TOOLKIT_DIR, script), *args],  # nosec B603  # fixed program and script, no shell
-                                   stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE)
+class _ToolkitProcess:
+    """One toolkit-server.js process and the answers it has given."""
+
+    def __init__(self) -> None:
+        self.process = subprocess.Popen([NODE_PATH, os.path.join(TOOLKIT_DIR, TOOLKIT_SERVER)],  # nosec B603  # fixed program and script, no shell
+                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.answered = 0
+        self._pending = b''
+
+    def ask(self, request: dict, timeout: float) -> dict:
+        """Sends one request and reads its answer; ToolkitBusy (and the process killed) when it does not come in time
+        or is not an answer."""
+        deadline = time.monotonic() + timeout
         try:
-            stdout, stderr = process.communicate(timeout=TOOLKIT_TIMEOUT)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.communicate()
-            raise ToolkitBusy(f'{script} still running after {TOOLKIT_TIMEOUT} s: killed')
-        return process.returncode, stdout, stderr
+            self.process.stdin.write(json.dumps(request).encode() + b'\n')
+            self.process.stdin.flush()
+            fd = self.process.stdout.fileno()
+            while b'\n' not in self._pending:
+                left = deadline - time.monotonic()
+                if left <= 0 or not select.select([fd], [], [], left)[0]:
+                    raise ToolkitBusy(f'{TOOLKIT_SERVER} gave no answer within {timeout} s: killed')
+                chunk = os.read(fd, 65536)
+                if not chunk:
+                    raise ToolkitBusy(f'{TOOLKIT_SERVER} ended (status {self.process.poll()})')
+                self._pending += chunk
+            line, _, self._pending = self._pending.partition(b'\n')
+            answer = json.loads(line)
+            if not isinstance(answer, dict):
+                raise ValueError('not an object')
+        except (OSError, ValueError) as exc:
+            self.stop()
+            raise ToolkitBusy(f'{TOOLKIT_SERVER} failed: {exc}') from exc
+        except ToolkitBusy:
+            self.stop()
+            raise
+        self.answered += 1
+        return answer
+
+    def alive(self) -> bool:
+        return self.process.poll() is None and self.answered < TOOLKIT_REQUESTS
+
+    def stop(self) -> None:
+        if self.process.poll() is None:
+            self.process.kill()
+        self.process.wait()
+        for pipe in (self.process.stdin, self.process.stdout):
+            try:
+                pipe.close()
+            except OSError:
+                pass
+
+
+def _ask_toolkit(op: str, arg: str) -> tuple[bool, Any]:
+    """One request to a toolkit process, within the limits above: (True, the result) or (False, the toolkit's or the
+    engine's error text, which is logged, never sent to the client)."""
+    if not _toolkit_slots.acquire(timeout=TOOLKIT_WAIT):
+        raise ToolkitBusy(f'no free Node.js process within {TOOLKIT_WAIT} s')
+    try:
+        with _toolkit_idle_lock:
+            worker = _toolkit_idle.pop() if _toolkit_idle else None
+        if worker is None or not worker.alive():
+            if worker is not None:
+                worker.stop()
+            try:
+                worker = _ToolkitProcess()
+            except OSError as exc:
+                raise ToolkitBusy(f'Node.js could not be started: {exc}') from exc
+        answer = worker.ask({'op': op, 'arg': arg}, TOOLKIT_TIMEOUT)
+        with _toolkit_idle_lock:
+            _toolkit_idle.append(worker)
+        return bool(answer.get('ok')), answer.get('result') if answer.get('ok') else str(answer.get('error'))
     finally:
         _toolkit_slots.release()
 
@@ -109,7 +174,7 @@ def _call_gs1_toolkit(ai_data_string: str) -> bool:
     """
     This function calls the GS1 Digital Link Toolkit to validate the syntax of a GS1 Digital Link URL.
     The GS1 Barcode Syntax Engine answers in this process when its library is installed (gs1_syntax.py: a Node.js
-    process for every resolution made the resolver CPU-bound); Node.js is started only when it is not.
+    process for every resolution made the resolver CPU-bound); a toolkit process is asked only when it is not.
     :param ai_data_string:
     :return:
     """
@@ -117,10 +182,10 @@ def _call_gs1_toolkit(ai_data_string: str) -> bool:
     verdict = gs1_syntax.check(ai_data_string)
     if verdict is not None:
         return verdict
-    returncode, stdout, stderr = _run_toolkit("callGS1encoder.js", ai_data_string)
+    ok, detail = _ask_toolkit("check", ai_data_string)
 
-    if returncode != 0:
-        logger.warning("_call_gs1_toolkit error: %s", stderr.decode('utf-8'))
+    if not ok:
+        logger.warning("_call_gs1_toolkit error: %s", detail)
         return False
 
     return True
@@ -131,7 +196,7 @@ def uncompress_gs1_digital_link(compressed_link: str) -> dict[str, Any]:
     This function checks if the AI data string is a compressed GS1 Digital link.
     The only library that does this id the GS1 Digital Link Toolkit GS1DigitalLinkToolkit.js
     A segment that cannot be a compressed GS1 Digital Link (COMPRESSED_DL) is refused without Node.js, and the answers
-    for recent segments are kept: the same code scanned again does not start another process.
+    for recent segments are kept: the same code scanned again does not ask the toolkit again.
     :param compressed_link: The compressed link to check
     :return: The uncompressed GS1 Digital Link if the AI data string is compressed, otherwise a failure message.
     """
@@ -143,14 +208,14 @@ def uncompress_gs1_digital_link(compressed_link: str) -> dict[str, Any]:
 @functools.lru_cache(maxsize=4096)
 def _uncompressed(compressed_link: str) -> str:
     """The toolkit's answer for a compressed GS1 Digital Link, as JSON text (kept per process; ToolkitBusy is not)."""
-    returncode, stdout, stderr = _run_toolkit("callGS1toolkit.js", compressed_link, 'uncompress')
+    ok, result = _ask_toolkit("uncompress", compressed_link)
 
-    if returncode != 0:
-        logger.warning("uncompress_gs1_digital_link error: %s", stderr.decode('utf-8'))
+    if not ok:
+        logger.warning("uncompress_gs1_digital_link error: %s", result)
         return json.dumps({'SUCCESS': False, 'error': 'Not a GS1 Digital Link'})
 
-    logger.debug('Decompression stdout: %s', stdout)
-    return stdout.decode('utf-8')
+    logger.debug('Decompression: %s', result)
+    return json.dumps(result)
 
 
 def compress_gs1_digital_link(uncompressed_link: str) -> dict[str, Any]:
@@ -161,13 +226,13 @@ def compress_gs1_digital_link(uncompressed_link: str) -> dict[str, Any]:
     :return: The compressed GS1 Digital Link URL if successful, otherwise a failure message.
     """
     _validate_gs1_input(uncompressed_link)
-    returncode, stdout, stderr = _run_toolkit("callGS1toolkit.js", uncompressed_link, 'compress')
+    ok, result = _ask_toolkit("compress", uncompressed_link)
 
-    if returncode != 0:
-        logger.warning("compress_gs1_digital_link error: %s", stderr.decode('utf-8'))
-        return {'result': False, 'error': stderr.decode('utf-8')}
+    if not ok:
+        logger.warning("compress_gs1_digital_link error: %s", result)
+        return {'result': False, 'error': result}
 
-    return json.loads(stdout)
+    return result
 
 
 def _encode(value: str) -> str:
