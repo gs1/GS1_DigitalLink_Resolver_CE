@@ -1045,13 +1045,18 @@ def domain_rule_checks() -> None:
     listing.write_text("id.acme.example\t0\t0\t\t0\n")
     result, log = run("apply")
     text_rule = rule_text()
-    check(text_rule.count("location ") == 4
+    check(text_rule.count("location ") == 7
           and "location = /portal { return 302 https://resolver.example.org/portal/; }" in text_rule
           and "location ^~ /portal/ { return 302 https://resolver.example.org$request_uri; }" in text_rule
           and "location ^~ /api { return 404; }" in text_rule and "location ^~ /swaggerui { return 404; }" in text_rule
           and "adr/0045" in text_rule,
           "domain rule: the portal's addresses redirected to https://FQDN (lower case), /api and /swaggerui refused, the "
           "prefixes of the installation's proxy", text_rule)
+    check("location = / { return 302 https://resolver.example.org/; }" in text_rule
+          and "location = /home { return 302 https://resolver.example.org/home/; }" in text_rule
+          and "location ^~ /home/ { return 302 https://resolver.example.org$request_uri; }" in text_rule,
+          "domain rule: the home page (the root, /home and /home/...) redirected to https://FQDN (ADR 0045 §2.8)",
+          text_rule)
     new = site("id.acme.example").read_text() if site("id.acme.example").exists() else ""
     check(before_each_location(new) and "server_name id.acme.example;" in new,
           "domain rule: a new organisation's site includes the rule before its location", new[-500:])
@@ -1164,12 +1169,19 @@ def domain_rule_checks() -> None:
     run("apply")
     check("return 302 https://portal.example.org$request_uri;" in rule_text(),
           "domain rule: PORTAL_ORIGIN first, as the portal reads it", rule_text())
-    dotenv.write_text("CERTBOT_EMAIL=ops@example.org\nPORTAL_ORIGIN=https://x.example/; return 302 https://evil\n")
+    check("location = / { return 302 http://localhost:8080/; }" in rule_text(),
+          "domain rule: the home page goes to the resolver's address (RESOLVER_PUBLIC_URL), never PORTAL_ORIGIN",
+          rule_text())
+    dotenv.write_text("CERTBOT_EMAIL=ops@example.org\nPORTAL_ORIGIN=https://x.example/; return 302 https://evil\n"
+                      "RESOLVER_PUBLIC_URL=https://y.example/; return 302 https://evil2\n")
     result, _ = run("apply")
     check("evil" not in rule_text() and "location ^~ /portal/ { return 404; }" in rule_text()
           and "WARNING" in result.stderr,
           "domain rule: an address that is not an origin refuses the portal instead, with a warning",
           (rule_text(), result.stderr))
+    check("location = /" not in rule_text().replace("location = /portal", "") and "/home" not in rule_text(),
+          "domain rule: without the installation's address (RESOLVER_PUBLIC_URL not an origin, no FQDN) the home page "
+          "is passed on as before", rule_text())
 
     # through a real nginx: what each path of an organisation's domain reaches
     dotenv.write_text("CERTBOT_EMAIL=ops@example.org\nFQDN=resolver.example.org\n")
@@ -1241,14 +1253,20 @@ def domain_rule_checks() -> None:
         check(set(refused_paths.values()) == {404} and not seen,
               "domain rule (real nginx): the data entry API and its Swagger UI refused with 404, never passed on",
               refused_paths)
+        home = {path: ask(path) for path in ("/", "/?x=1", "/home", "/home/home.js")}
+        check(home == {"/": (302, "https://resolver.example.org/"), "/?x=1": (302, "https://resolver.example.org/"),
+                       "/home": (302, "https://resolver.example.org/home/"),
+                       "/home/home.js": (302, "https://resolver.example.org/home/home.js")} and not seen,
+              "domain rule (real nginx): the home page sent to the installation's name, never passed on (ADR 0045 §2.8)",
+              home)
         passed = {}
         for path in ("/01/09506000134352", "/gs1/01/09506000134352/10/ABC%2F1?linkType=all", "/.well-known/gs1resolver",
-                     "/", "/home/home.js", "/portalx/01/09506000134352"):
+                     "/homes/01/09506000134352", "/portalx/01/09506000134352"):
             status, _ = ask(path)
             passed[path] = (status, list(seen))
         check(all(status == 200 and seen_paths == [path] for path, (status, seen_paths) in passed.items()),
-              "domain rule (real nginx): codes (with a stem and %2F), the description file and the home page passed on "
-              "unchanged", passed)
+              "domain rule (real nginx): codes (with a stem and %2F) and the description file passed on unchanged",
+              passed)
     finally:
         proc.terminate()
         try:
