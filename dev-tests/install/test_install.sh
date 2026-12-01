@@ -121,6 +121,7 @@ run_installer() {   # extra environment as arguments; answers (if any) on stdin
     INSTALL_NGINX_LIMITS="$SB/nginx/conf.d/gs1resolver-limits.conf" \
     INSTALL_BACKUP_KEY_FILE="$SB/state/keys/backup.key" \
     INSTALL_GEOIP_CRON_FILE="$SB/state/geoip-cron" INSTALL_DOMAINS_CRON_FILE="$SB/state/domains-cron" \
+    INSTALL_LOGS_CRON_FILE="$SB/state/logs-cron" \
     INSTALL_OS_CODENAME=noble INSTALL_HEALTH_TIMEOUT=30 INSTALL_PROXY_RESTART_AFTER=5 INSTALL_WORKER_TIMEOUT=5 INSTALL_DOCKER_GROUP_USER= "$@" \
     bash "$SB/repo/scripts/install.sh" ${INSTALLER_ARGS:---non-interactive} > "$SB/state/out" 2>&1
 }
@@ -172,6 +173,7 @@ check "A: time zone of the daily request counts written (the server's, else UTC)
 check "A: a scan through the proxy checked at the end (404: not registered, but the resolver answered)" "grep -q 'https://id.example.org/01/09506000134352 → 404 (a scan reaches the resolver' $SB/state/out"
 check "A: the portal checked through HTTPS at the end" "grep -q 'https://id.example.org/portal/ answers' $SB/state/out"
 check "A: backup cron points at the repository" "grep -q \"root $SB/repo/scripts/resolver-backup.sh\" $SB/state/cron"
+check "A: the containers' output by age: a daily run from the repository, mode 644, 14 days said" "grep -q \"^40 3 \\* \\* \\* root $SB/repo/scripts/resolver-log-trim.sh\" $SB/state/logs-cron && [[ \$(stat -c %a $SB/state/logs-cron) == 644 ]] && grep -q 'kept at most 14 days (LOG_MAX_DAYS)' $SB/state/out"
 check "A: the GeoIP database's monthly update scheduled from the repository" "grep -q \"root $SB/repo/scripts/geoip-update.sh\" $SB/state/geoip-cron && [[ \$(stat -c %a $SB/state/geoip-cron) == 644 ]]"
 check "A: its first download tried at once; a failure only a warning" "grep -q 'The GeoIP database was not downloaded' $SB/state/out && grep -q 'not downloaded' $SB/state/install.log"
 check "A: scan locations in the summary" "grep -q 'Scan locations *yes' $SB/state/out"

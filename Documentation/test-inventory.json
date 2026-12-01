@@ -205,7 +205,7 @@
     "nobody revokes another scope's key",
     "during support access the server administrator still sees the operator's keys only",
     "journal: api-key-create in the organisation's trail, by its administrator",
-    "…and the operator's key in the operator's trail",
+    "…and the operator's key in the operator's trail2026-12-01 13:32:21,911 INFO portal.worker Job f0431ccd6da8484dab1717c1602daa92 (mail of ana) started, attempt 1, from item 0 of 1.",
     "the creator is told by e-mail of each key (ana's three, root's one)",
     "…naming the key, its id, the organisation and the scopes, never the secret",
     "at most 20 active keys per organisation",
@@ -213,7 +213,7 @@
     "no key: 401 api.keyMissing with a Bearer challenge",
     "a wrong key is refused (rk_nothing…)",
     "a wrong key is refused (Basic abc…)",
-    "a wrong key is refused (rk_11c0a03517a…)",
+    "a wrong key is refused (rk_b9c56cf4980…)",
     "a wrong key is refused (rk_00000000000…)",
     "who am I: the key, its organisation, the limit",
     "GET /portal/api/v1 (no slash) goes to the same place",
@@ -1084,6 +1084,14 @@
     "the proxy is given PROXY_ACCESS_LOG ('')",
     "every service keeps at most 2 log files of 50m (.env)",
     "the proxy is given PROXY_ACCESS_LOG ('off')",
+    "log trim (default 14 days): files whose first line is older are removed (rotated) or emptied (current); younger ones, another driver's container and files that are not Docker's left",
+    "…one line per file changed, naming the container",
+    "…a second run changes nothing and says nothing (an empty file is left)",
+    "…LOG_MAX_DAYS=7 in .env: a rotated file whose first line is 10 days old goes too, a current one of 3 days stays",
+    "…LOG_MAX_DAYS from the environment when .env does not set it",
+    "…LOG_MAX_DAYS=0: off, nothing removed (bounded by size only)",
+    "…a value that is not a number of days: a warning, and 14 days",
+    "…run daily at 03:40 by its cron file, which the installer installs (the script executable)",
     "proxy image nginx 1.30.0 supports \"resolve\" in upstream blocks (1.27.3 or later)",
     "nginx asks Docker's DNS (127.0.0.11) with a short validity",
     "every proxy_pass goes to an upstream block (data-entry, portal, resolver-web)",
@@ -1150,7 +1158,7 @@
     "host limits: nginx accepts them beside the installer's site, in an http block that sets keepalive_timeout as Debian's and Ubuntu's does (ADR 0063)",
     "host limits: one address over the rate (here 1 a second, a burst of 2) answered 429 by the host's nginx"
    ],
-   "count": 228,
+   "count": 236,
    "ciOnly": false
   },
   "dictionary": {
@@ -1195,7 +1203,7 @@
    "checks": [
     "features.md: every table has a Checks column (296 features)",
     "…every feature cites at least one check",
-    "…each reference names a program of the inventory (756 references)",
+    "…each reference names a program of the inventory (758 references)",
     "…and words found in one of its checks",
     "every test program is in the inventory (89)",
     "…and the inventory holds no program that no longer exists",
@@ -3041,6 +3049,7 @@
     "A: a scan through the proxy checked at the end (404: not registered, but the resolver answered)",
     "A: the portal checked through HTTPS at the end",
     "A: backup cron points at the repository",
+    "A: the containers' output by age: a daily run from the repository, mode 644, 14 days said",
     "A: the GeoIP database's monthly update scheduled from the repository",
     "A: its first download tried at once; a failure only a warning",
     "A: scan locations in the summary",
@@ -3163,7 +3172,7 @@
     "L: nginx 1.28.3-1~noble on noble: no",
     "L: nginx 1.32.0-1~noble on noble: yes"
    ],
-   "count": 156,
+   "count": 157,
    "ciOnly": false
   },
   "item_page": {
@@ -4165,7 +4174,7 @@
     "internal address refused: https://[::ffff:10.0.0.1]/",
     "internal address refused: https://100.64.0.1/",
     "internal address refused: https://0.0.0.0/",
-    "http:// address reported without a request (insecureAddress): http://127.0.0.1:44547/ok",
+    "http:// address reported without a request (insecureAddress): http://127.0.0.1:39677/ok",
     "http:// address reported without a request (insecureAddress): http://example.org/",
     "an address with user information is invalid, not requested",
     "nothing reached the local server without ALLOW_PRIVATE",
@@ -6596,7 +6605,7 @@
     "a missing library is reported once and answers None (the caller then starts Node.js)",
     "a repeated check is answered from the cache",
     "eight threads checking at once get every answer right",
-    "an uncached check takes well under a millisecond (0.002 ms; Node.js: tens of ms)",
+    "an uncached check takes well under a millisecond (0.003 ms; Node.js: tens of ms)",
     "one-segment path that cannot be a compressed GS1 Digital Link (wp-login.php): 400, no Node.js process",
     "one-segment path that cannot be a compressed GS1 Digital Link (a%20b): 400, no Node.js process",
     "one-segment path that cannot be a compressed GS1 Digital Link (config.bak): 400, no Node.js process",
@@ -7563,6 +7572,8 @@
     "scripts/install.sh: no npm init with an initializer",
     "scripts/resolver-backup.sh: no download piped into a shell",
     "scripts/resolver-backup.sh: no npm init with an initializer",
+    "scripts/resolver-log-trim.sh: no download piped into a shell",
+    "scripts/resolver-log-trim.sh: no npm init with an initializer",
     "scripts/restore-rehearsal.sh: no download piped into a shell",
     "scripts/restore-rehearsal.sh: no npm init with an initializer",
     "scripts/rotate-secrets.sh: no download piped into a shell",
@@ -7704,7 +7715,7 @@
     "audit.py: a missing report fails as unreadable, never as clean",
     "audit.py: an unreadable report fails"
    ],
-   "count": 254,
+   "count": 256,
    "ciOnly": false
   },
   "targets": {

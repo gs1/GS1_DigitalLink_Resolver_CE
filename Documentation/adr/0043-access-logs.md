@@ -78,6 +78,22 @@ container is removed.
    (it moves the installer's own lines and comments in servers that already had one); a global `access_log off;` in
    nginx's `http` block (it would change other sites of the host, not only the resolver's).
 
+6. **The output bounded by age too (1 December 2026, residual (3) of finding F-025; the owner away, the recommended
+   option taken).** Docker's `json-file` driver has no age limit, so a quiet installation kept its containers' output,
+   nginx's error lines among it (which name the client) and the full access log's while it was on, for months.
+   `scripts/resolver-log-trim.sh`, run daily at 03:40 by `scripts/resolver-log-trim.cron` (the installer installs it
+   as `/etc/cron.d/resolver-logs` on every installation), asks Docker for the installation's containers
+   (`docker compose ps -a -q`) and the file of each one's output (`docker inspect`, `.LogPath`); a file whose first
+   line is older than `LOG_MAX_DAYS` days (`.env`, else the environment; 14 by default, as the backups' retention; 0
+   turns it off) is removed when it is one Docker has rotated (`<name>.log.<n>`) and emptied when it is the one
+   Docker is writing (`truncate`, which the driver tolerates). No line outlives the limit by more than a day; the
+   younger lines of such a file go with it. A container of another logging driver, a file that is not Docker's and an
+   empty file are left. One line per file changed goes to `/var/log/resolver-log-trim.log`; a file that cannot be
+   changed says ERROR and the run exits with status 1. Not taken: Docker's `journald` driver with the host's
+   journal retention (a setting of the whole host, and `docker compose logs` would read the journal instead); writing
+   the proxy's logs to files of its own with a daily rotation (only the proxy's lines, and `docker compose logs` would
+   no longer show them); cutting each file line by line (rewriting a file Docker is writing loses lines in between).
+
 ## 3. Consequences
 
 - The privacy notice's statement holds for the logs too, in the default configuration: no log of an installation
@@ -89,6 +105,6 @@ container is removed.
 - Residuals: nginx's error lines (an upstream that does not answer, a malformed request) still name the client and
   the request, and nginx has no setting to leave them out; a site of the host that neither script manages (another
   name, written by hand) keeps whatever access log it has, and a site nginx refuses keeps its log until the operator
-  corrects it (§2.5); the output is bounded by size, not by age, so a quiet
-  installation keeps lines longer; the portal's own warnings and the audit trail keep the address where ADR 0006 and
+  corrects it (§2.5); the output is bounded by size and, since §2.6, by age
+  (`LOG_MAX_DAYS`), which an installation set up before it gets when the installer runs again; the portal's own warnings and the audit trail keep the address where ADR 0006 and
   the threat model already say so (sign-in, the audit trail).

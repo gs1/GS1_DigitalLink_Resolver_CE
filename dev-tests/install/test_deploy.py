@@ -1297,6 +1297,94 @@ def logging_checks() -> None:
               f"the proxy is given PROXY_ACCESS_LOG ({proxy.get('PROXY_ACCESS_LOG')!r})")
 
 
+def log_trim_checks() -> None:
+    """The containers' output kept no longer than LOG_MAX_DAYS days (ADR 0043 §2.6, finding F-025's residual (3)):
+    scripts/resolver-log-trim.sh with a stand-in "docker" naming two containers and their json-file logs. A file whose
+    first line is older than the limit is removed (rotated) or emptied (current); younger files, another driver's
+    container and an empty file are left; LOG_MAX_DAYS from .env, 0 off, a wrong value 14 with a warning."""
+    script = REPO / "scripts" / "resolver-log-trim.sh"
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        repo, logs, bin_dir = work / "repo", work / "logs", work / "bin"
+        for folder in (repo, logs, bin_dir):
+            folder.mkdir()
+        (bin_dir / "docker").write_text(f"""#!/bin/sh
+case "$1 $2" in
+  "compose ps") printf 'aaa\\nbbb\\nccc\\n' ;;
+  "inspect --format")
+    case "$4" in
+      aaa) echo "/resolver-web-1 {logs}/aaa.log" ;;
+      bbb) echo "/portal-service-1 {logs}/bbb.log" ;;
+      ccc) echo "/database-server " ;;
+    esac ;;
+esac
+""")
+        (bin_dir / "docker").chmod(0o755)
+
+        def line(days_ago: float) -> str:
+            stamp = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() - days_ago * 86400))
+            return json.dumps({"log": "x\n", "stream": "stdout", "time": stamp + ".123456789Z"},
+                              separators=(",", ":")) + "\n"      # as Docker writes it
+
+        def lay_out() -> None:
+            for f in logs.iterdir():
+                f.unlink()
+            (logs / "aaa.log").write_text(line(20) + line(1))      # current, its first line 20 days old
+            (logs / "aaa.log.1").write_text(line(30) + line(25))   # rotated, old
+            (logs / "aaa.log.2").write_text(line(40))              # rotated, older
+            (logs / "bbb.log").write_text(line(3) + line(0))       # current, young
+            (logs / "bbb.log.1").write_text(line(10) + line(5))    # rotated, young enough
+            (logs / "bbb.log.notes").write_text(line(90))          # not one of Docker's files
+
+        def run(env_file: str | None = None, **extra) -> subprocess.CompletedProcess:
+            if env_file is None:
+                (repo / ".env").unlink(missing_ok=True)
+            else:
+                (repo / ".env").write_text(env_file)
+            env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "RESOLVER_DIR": str(repo), **extra}
+            return subprocess.run(["bash", str(script)], env=env, capture_output=True, text=True, timeout=30)
+
+        def left() -> list[str]:
+            return sorted(f.name for f in logs.iterdir())
+
+        lay_out()
+        done = run()
+        check(done.returncode == 0 and left() == ["aaa.log", "bbb.log", "bbb.log.1", "bbb.log.notes"]
+              and (logs / "aaa.log").stat().st_size == 0,
+              "log trim (default 14 days): files whose first line is older are removed (rotated) or emptied "
+              "(current); younger ones, another driver's container and files that are not Docker's left",
+              (done.returncode, left(), done.stdout, done.stderr[-300:]))
+        check("resolver-web-1: aaa.log.1 removed (lines older than 14 days)" in done.stdout
+              and "resolver-web-1: aaa.log.2 removed" in done.stdout
+              and "resolver-web-1: current output emptied" in done.stdout and "portal-service-1" not in done.stdout,
+              "…one line per file changed, naming the container", done.stdout)
+        again = run()
+        check(again.returncode == 0 and again.stdout == "" and left() == ["aaa.log", "bbb.log", "bbb.log.1", "bbb.log.notes"],
+              "…a second run changes nothing and says nothing (an empty file is left)", again.stdout)
+        lay_out()
+        done = run("LOG_MAX_DAYS='7'\n")
+        check(left() == ["aaa.log", "bbb.log", "bbb.log.notes"] and (logs / "bbb.log").stat().st_size > 0,
+              "…LOG_MAX_DAYS=7 in .env: a rotated file whose first line is 10 days old goes too, a current one of 3 days "
+              "stays", (left(), done.stdout))
+        lay_out()
+        done = run(None, LOG_MAX_DAYS="4")
+        check(left() == ["aaa.log", "bbb.log", "bbb.log.notes"] and (logs / "bbb.log").stat().st_size > 0,
+              "…LOG_MAX_DAYS from the environment when .env does not set it", (left(), done.stdout))
+        lay_out()
+        done = run("LOG_MAX_DAYS=0\n")
+        check(done.returncode == 0 and done.stdout == "" and len(left()) == 6 and (logs / "aaa.log").stat().st_size > 0,
+              "…LOG_MAX_DAYS=0: off, nothing removed (bounded by size only)", (left(), done.stdout))
+        lay_out()
+        done = run("LOG_MAX_DAYS=two weeks\n")
+        check("LOG_MAX_DAYS: 'twoweeks' is not a number of days; 14 used" in done.stdout
+              and left() == ["aaa.log", "bbb.log", "bbb.log.1", "bbb.log.notes"],
+              "…a value that is not a number of days: a warning, and 14 days", (left(), done.stdout))
+        cron = (REPO / "scripts" / "resolver-log-trim.cron").read_text()
+        check(re.search(r"^40 3 \* \* \* root REPOSITORY/scripts/resolver-log-trim\.sh >> /var/log/resolver-log-trim\.log 2>&1$",
+                        cron, re.M) and os.access(script, os.X_OK),
+              "…run daily at 03:40 by its cron file, which the installer installs (the script executable)")
+
+
 ENGINE_SERVICES = ("web-service", "data-entry-service", "portal-service", "portal-worker", "portal-db-init")
 
 
@@ -1757,6 +1845,7 @@ def main() -> int:
     domain_rule_checks()
     release_checks()
     logging_checks()
+    log_trim_checks()
     proxy_checks()
     no_db = "mongodb://127.0.0.1:9/?serverSelectionTimeoutMS=300"
     server_checks("web-service", REPO / "web_server" / "Dockerfile", REPO / "web_server" / "src",

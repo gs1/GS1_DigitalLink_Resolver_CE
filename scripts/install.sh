@@ -64,6 +64,7 @@ BACKUP_KEY_FILE="${INSTALL_BACKUP_KEY_FILE:-/etc/resolver-backup.key}"   # unles
 BACKUP_KEY_SHOWN=""
 GEOIP_CRON_FILE="${INSTALL_GEOIP_CRON_FILE:-/etc/cron.d/resolver-geoip}"
 DOMAINS_CRON_FILE="${INSTALL_DOMAINS_CRON_FILE:-/etc/cron.d/resolver-domains}"
+LOGS_CRON_FILE="${INSTALL_LOGS_CRON_FILE:-/etc/cron.d/resolver-logs}"   # the containers' output by age (ADR 0043 §2.6)
 SITE_NAME="gs1resolver"
 HEALTH_TIMEOUT="${INSTALL_HEALTH_TIMEOUT:-240}"
 CHECK_CODE="${INSTALL_CHECK_CODE:-/01/09506000134352}"   # a GS1 Digital Link path for the final check of a scan
@@ -1043,6 +1044,23 @@ schedule_geoip() {
   fi
 }
 
+# The containers' output kept no longer than LOG_MAX_DAYS days (Documentation/adr/0043-access-logs.md §2.6): Docker
+# bounds it by size only. Scheduled on every installation; LOG_MAX_DAYS=0 in .env turns it off.
+schedule_logs() {
+  chmod 755 "$REPO_DIR/scripts/resolver-log-trim.sh"
+  umask 022
+  sed "s|REPOSITORY|$REPO_DIR|" "$REPO_DIR/scripts/resolver-log-trim.cron" > "$LOGS_CRON_FILE"
+  chmod 644 "$LOGS_CRON_FILE"
+  umask 077
+  local days
+  days=$(existing LOG_MAX_DAYS)
+  if [[ ${days:-14} == 0 ]]; then
+    ok "The containers' output bounded by size only (LOG_MAX_DAYS=0); the daily check scheduled at 03:40"
+  else
+    ok "The containers' output kept at most ${days:-14} days (LOG_MAX_DAYS); checked daily at 03:40, log /var/log/resolver-log-trim.log"
+  fi
+}
+
 # The organisations' own domains (Documentation/adr/0009-tenant-domains.md, section 7): every 5 minutes, a site and a
 # certificate for each domain verified in the portal. Only where this installer set up Let's Encrypt: the script needs
 # the host's nginx, Certbot and CERTBOT_EMAIL.
@@ -1135,6 +1153,7 @@ main() {
   start_services
   configure_https
   schedule_backup
+  schedule_logs
   schedule_geoip
   schedule_domains
   final_checks
