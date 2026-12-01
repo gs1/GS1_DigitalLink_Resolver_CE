@@ -213,8 +213,9 @@ portal.notify.send = lambda user, template, **params: mails.append((user, templa
 lapsed_count = portal.recheck_domains()
 portal.notify.send = real_send
 check("missing for 7 days: the proof has lapsed", lapsed_count == 1 and acme_proof().get("lapsedAt"), acme_proof())
-check("…an approval has no record to look at and never lapses", [p for p in store.col("sso").find_one(
-      {"_id": acme["id"]})["proofs"] if p["domain"] == "old.acme.example" and "lapsedAt" not in p])
+old = [p for p in store.col("sso").find_one({"_id": acme["id"]})["proofs"] if p["domain"] == "old.acme.example"]
+check("…an approval given 30 days ago has not lapsed (it lasts a year), its record looked for",
+      old and "lapsedAt" not in old[0] and old[0]["how"] == "admin" and old[0].get("checkedAt"), old)
 store.col("sso").update_one({"_id": acme["id"]}, {"$pull": {"proofs": {"domain": "old.acme.example"}}})
 event = store.col("journal").find_one({"action": "domain-lapsed"})
 check("…journalled in the organisation's trail ('sso <domain>')", event and event.get("tenant") == acme["id"]
@@ -246,6 +247,66 @@ set_proof(lapsedAt=store.now(), seenAt=store.now() - timedelta(days=9))
 portal.sso.recheck_proofs()
 check("…and a lapsed proof whose record the daily look finds again is no longer lapsed", "lapsedAt" not in acme_proof()
       and store.now() - acme_proof()["seenAt"] < timedelta(minutes=1), acme_proof())
+
+# Approvals and proofs of the upgrade (ADR 0035 §2.7): a record found makes them DNS proofs; otherwise they lapse a
+# year (PORTAL_SSO_APPROVAL_DAYS) after they were given, the scope's administrators told, until approved again.
+check("approvals last a year unless set otherwise", portal.domains.APPROVAL == timedelta(days=365))
+set_proof(how="admin", at=store.now() - timedelta(days=100), by="root", seenAt=None, checkedAt=None)
+state = portal.sso.public(store.col("sso").find_one({"_id": acme["id"]}))["domainStates"][0]
+check("the screen shows until when an approval lasts", state["proof"] == "admin" and state["lapsesAt"]
+      == store.iso(acme_proof()["at"] + timedelta(days=365)), state)
+portal.sso.recheck_proofs()
+check("an approval whose record is published becomes a DNS proof, seen now",
+      acme_proof()["how"] == "dns" and acme_proof().get("was") == "admin"
+      and store.now() - acme_proof()["seenAt"] < timedelta(minutes=1) and not acme_proof().get("lapsedAt"), acme_proof())
+check("…which no longer has an end of its own on the screen", portal.sso.public(store.col("sso").find_one(
+      {"_id": acme["id"]}))["domainStates"][0]["lapsesAt"] is None)
+TXT.clear()
+set_proof(how="admin", at=store.now() - timedelta(days=364), by="root", seenAt=None, checkedAt=None, was=None)
+check("an approval within its year, its record missing, stays", portal.sso.recheck_proofs() == []
+      and not acme_proof().get("lapsedAt") and acme_proof()["how"] == "admin" and acme_proof().get("checkedAt"))
+set_proof(at=store.now() - timedelta(days=366), checkedAt=store.now() - timedelta(hours=2))
+check("…looked at once a day: an approval looked at two hours ago is left alone", portal.sso.recheck_proofs() == []
+      and not acme_proof().get("lapsedAt"))
+set_proof(checkedAt=None)
+mails = []
+portal.notify.send = lambda user, template, **params: mails.append((user, template, params)) or True
+lapsed_count = portal.recheck_domains()
+portal.notify.send = real_send
+check("an approval given more than a year ago, without its record, lapses", lapsed_count == 1
+      and acme_proof().get("lapsedAt") and acme_proof()["how"] == "admin", acme_proof())
+event = store.col("journal").find_one({"action": "domain-lapsed", "detail": {"$regex": "approval"}})
+check("…journalled in the organisation's trail with when it was given and how long it lasts", event
+      and event.get("tenant") == acme["id"] and event["user"] == "-" and event["detail"].startswith(
+      "sso acme.example approval of ") and event["detail"].endswith(" lapsed after 365 days"), event)
+check("…its administrators told with the approval's own message", [(u, t, p["domain"], p["record"], p["days"])
+      for u, t, p in mails] == [("ana", "alert-approval-lapsed", "acme.example", "_gs1resolver.acme.example", 365)]
+      and mails[0][2]["at"].endswith(" UTC"), mails)
+check("…in the alerts' category", portal.notify.TEMPLATES.get("alert-approval-lapsed") == "alerts")
+check("…once", portal.recheck_domains() == 0)
+state = portal.sso.public(store.col("sso").find_one({"_id": acme["id"]}))["domainStates"][0]
+check("…the screen shows it lapsed, with no end left", state["lapsedAt"] and state["lapsesAt"] is None, state)
+check("…and it still signs people in", (portal.sso.for_email("edu@acme.example") or {}).get("_id") == acme["id"])
+users.update("rui", email="rui@beta.example")               # no other organisation's account at the domain, for a while
+r = root.post(f"/portal/api/sso/{acme['id']}/approve", json={"domain": "acme.example"}, headers=ORIGIN)
+users.update("rui", email="rui@acme.example")
+check("a server administrator's new approval gives it another year", code(r) == "sso.domainApproved"
+      and not acme_proof().get("lapsedAt") and store.now() - acme_proof()["at"] < timedelta(minutes=1), r.get_json())
+set_proof(how="upgrade", at=store.now() - timedelta(days=366), by=None, checkedAt=None)
+check("a proof of the upgrade lapses the same way", [(p["domain"], p["how"]) for p in portal.sso.recheck_proofs()]
+      == [("acme.example", "upgrade")] and acme_proof().get("lapsedAt"), acme_proof())
+TXT.update(saved_txt)
+set_proof(checkedAt=None)
+portal.sso.recheck_proofs()
+check("…and becomes a DNS proof, no longer lapsed, once its record is published", acme_proof()["how"] == "dns"
+      and acme_proof().get("was") == "upgrade" and not acme_proof().get("lapsedAt"), acme_proof())
+for text, want in (("", 7), ("30", 30), ("1", 7), ("91", 7), ("ten", 7), (" 14 ", 14)):
+    os.environ["PORTAL_TEST_DAYS"] = text
+    if portal.domains.days_setting("PORTAL_TEST_DAYS", 7, 2, 90) != want:
+        check(f"a number of days from the environment: {text!r} → {want}", False)
+check("the domains' periods are read from the environment, within their bounds, else the default",
+      portal.domains.days_setting("PORTAL_TEST_DAYS", 7, 2, 90) == 14)
+os.environ.pop("PORTAL_TEST_DAYS")
 bia.delete(f"/portal/api/sso/{beta['id']}", headers=ORIGIN)
 for payload, expected in (({"domains": "not a domain"}, "sso.domainInvalid"), ({"domains": "localhost"}, "sso.domainInvalid"),
                           ({"issuer": "ftp://x.example"}, "sso.issuerInvalid"),

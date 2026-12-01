@@ -427,6 +427,12 @@ TEXTS = {
                   "Se ainda usam o domínio, publique o registro de novo (o valor está em Domínios ou em Login único) e clique em Verificar. Se não o usam mais, remova-o.\n\n"
                   "Você recebe esta mensagem como administrador; pode desligar os alertas em Opções → E-mail."),
     },
+    "alert-approval-lapsed": {
+        "en-GB": ("Alert: the approval of {domain} for single sign-on has lapsed",
+                  "Hello,\n\nThe approval that lets {domain} sign people in to the portal of {operator} with single sign-on was given on {at}, without a DNS record, and has lapsed after {days} days.\n\nPeople with addresses at {domain} can still sign in. But another organisation of this installation that proves the domain now takes it over.\n\nTo keep the domain, publish the TXT record {record} (Single sign-on shows its value) and click Verify: the proof then lasts as long as the record. A server administrator can also approve the domain again. If you no longer use it, remove it.\n\nYou receive this message as an administrator; you can switch alerts off in Options → E-mail."),
+        "pt-BR": ("Alerta: a aprovação de {domain} para o login único caducou",
+                  "Olá,\n\nA aprovação que permite a {domain} dar acesso ao portal de {operator} pelo login único foi dada em {at}, sem registro DNS, e caducou depois de {days} dias.\n\nQuem tem endereço em {domain} continua entrando. Mas outra organização desta instalação que comprovar o domínio passa a tê-lo.\n\nPara manter o domínio, publique o registro TXT {record} (o valor está em Login único) e clique em Verificar: a comprovação passa a valer enquanto o registro existir. Um administrador do servidor também pode aprovar o domínio de novo. Se não o usam mais, remova-o.\n\nVocê recebe esta mensagem como administrador; pode desligar os alertas em Opções → E-mail."),
+    },
     "forwarding-on": {
         "en-GB": ("Codes of prefix {prefix} are now sent to another resolver",
                   "Hello,\n\n"

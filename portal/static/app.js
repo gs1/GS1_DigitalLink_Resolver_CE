@@ -3934,8 +3934,10 @@ function ssoDomains(c, editable) {
     if (d.provedAt) head.append(el("small", "muted", formatWhen(d.provedAt) + (d.provedBy ? " · " + d.provedBy : "")));
     if (d.lapsedAt) head.append(el("span", "badge badge-error", t("domains.lapsedBadge")));
     row.append(head);
-    if (d.lapsedAt) row.append(el("p", "field-msg is-error sso-lapsed", t("sso.proofLapsed", { seen: formatWhen(d.seenAt || d.provedAt) })));
-    if ((d.proof !== "dns" && d.proof !== "admin" || d.lapsedAt) && d.txtValue) {
+    if (d.lapsedAt && d.proof === "dns") row.append(el("p", "field-msg is-error sso-lapsed", t("sso.proofLapsed", { seen: formatWhen(d.seenAt || d.provedAt) })));
+    else if (d.lapsedAt) row.append(el("p", "field-msg is-error sso-lapsed", t("sso.approvalLapsed", { at: formatWhen(d.provedAt) })));
+    if (d.lapsesAt) row.append(el("p", "field-msg sso-lapses", t("sso.approvalUntil", { date: formatWhen(d.lapsesAt) })));
+    if ((d.proof !== "dns" || d.lapsedAt) && d.txtValue) {
       const dl = el("dl", "domain-txt");
       dl.append(el("dt", "", t("domains.txtName")), el("dd", "code", d.txtName),
                 el("dt", "", t("domains.txtValue")), el("dd", "code", d.txtValue));

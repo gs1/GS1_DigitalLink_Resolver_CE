@@ -6,7 +6,8 @@ One configuration per organisation and one for the operator, in the collection "
     {"_id": "t-…" | "operator", "issuer": "https://login.example.com/tenant/v2.0", "clientId": "…",
      "clientSecret": <sealed> (never sent to a browser), "domains": ["acme.example"], "enabled": true, "passwordOff": false,
      "emailVerifiedOptional": false, "token": "<32 hex>",
-     "proofs": [{"domain": "acme.example", "how": "dns" | "admin" | "upgrade", "at", "by", "seenAt", "lapsedAt"}],
+     "proofs": [{"domain": "acme.example", "how": "dns" | "admin" | "upgrade", "at", "by", "seenAt", "checkedAt",
+                 "lapsedAt", "was"}],
      "updated", "updatedBy", "lastLogin", "lastError": {"at", "code", "detail"}}
 
 The client secret is sealed with the data key (sealed.py, Documentation/adr/0044-encrypted-backups-and-sealed-
@@ -16,10 +17,12 @@ secrets stored in clear by earlier versions and those sealed with an earlier key
 
 A listed domain signs people in only once proved (Documentation/adr/0025-sso-domain-proof-and-subject.md): a DNS TXT
 record "_gs1resolver.<domain>" holding "gs1resolver-sso=<token>", or a server administrator's approval; a domain is
-proved in one configuration at most. The daily housekeeping looks again at each DNS proof's record (recheck_proofs(),
-Documentation/adr/0035-domain-claims-and-lapsed-proofs.md): missing for domains.LAPSE, the proof has lapsed. A lapsed
+proved in one configuration at most. The daily housekeeping looks again at each proof's record (recheck_proofs(),
+Documentation/adr/0035-domain-claims-and-lapsed-proofs.md): a DNS proof missing for domains.LAPSE has lapsed; an
+approval or a proof of the upgrade becomes a DNS proof when the record is found ("was" keeps what it was), and lapses
+domains.APPROVAL after it was given otherwise (§2.7; "checkedAt" is when its record was last looked for). A lapsed
 proof still signs people in, but no longer keeps another configuration from proving the domain, which then takes it
-over.
+over; a server administrator's new approval, or the record, proves it again.
 
 start() turns an e-mail address into the provider's authorization address (the code flow with PKCE, state and nonce
 kept in the signed session cookie); finish() exchanges the code, verifies the ID token with the provider's keys and
@@ -99,6 +102,9 @@ def public(doc: dict) -> dict:
                               "provedBy": proofs[d].get("by") if d in proofs else None,
                               "seenAt": store.iso(proofs[d].get("seenAt")) if d in proofs else None,
                               "lapsedAt": store.iso(proofs[d].get("lapsedAt")) if d in proofs else None,
+                              "lapsesAt": store.iso(proofs[d]["at"] + domain_proof.APPROVAL)
+                              if d in proofs and proofs[d].get("how") in ("admin", "upgrade") and proofs[d].get("at")
+                              and not proofs[d].get("lapsedAt") else None,
                               "txtName": f"{domain_proof.TXT_NAME}.{d}", "txtValue": TXT_PREFIX + token if token else ""}
                              for d in doc.get("domains") or []],
             "enabled": bool(doc.get("enabled")), "passwordOff": bool(doc.get("passwordOff")),
@@ -240,25 +246,39 @@ def approve_domain(scope: str, domain, by: str) -> tuple[dict, list[str]]:
 
 
 def recheck_proofs(now=None) -> list[dict]:
-    """Daily housekeeping (ADR 0035): looks again at the TXT record of each DNS proof not seen for a day. Found, the
-    proof is seen now and no longer lapsed; missing for domains.LAPSE since it was last seen (or made), it lapses.
-    Approvals and proofs of the upgrade have no record to look at. Returns the proofs that lapsed in this run:
-    [{"tenant", "domain", "seen"}]."""
+    """Daily housekeeping (ADR 0035): looks again at the TXT record of each proof not looked at for a day. A DNS proof
+    found is seen now and no longer lapsed; missing for domains.LAPSE since it was last seen (or made), it lapses. A
+    server administrator's approval or a proof of the upgrade whose record is found becomes a DNS proof (§2.7); not
+    found, it lapses domains.APPROVAL after it was given. Returns the proofs that lapsed in this run:
+    [{"tenant", "domain", "how", "seen"}] (seen: when the record was last seen, or when the approval was given)."""
     now = now or store.now()
     lapsed = []
-    for doc in _col().find({"proofs.how": "dns"}):
+    for doc in _col().find({"proofs.0": {"$exists": True}}):
         proofs, changed = [], False
+        value = TXT_PREFIX + (doc.get("token") or "")
         for proof in doc.get("proofs") or []:
-            seen = proof.get("seenAt") or proof.get("at")
-            if proof.get("how") == "dns" and not (proof.get("seenAt") and now - proof["seenAt"] < domain_proof.RECHECK):
-                value = TXT_PREFIX + (doc.get("token") or "")
-                if value in domain_proof.txt_records(f"{domain_proof.TXT_NAME}.{proof['domain']}"):
-                    proof = {k: v for k, v in proof.items() if k != "lapsedAt"} | {"seenAt": now}
-                    changed = True
-                elif not proof.get("lapsedAt") and seen and now - seen >= domain_proof.LAPSE:
+            how = proof.get("how")
+            looked = proof.get("seenAt") if how == "dns" else proof.get("checkedAt")
+            if how not in ("dns", "admin", "upgrade") or (looked and now - looked < domain_proof.RECHECK):
+                proofs.append(proof)
+                continue
+            found = value in domain_proof.txt_records(f"{domain_proof.TXT_NAME}.{proof['domain']}")
+            changed = True
+            if found and how == "dns":
+                proof = {k: v for k, v in proof.items() if k != "lapsedAt"} | {"seenAt": now}
+            elif found:                         # the record is there: a DNS proof from now on
+                proof = {"domain": proof["domain"], "how": "dns", "at": now, "by": None, "seenAt": now, "was": how}
+            elif how == "dns":
+                seen = proof.get("seenAt") or proof.get("at")
+                if not proof.get("lapsedAt") and seen and now - seen >= domain_proof.LAPSE:
                     proof = {**proof, "lapsedAt": now}
-                    lapsed.append({"tenant": tenant_of(doc["_id"]), "domain": proof["domain"], "seen": seen})
-                    changed = True
+                    lapsed.append({"tenant": tenant_of(doc["_id"]), "domain": proof["domain"], "how": how, "seen": seen})
+            else:
+                proof = {**proof, "checkedAt": now}
+                if not proof.get("lapsedAt") and proof.get("at") and now - proof["at"] >= domain_proof.APPROVAL:
+                    proof["lapsedAt"] = now
+                    lapsed.append({"tenant": tenant_of(doc["_id"]), "domain": proof["domain"], "how": how,
+                                   "seen": proof["at"]})
             proofs.append(proof)
         if changed:
             _col().update_one({"_id": doc["_id"]}, {"$set": {"proofs": proofs}})

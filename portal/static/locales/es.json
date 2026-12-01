@@ -658,6 +658,8 @@
  "sso.proofUpgrade": "aceptado en la actualización, sin comprobación",
  "sso.proofNone": "pendiente de comprobación",
  "sso.proofLapsed": "El registro TXT se vio por última vez el {seen}. El dominio sigue dando acceso, pero otra configuración que lo compruebe pasa a tenerlo. Publique de nuevo el registro y pulse Verificar.",
+ "sso.approvalLapsed": "La aprobación del {at} ha caducado. El dominio sigue dando acceso, pero otra configuración que lo compruebe pasa a tenerlo. Publique el registro de abajo y pulse Verificar, o pida a un administrador del servidor que lo apruebe de nuevo.",
+ "sso.approvalUntil": "Aprobado hasta el {date}. Publicar el registro de abajo hace la comprobación duradera (por DNS).",
  "sso.emailVerifiedOptional": "El proveedor no envía email_verified",
  "sso.emailVerifiedOptionalHint": "Márquelo solo para proveedores que nunca lo envían (por ejemplo, Microsoft Entra ID). Un correo marcado como no verificado siempre se rechaza.",
  "users.ssoBound": "vinculado a la cuenta de la organización",

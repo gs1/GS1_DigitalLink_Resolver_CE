@@ -658,6 +658,8 @@
  "sso.proofUpgrade": "beim Update ohne Nachweis übernommen",
  "sso.proofNone": "Nachweis ausstehend",
  "sso.proofLapsed": "Der TXT-Eintrag wurde zuletzt am {seen} gesehen. Die Domain ermöglicht weiter die Anmeldung, aber eine andere Konfiguration, die sie nachweist, übernimmt sie. Veröffentlichen Sie den Eintrag erneut und klicken Sie auf Verifizieren.",
+ "sso.approvalLapsed": "Die Genehmigung vom {at} ist abgelaufen. Die Domain ermöglicht weiterhin die Anmeldung, aber eine andere Konfiguration, die sie nachweist, übernimmt sie. Veröffentlichen Sie den Eintrag unten und klicken Sie auf Verifizieren, oder bitten Sie einen Serveradministrator um eine erneute Genehmigung.",
+ "sso.approvalUntil": "Genehmigt bis {date}. Wenn Sie den Eintrag unten veröffentlichen, wird der Nachweis dauerhaft (per DNS).",
  "sso.emailVerifiedOptional": "Der Anbieter sendet kein email_verified",
  "sso.emailVerifiedOptionalHint": "Nur für Anbieter ankreuzen, die es nie senden (zum Beispiel Microsoft Entra ID). Eine als nicht verifiziert markierte E-Mail-Adresse wird immer abgelehnt.",
  "users.ssoBound": "an das Konto der Organisation gebunden",

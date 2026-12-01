@@ -658,6 +658,8 @@
  "sso.proofUpgrade": "업그레이드 시 증명 없이 수락됨",
  "sso.proofNone": "증명 대기 중",
  "sso.proofLapsed": "TXT 레코드를 마지막으로 확인한 시점: {seen}. 도메인은 계속 로그인에 사용되지만, 이 도메인을 증명한 다른 구성이 인수합니다. 레코드를 다시 게시하고 확인을 누르세요.",
+ "sso.approvalLapsed": "{at}의 승인이 만료되었습니다. 도메인으로 계속 로그인할 수 있지만, 이 도메인을 증명한 다른 구성이 인수합니다. 아래 레코드를 게시하고 확인을 누르거나, 서버 관리자에게 다시 승인해 달라고 요청하세요.",
+ "sso.approvalUntil": "{date}까지 승인됨. 아래 레코드를 게시하면 증명이 계속 유지됩니다(DNS 사용).",
  "sso.emailVerifiedOptional": "공급자가 email_verified를 보내지 않음",
  "sso.emailVerifiedOptionalHint": "이 정보를 전혀 보내지 않는 공급자(예: Microsoft Entra ID)에만 선택하세요. 확인되지 않은 것으로 표시된 이메일은 항상 거부됩니다.",
  "users.ssoBound": "조직 계정에 연결됨",

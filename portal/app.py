@@ -2999,11 +2999,19 @@ def recheck_domains() -> int:
     now = store.now()
     lapsed = [(d.get("tenant"), d["_id"], d.get("seenAt") or d.get("verifiedAt"), "")
               for d in domains.recheck_all(now)]
-    lapsed += [(p["tenant"], p["domain"], p["seen"], "sso ") for p in sso.recheck_proofs(now)]
+    lapsed += [(p["tenant"], p["domain"], p["seen"], "sso " if p["how"] == "dns" else "sso-approval ")
+               for p in sso.recheck_proofs(now)]
     for tenant, name, seen, kind in lapsed:
         seen_text = (store.iso(seen) or "-").replace("T", " ")[:16]
         with app.test_request_context():
             g.tenants = tenants.load()
+            if kind == "sso-approval ":         # an approval or a proof of the upgrade, given too long ago (§2.7)
+                log_event("domain-lapsed", tenant=tenant, actor_tenant=tenant, user="-",
+                          detail=f"sso {name} approval of {seen_text} lapsed after {domains.APPROVAL.days} days")
+                for user in monitor.recipients(tenant):
+                    notify.send(user, "alert-approval-lapsed", domain=name, record=f"{domains.TXT_NAME}.{name}",
+                                days=domains.APPROVAL.days, at=seen_text + " UTC")
+                continue
             log_event("domain-lapsed", tenant=tenant, actor_tenant=tenant, user="-",
                       detail=f"{kind}{name} record missing since {seen_text}")
             for user in monitor.recipients(tenant):

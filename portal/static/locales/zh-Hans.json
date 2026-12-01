@@ -658,6 +658,8 @@
  "sso.proofUpgrade": "升级时接受，未经证明",
  "sso.proofNone": "等待证明",
  "sso.proofLapsed": "最近一次看到该 TXT 记录是{seen}。该域名仍可用于登录，但其他配置证明该域名后即可接管。请重新发布该记录并点击“验证”。",
+ "sso.approvalLapsed": "{at} 的批准已失效。该域名仍可用于登录，但证明该域名的其他配置可以接管它。请发布下方的记录并点击“验证”，或请服务器管理员再次批准。",
+ "sso.approvalUntil": "批准有效期至 {date}。发布下方的记录可使证明长期有效（通过 DNS）。",
  "sso.emailVerifiedOptional": "身份提供商不发送 email_verified",
  "sso.emailVerifiedOptionalHint": "仅对从不发送该信息的身份提供商勾选（例如 Microsoft Entra ID）。标记为未验证的电子邮件始终会被拒绝。",
  "users.ssoBound": "已绑定组织账户",

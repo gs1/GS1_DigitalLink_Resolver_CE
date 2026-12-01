@@ -658,6 +658,8 @@
  "sso.proofUpgrade": "アップグレード時に証明なしで受け入れ",
  "sso.proofNone": "証明待ち",
  "sso.proofLapsed": "TXT レコードを最後に確認した日時：{seen}。ドメインは引き続きサインインに使えますが、このドメインを証明した別の構成が引き継ぎます。レコードを再度公開して「検証」をクリックしてください。",
+ "sso.approvalLapsed": "{at} の承認は失効しました。このドメインで引き続きサインインできますが、このドメインを証明した別の設定が引き継ぎます。下のレコードを公開して「検証」をクリックするか、サーバー管理者に再承認を依頼してください。",
+ "sso.approvalUntil": "{date} まで承認済みです。下のレコードを公開すると、証明が恒久的になります（DNS による）。",
  "sso.emailVerifiedOptional": "プロバイダーは email_verified を送信しない",
  "sso.emailVerifiedOptionalHint": "これを送信しないプロバイダー（例：Microsoft Entra ID）の場合にのみオンにしてください。未検証とされたメールアドレスは常に拒否されます。",
  "users.ssoBound": "組織のアカウントに紐付け済み",

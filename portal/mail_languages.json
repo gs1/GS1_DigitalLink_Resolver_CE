@@ -118,6 +118,10 @@
     "Alerta: falta el registro DNS que comprueba {domain}",
     "Hola:\n\nEl portal de {operator} no encuentra el registro TXT {record} desde hace {days} días: se vio por última vez el {seen}. El registro comprueba que ustedes controlan {domain}.\n\nSi {domain} es un dominio de sus códigos QR, sigue atendido, pero ya no se ofrece para nuevas etiquetas. Si da acceso con el inicio de sesión único, lo sigue dando. En ambos casos, otra organización de esta instalación que compruebe el dominio pasa a tenerlo.\n\nSi todavía usan el dominio, publiquen de nuevo el registro (su valor aparece en Dominios o en Inicio de sesión único) y pulsen Verificar. Si ya no lo usan, elimínenlo.\n\nRecibe este mensaje como administrador; puede desactivar las alertas en Opciones → Correo electrónico."
    ],
+   "alert-approval-lapsed": [
+    "Alerta: ha caducado la aprobación de {domain} para el inicio de sesión único",
+    "Hola:\n\nLa aprobación que permite a {domain} dar acceso al portal de {operator} con el inicio de sesión único se dio el {at}, sin registro DNS, y ha caducado tras {days} días.\n\nQuienes tienen una dirección en {domain} siguen entrando. Pero otra organización de esta instalación que compruebe el dominio pasa a tenerlo.\n\nPara conservar el dominio, publiquen el registro TXT {record} (su valor aparece en Inicio de sesión único) y pulsen Verificar: la comprobación vale mientras exista el registro. Un administrador del servidor también puede aprobar el dominio de nuevo. Si ya no lo usan, elimínenlo.\n\nRecibe este mensaje como administrador; puede desactivar las alertas en Opciones → Correo electrónico."
+   ],
    "forwarding-on": [
     "Los códigos del prefijo {prefix} se envían ahora a otro resolver",
     "Hola:\n\nDesde el {at}, el resolver de {operator} envía a {target} todo código cuyo Prefijo de Empresa GS1 empieza por {prefix}: un administrador del servidor definió esta regla de reenvío. Abarca estos prefijos de {organisation}: {prefixes}.\n\nLas solicitudes de esos códigos ya no llegan a los registros que ustedes mantienen en este portal; los registros en sí no han cambiado. Si no lo esperaban, contacten con el operador del portal. El cambio figura en su pista de auditoría.\n\nRecibe este mensaje como administrador; puede desactivar las alertas en Opciones → Correo electrónico."
@@ -254,6 +258,10 @@
    "alert-domain-lapsed": [
     "Alerte : l’enregistrement DNS qui prouve {domain} est introuvable",
     "Bonjour,\n\nLe portail de {operator} ne trouve plus l’enregistrement TXT {record} depuis {days} jours : il a été vu pour la dernière fois le {seen}. Cet enregistrement prouve que vous contrôlez {domain}.\n\nSi {domain} est un domaine de vos codes QR, il est toujours servi mais n’est plus proposé pour les nouvelles étiquettes. S’il donne accès par l’authentification unique, il le fait toujours. Dans les deux cas, une autre organisation de cette installation qui prouve le domaine le reprend.\n\nSi vous utilisez encore le domaine, publiez de nouveau l’enregistrement (sa valeur figure dans Domaines ou Authentification unique) et cliquez sur Vérifier. Sinon, supprimez-le.\n\nVous recevez ce message en tant qu’administrateur ; vous pouvez désactiver les alertes dans Options → E-mail."
+   ],
+   "alert-approval-lapsed": [
+    "Alerte : l’approbation de {domain} pour l’authentification unique est caduque",
+    "Bonjour,\n\nL’approbation qui permet à {domain} de donner accès au portail de {operator} par l’authentification unique a été donnée le {at}, sans enregistrement DNS, et est devenue caduque après {days} jours.\n\nLes personnes ayant une adresse sur {domain} peuvent toujours se connecter. Mais une autre organisation de cette installation qui prouve le domaine le reprend désormais.\n\nPour garder le domaine, publiez l’enregistrement TXT {record} (sa valeur figure dans Authentification unique) et cliquez sur Vérifier : la preuve vaut alors tant que l’enregistrement existe. Un administrateur du serveur peut aussi approuver de nouveau le domaine. Si vous ne l’utilisez plus, supprimez-le.\n\nVous recevez ce message en tant qu’administrateur ; vous pouvez désactiver les alertes dans Options → E-mail."
    ],
    "forwarding-on": [
     "Les codes du préfixe {prefix} sont désormais envoyés à un autre résolveur",
@@ -392,6 +400,10 @@
     "Warnung: Der DNS-Eintrag, der {domain} nachweist, fehlt",
     "Hallo,\n\nDas Portal von {operator} findet den TXT-Eintrag {record} seit {days} Tagen nicht mehr: Er wurde zuletzt am {seen} gesehen. Der Eintrag weist nach, dass Sie {domain} kontrollieren.\n\nIst {domain} eine Domain Ihrer QR-Codes, wird sie weiter bedient, aber nicht mehr für neue Etiketten angeboten. Ermöglicht sie die Anmeldung per Single Sign-on, tut sie das weiterhin. In beiden Fällen übernimmt eine andere Organisation dieser Installation, die die Domain nachweist, sie.\n\nWenn Sie die Domain noch nutzen, veröffentlichen Sie den Eintrag erneut (den Wert zeigen Domains oder Single Sign-on) und klicken Sie auf Verifizieren. Andernfalls entfernen Sie sie.\n\nSie erhalten diese Nachricht als Administrator; Sie können Warnungen unter Optionen → E-Mail ausschalten."
    ],
+   "alert-approval-lapsed": [
+    "Warnung: Die Genehmigung von {domain} für Single Sign-on ist abgelaufen",
+    "Hallo,\n\nDie Genehmigung, mit der {domain} die Anmeldung am Portal von {operator} per Single Sign-on ermöglicht, wurde am {at} ohne DNS-Eintrag erteilt und ist nach {days} Tagen abgelaufen.\n\nPersonen mit Adressen unter {domain} können sich weiterhin anmelden. Eine andere Organisation dieser Installation, die die Domain nachweist, übernimmt sie jetzt jedoch.\n\nUm die Domain zu behalten, veröffentlichen Sie den TXT-Eintrag {record} (den Wert zeigt Single Sign-on) und klicken Sie auf Verifizieren: Der Nachweis gilt dann, solange der Eintrag besteht. Ein Serveradministrator kann die Domain auch erneut genehmigen. Wenn Sie sie nicht mehr nutzen, entfernen Sie sie.\n\nSie erhalten diese Nachricht als Administrator; Sie können Warnungen unter Optionen → E-Mail ausschalten."
+   ],
    "forwarding-on": [
     "Codes des Präfixes {prefix} werden jetzt an einen anderen Resolver gesendet",
     "Hallo,\n\nSeit {at} sendet der Resolver von {operator} jeden Code, dessen GS1-Basisnummer mit {prefix} beginnt, an {target}: Ein Serveradministrator hat diese Weiterleitungsregel festgelegt. Sie umfasst diese Präfixe von {organisation}: {prefixes}.\n\nAnfragen zu diesen Codes erreichen die Einträge, die Sie in diesem Portal pflegen, nicht mehr; die Einträge selbst sind unverändert. Falls Sie das nicht erwartet haben, wenden Sie sich an den Betreiber des Portals. Die Änderung steht in Ihrem Aktivitätsprotokoll.\n\nSie erhalten diese Nachricht als Administrator; Sie können Warnungen unter Optionen → E-Mail ausschalten."
@@ -528,6 +540,10 @@
    "alert-domain-lapsed": [
     "Avviso: manca il record DNS che dimostra {domain}",
     "Buongiorno,\n\nIl portale di {operator} non trova il record TXT {record} da {days} giorni: è stato rilevato per l'ultima volta il {seen}. Il record dimostra che controllate {domain}.\n\nSe {domain} è un dominio dei vostri codici QR, è ancora servito ma non è più proposto per le nuove etichette. Se consente l'accesso con il single sign-on, continua a farlo. In entrambi i casi un'altra organizzazione di questa installazione che dimostra il dominio lo rileva.\n\nSe usate ancora il dominio, pubblicate di nuovo il record (il valore è in Domini o in Single sign-on) e fate clic su Verifica. Se non lo usate più, rimuovetelo.\n\nRiceve questo messaggio in qualità di amministratore; può disattivare gli avvisi in Opzioni → E-mail."
+   ],
+   "alert-approval-lapsed": [
+    "Avviso: l'approvazione di {domain} per il single sign-on è scaduta",
+    "Buongiorno,\n\nL'approvazione che consente a {domain} di dare accesso al portale di {operator} con il single sign-on è stata data il {at}, senza record DNS, ed è scaduta dopo {days} giorni.\n\nChi ha un indirizzo su {domain} può ancora accedere. Ma un'altra organizzazione di questa installazione che dimostra il dominio ora lo rileva.\n\nPer mantenere il dominio, pubblicate il record TXT {record} (il valore è in Single sign-on) e fate clic su Verifica: la prova vale finché il record esiste. Anche un amministratore del server può approvare di nuovo il dominio. Se non lo usate più, rimuovetelo.\n\nRiceve questo messaggio in qualità di amministratore; può disattivare gli avvisi in Opzioni → E-mail."
    ],
    "forwarding-on": [
     "I codici del prefisso {prefix} ora vengono inviati a un altro resolver",
@@ -666,6 +682,10 @@
     "Uyarı: {domain} alan adını kanıtlayan DNS kaydı bulunamıyor",
     "Merhaba,\n\n{operator} portalı {record} TXT kaydını {days} gündür bulamıyor: kayıt en son {seen} tarihinde görüldü. Bu kayıt, {domain} alan adını sizin kontrol ettiğinizi kanıtlar.\n\n{domain} QR kodlarınızın bir alan adıysa hâlâ hizmet veriyor, ancak artık yeni etiketler için sunulmuyor. Çoklu oturum açma ile giriş sağlıyorsa sağlamaya devam ediyor. Her iki durumda da bu kurulumda alan adını kanıtlayan başka bir kuruluş onu devralır.\n\nAlan adını hâlâ kullanıyorsanız kaydı yeniden yayımlayın (değeri Alan adları veya Çoklu oturum açma ekranında görünür) ve Doğrula'ya tıklayın. Artık kullanmıyorsanız kaldırın.\n\nBu iletiyi yönetici olarak alıyorsunuz; uyarıları Seçenekler → E-posta'dan kapatabilirsiniz."
    ],
+   "alert-approval-lapsed": [
+    "Uyarı: {domain} alan adının çoklu oturum açma onayının süresi doldu",
+    "Merhaba,\n\n{domain} alan adının {operator} portalına çoklu oturum açma ile giriş sağlamasına izin veren onay {at} tarihinde DNS kaydı olmadan verildi ve {days} gün sonra süresi doldu.\n\n{domain} adresine sahip kişiler hâlâ giriş yapabilir. Ancak bu kurulumda alan adını kanıtlayan başka bir kuruluş artık onu devralır.\n\nAlan adını korumak için {record} TXT kaydını yayımlayın (değeri Çoklu oturum açma ekranında görünür) ve Doğrula'ya tıklayın: kanıt, kayıt var oldukça geçerli olur. Bir sunucu yöneticisi de alan adını yeniden onaylayabilir. Artık kullanmıyorsanız kaldırın.\n\nBu iletiyi yönetici olarak alıyorsunuz; uyarıları Seçenekler → E-posta'dan kapatabilirsiniz."
+   ],
    "forwarding-on": [
     "{prefix} önekli kodlar artık başka bir çözümleyiciye gönderiliyor",
     "Merhaba,\n\n{at} itibarıyla {operator} çözümleyicisi, GS1 Firma Öneki {prefix} ile başlayan her kodu {target} adresine gönderiyor: bu yönlendirme kuralını bir sunucu yöneticisi tanımladı. Kural, {organisation} kuruluşunun şu öneklerini kapsıyor: {prefixes}.\n\nBu kodlara yönelik istekler artık bu portalda tuttuğunuz kayıtlara ulaşmıyor; kayıtların kendisi değişmedi. Bunu beklemiyorduysanız portalın işletmecisiyle iletişime geçin. Değişiklik denetim kaydınızda yer alıyor.\n\nBu iletiyi yönetici olarak alıyorsunuz; uyarıları Seçenekler → E-posta'dan kapatabilirsiniz."
@@ -802,6 +822,10 @@
    "alert-domain-lapsed": [
     "告警：证明 {domain} 的 DNS 记录已找不到",
     "您好：\n\n{operator}的门户已有{days}天找不到 TXT 记录 {record}：最近一次看到该记录是{seen}。该记录证明您控制着 {domain}。\n\n如果 {domain} 是您二维码的域名，它仍在提供服务，但不再用于新标签。如果它用于单点登录，则仍可登录。无论哪种情况，本安装中证明该域名的其他组织都可以接管它。\n\n如果您仍在使用该域名，请重新发布该记录（其值显示在“域名”或“单点登录”页面）并点击“验证”。如果不再使用，请将其删除。\n\n您以管理员身份收到此邮件；可以在“选项 → 电子邮件”中关闭告警。"
+   ],
+   "alert-approval-lapsed": [
+    "告警：{domain} 的单点登录批准已失效",
+    "您好：\n\n允许 {domain} 通过单点登录访问{operator}门户的批准于 {at} 在没有 DNS 记录的情况下给出，已在 {days} 天后失效。\n\n使用 {domain} 地址的人员仍可登录。但本安装中证明该域名的其他组织现在可以接管它。\n\n如需保留该域名，请发布 TXT 记录 {record}（其值显示在“单点登录”页面）并点击“验证”：只要该记录存在，证明就一直有效。服务器管理员也可以再次批准该域名。如果不再使用，请将其删除。\n\n您以管理员身份收到此邮件；可以在“选项 → 电子邮件”中关闭告警。"
    ],
    "forwarding-on": [
     "前缀 {prefix} 的代码现在被转发到另一个解析器",
@@ -940,6 +964,10 @@
     "アラート：{domain} を証明する DNS レコードが見つかりません",
     "こんにちは。\n\n{operator} のポータルは {days} 日間 TXT レコード {record} を見つけられていません。最後に確認した日時は {seen} です。このレコードは、{domain} を管理していることを証明するものです。\n\n{domain} が QR コードのドメインであれば、引き続き応答しますが、新しいラベルには提示されません。シングルサインオンに使われているなら、引き続きサインインできます。いずれの場合も、このドメインを証明したこのインストールの別の組織が引き継ぎます。\n\nドメインを引き続き使う場合は、レコードを再度公開し（値は「ドメイン」または「シングルサインオン」に表示されます）、「検証」をクリックしてください。使わない場合は削除してください。\n\nこのメッセージは管理者としてお送りしています。アラートは「オプション → メール」で無効にできます。"
    ],
+   "alert-approval-lapsed": [
+    "アラート：シングルサインオン用の {domain} の承認が失効しました",
+    "こんにちは。\n\n{domain} が {operator} のポータルにシングルサインオンでサインインできるようにする承認は、DNS レコードなしで {at} に付与され、{days} 日後に失効しました。\n\n{domain} のアドレスを持つ人は引き続きサインインできます。ただし、このドメインを証明したこのインストールの別の組織が、今後は引き継ぎます。\n\nドメインを維持するには、TXT レコード {record} を公開し（値は「シングルサインオン」に表示されます）、「検証」をクリックしてください。レコードがある限り証明は有効です。サーバー管理者がドメインを再承認することもできます。使わない場合は削除してください。\n\nこのメッセージは管理者としてお送りしています。アラートは「オプション → メール」で無効にできます。"
+   ],
    "forwarding-on": [
     "プレフィックス {prefix} のコードは他のリゾルバーに送られるようになりました",
     "こんにちは。\n\n{at} から、{operator} のリゾルバーは GS1事業者コードが {prefix} で始まるすべてのコードを {target} に送っています。この転送ルールはサーバー管理者が設定しました。ルールは {organisation} の次のプレフィックスを対象としています：{prefixes}。\n\nこれらのコードへのリクエストは、このポータルで管理しているレコードには届かなくなりました。レコード自体は変わっていません。想定外の場合は、ポータルの運営者にご連絡ください。この変更は監査証跡に記録されています。\n\nこのメッセージは管理者としてお送りしています。アラートは「オプション → メール」で無効にできます。"
@@ -1076,6 +1104,10 @@
    "alert-domain-lapsed": [
     "알림: {domain}을(를) 증명하는 DNS 레코드를 찾을 수 없습니다",
     "안녕하세요.\n\n{operator} 포털이 {days}일 동안 TXT 레코드 {record}을(를) 찾지 못했습니다. 마지막으로 확인한 시점은 {seen}입니다. 이 레코드는 귀하가 {domain}을(를) 관리하고 있음을 증명합니다.\n\n{domain}이(가) QR 코드의 도메인이라면 계속 응답하지만 새 라벨에는 더 이상 제공되지 않습니다. 싱글 사인온 로그인에 사용된다면 계속 로그인할 수 있습니다. 두 경우 모두 이 설치에서 도메인을 증명한 다른 조직이 도메인을 인수합니다.\n\n도메인을 계속 사용한다면 레코드를 다시 게시하고(값은 도메인 또는 싱글 사인온 화면에 표시됨) 확인을 누르세요. 더 이상 사용하지 않는다면 삭제하세요.\n\n관리자이시므로 이 메시지가 발송되었습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
+   ],
+   "alert-approval-lapsed": [
+    "알림: 싱글 사인온용 {domain} 승인이 만료되었습니다",
+    "안녕하세요.\n\n{domain}이(가) 싱글 사인온으로 {operator} 포털에 로그인할 수 있게 하는 승인은 DNS 레코드 없이 {at}에 부여되었으며 {days}일 후 만료되었습니다.\n\n{domain} 주소를 가진 사람은 계속 로그인할 수 있습니다. 하지만 이제 이 설치에서 도메인을 증명한 다른 조직이 도메인을 인수합니다.\n\n도메인을 유지하려면 TXT 레코드 {record}을(를) 게시하고(값은 싱글 사인온 화면에 표시됨) 확인을 누르세요. 레코드가 있는 동안 증명이 유지됩니다. 서버 관리자가 도메인을 다시 승인할 수도 있습니다. 더 이상 사용하지 않는다면 삭제하세요.\n\n관리자이시므로 이 메시지가 발송되었습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
    ],
    "forwarding-on": [
     "접두사 {prefix}의 코드가 이제 다른 리졸버로 전달됩니다",
@@ -1214,6 +1246,10 @@
     "अलर्ट: {domain} को प्रमाणित करने वाला DNS रिकॉर्ड नहीं मिल रहा",
     "नमस्ते,\n\n{operator} के पोर्टल को {days} दिनों से TXT रिकॉर्ड {record} नहीं मिल रहा: इसे पिछली बार {seen} को देखा गया था। यह रिकॉर्ड प्रमाणित करता है कि {domain} आपके नियंत्रण में है।\n\nयदि {domain} आपके QR कोड का डोमेन है, तो यह अभी भी सेवा देता है पर अब नए लेबलों के लिए उपलब्ध नहीं है। यदि यह सिंगल साइन-ऑन से साइन-इन कराता है, तो अब भी कराता है। दोनों ही स्थितियों में, इस इंस्टॉलेशन का कोई अन्य संगठन जो डोमेन प्रमाणित करे, उसे ले लेता है।\n\nयदि आप अभी भी डोमेन का उपयोग करते हैं, तो रिकॉर्ड फिर से प्रकाशित करें (उसका मान डोमेन या सिंगल साइन-ऑन में दिखता है) और सत्यापित करें पर क्लिक करें। यदि अब उपयोग नहीं करते, तो उसे हटा दें।\n\nआपको यह संदेश व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
    ],
+   "alert-approval-lapsed": [
+    "अलर्ट: सिंगल साइन-ऑन के लिए {domain} की स्वीकृति समाप्त हो गई",
+    "नमस्ते,\n\nवह स्वीकृति, जिससे {domain} सिंगल साइन-ऑन द्वारा {operator} के पोर्टल में साइन-इन कराता है, {at} को बिना DNS रिकॉर्ड के दी गई थी और {days} दिनों बाद समाप्त हो गई है।\n\n{domain} पते वाले लोग अब भी साइन इन कर सकते हैं। पर अब इस इंस्टॉलेशन का कोई अन्य संगठन जो डोमेन प्रमाणित करे, उसे ले लेता है।\n\nडोमेन रखने के लिए TXT रिकॉर्ड {record} प्रकाशित करें (उसका मान सिंगल साइन-ऑन में दिखता है) और सत्यापित करें पर क्लिक करें: तब प्रमाण तब तक मान्य रहता है जब तक रिकॉर्ड मौजूद है। कोई सर्वर व्यवस्थापक भी डोमेन को फिर से स्वीकृत कर सकता है। यदि अब उपयोग नहीं करते, तो उसे हटा दें।\n\nआपको यह संदेश व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
+   ],
    "forwarding-on": [
     "प्रीफ़िक्स {prefix} के कोड अब दूसरे रिज़ॉल्वर को भेजे जाते हैं",
     "नमस्ते,\n\n{at} से {operator} का रिज़ॉल्वर हर वह कोड {target} को भेजता है जिसका GS1 कंपनी प्रीफ़िक्स {prefix} से शुरू होता है: यह अग्रेषण नियम एक सर्वर व्यवस्थापक ने तय किया है। यह {organisation} के इन प्रीफ़िक्स को शामिल करता है: {prefixes}।\n\nइन कोड के अनुरोध अब उन रिकॉर्ड तक नहीं पहुँचते जिन्हें आप इस पोर्टल में रखते हैं; रिकॉर्ड स्वयं नहीं बदले हैं। यदि आपको इसकी अपेक्षा नहीं थी, तो पोर्टल के संचालक से संपर्क करें। यह बदलाव आपके ऑडिट ट्रेल में दर्ज है।\n\nआपको यह संदेश व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
@@ -1350,6 +1386,10 @@
    "alert-domain-lapsed": [
     "تنبيه: سجل DNS الذي يثبت {domain} غير موجود",
     "مرحبًا،\n\nلم تعثر بوابة {operator} على سجل TXT {record} منذ {days} أيام: شوهد آخر مرة في {seen}. يثبت هذا السجل أنك تتحكم في {domain}.\n\nإذا كان {domain} نطاقًا لرموز QR الخاصة بك، فلا يزال يُخدَم لكنه لم يعد متاحًا للملصقات الجديدة. وإذا كان يتيح تسجيل الدخول الموحّد، فلا يزال يتيحه. وفي الحالتين تتولاه أي مؤسسة أخرى في هذا التثبيت تثبت النطاق.\n\nإذا كنت لا تزال تستخدم النطاق، فانشر السجل من جديد (تظهر قيمته في النطاقات أو تسجيل الدخول الموحّد) وانقر تحقّق. وإذا لم تعد تستخدمه، فاحذفه.\n\nتتلقى هذه الرسالة بصفتك مسؤولًا؛ ويمكنك إيقاف التنبيهات في الخيارات ← البريد الإلكتروني."
+   ],
+   "alert-approval-lapsed": [
+    "تنبيه: انتهت صلاحية الموافقة على {domain} لتسجيل الدخول الموحّد",
+    "مرحبًا،\n\nمُنحت الموافقة التي تتيح لـ {domain} تسجيل الدخول إلى بوابة {operator} عبر تسجيل الدخول الموحّد في {at} دون سجل DNS، وانتهت صلاحيتها بعد {days} يومًا.\n\nلا يزال بإمكان من لديهم عناوين في {domain} تسجيل الدخول. لكن أي مؤسسة أخرى في هذا التثبيت تثبت النطاق تتولاه الآن.\n\nللاحتفاظ بالنطاق، انشر سجل TXT {record} (تظهر قيمته في تسجيل الدخول الموحّد) وانقر تحقّق: يبقى الإثبات صالحًا ما دام السجل موجودًا. ويمكن لمسؤول الخادم أيضًا الموافقة على النطاق من جديد. وإذا لم تعد تستخدمه، فاحذفه.\n\nتتلقى هذه الرسالة بصفتك مسؤولًا؛ ويمكنك إيقاف التنبيهات في الخيارات ← البريد الإلكتروني."
    ],
    "forwarding-on": [
     "رموز البادئة {prefix} تُرسَل الآن إلى محلِّل آخر",

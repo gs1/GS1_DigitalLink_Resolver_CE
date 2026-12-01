@@ -658,6 +658,8 @@
  "sso.proofUpgrade": "güncellemede kanıtsız kabul edildi",
  "sso.proofNone": "kanıt bekleniyor",
  "sso.proofLapsed": "TXT kaydı en son {seen} tarihinde görüldü. Alan adı hâlâ oturum açmaya izin veriyor, ancak onu kanıtlayan başka bir yapılandırma alan adını devralır. Kaydı yeniden yayımlayıp Doğrula'ya tıklayın.",
+ "sso.approvalLapsed": "{at} tarihli onayın süresi doldu. Alan adı hâlâ giriş sağlıyor, ancak onu kanıtlayan başka bir yapılandırma devralır. Aşağıdaki kaydı yayımlayıp Doğrula'ya tıklayın veya bir sunucu yöneticisinden yeniden onaylamasını isteyin.",
+ "sso.approvalUntil": "{date} tarihine kadar onaylı. Aşağıdaki kaydı yayımlamak kanıtı kalıcı yapar (DNS ile).",
  "sso.emailVerifiedOptional": "Sağlayıcı email_verified göndermiyor",
  "sso.emailVerifiedOptionalHint": "Yalnızca bunu hiç göndermeyen sağlayıcılar için işaretleyin (örneğin Microsoft Entra ID). Doğrulanmamış olarak işaretlenen bir e-posta her zaman reddedilir.",
  "users.ssoBound": "kuruluş hesabına bağlı",

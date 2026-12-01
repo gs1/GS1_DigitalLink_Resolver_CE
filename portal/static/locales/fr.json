@@ -658,6 +658,8 @@
  "sso.proofUpgrade": "accepté lors de la mise à jour, sans preuve",
  "sso.proofNone": "en attente de preuve",
  "sso.proofLapsed": "L’enregistrement TXT a été vu pour la dernière fois le {seen}. Le domaine donne toujours accès, mais une autre configuration qui le prouve le reprend. Publiez de nouveau l’enregistrement et cliquez sur Vérifier.",
+ "sso.approvalLapsed": "L’approbation du {at} est caduque. Le domaine donne toujours accès, mais une autre configuration qui le prouve le reprend. Publiez l’enregistrement ci-dessous et cliquez sur Vérifier, ou demandez à un administrateur du serveur de l’approuver de nouveau.",
+ "sso.approvalUntil": "Approuvé jusqu’au {date}. Publier l’enregistrement ci-dessous rend la preuve durable (par DNS).",
  "sso.emailVerifiedOptional": "Le fournisseur n’envoie pas email_verified",
  "sso.emailVerifiedOptionalHint": "À cocher seulement pour les fournisseurs qui ne l’envoient jamais (Microsoft Entra ID, par exemple). Une adresse e-mail marquée comme non vérifiée est toujours refusée.",
  "users.ssoBound": "lié au compte de l’organisation",

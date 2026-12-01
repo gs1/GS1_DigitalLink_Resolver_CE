@@ -658,6 +658,8 @@
  "sso.proofUpgrade": "accettato con l'aggiornamento, senza prova",
  "sso.proofNone": "in attesa di prova",
  "sso.proofLapsed": "Il record TXT è stato rilevato per l'ultima volta il {seen}. Il dominio consente ancora l'accesso, ma un'altra configurazione che lo dimostra lo rileva. Pubblica di nuovo il record e fai clic su Verifica.",
+ "sso.approvalLapsed": "L'approvazione del {at} è scaduta. Il dominio consente ancora l'accesso, ma un'altra configurazione che lo dimostra lo rileva. Pubblicate il record qui sotto e fate clic su Verifica, oppure chiedete a un amministratore del server di approvarlo di nuovo.",
+ "sso.approvalUntil": "Approvato fino al {date}. Pubblicare il record qui sotto rende la prova duratura (tramite DNS).",
  "sso.emailVerifiedOptional": "Il provider non invia email_verified",
  "sso.emailVerifiedOptionalHint": "Selezionalo solo per i provider che non lo inviano mai (ad esempio Microsoft Entra ID). Un indirizzo e-mail indicato come non verificato viene sempre rifiutato.",
  "users.ssoBound": "collegato all'account dell'organizzazione",
