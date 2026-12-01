@@ -2169,3 +2169,10 @@ showed the operator's home page, with its name and links, under a name the organ
 organisation's site includes now sends `/` and `/home/…` to the installation's own name, as it already did for the
 portal. A page of the organisation's own at the root, or a setting for where the root leads, was left as a candidate
 for later: a new screen in twelve languages for little use. 6 mutations, all caught.
+
+## Session 81 — release 3.3.0
+
+The changelog's unreleased section, sessions 70 to 80, became **3.3.0** (1 December), the residuals' release: a lead
+paragraph says what an update asks of operators (rebuilding the images without the cache, running the installer again,
+the report of records outside the rules) and what an integrator may notice. The assessment record's *Release* column
+gives 3.3.0 for every residual it had marked unreleased, and its count of checks follows the inventory.

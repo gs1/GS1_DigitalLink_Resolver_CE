@@ -1,6 +1,28 @@
 # Changelog
 
-## Unreleased (branch gs1br/develop)
+## 3.3.0 — 1 December 2026
+
+The residuals' release: everything below down to 3.2.1, from the operator's report of records outside the rules
+(session 70) to the home page off an organisation's own domain (session 80). The findings of the security and
+resilience assessment were fixed in 3.2.0; this release carries the hardening their fixes had left as residuals (the
+*Release* column of the [assessment record](../security-assessment.md)). A minor release of v3, like 3.2.0: the same
+architecture and services, an installation of 3.2.x upgraded in place, no stored data to migrate and no setting that
+must be added to `.env` (the new ones are optional; `.env.example` shows them). Each entry below says what operators
+must do.
+
+To update an installation: `git pull`; `docker compose build --pull --no-cache` and `docker compose up -d` (the
+images take Debian's security updates, session 72); then `sudo scripts/install.sh` again, which keeps your settings
+and site and writes the host nginx's request limits (session 75), turns off the access log of its sites (session 79)
+and installs the daily trimming of the containers' output (session 80). Keep a copy of `/etc/resolver-backup.key` off
+the server (session 79). Then run *Records outside the rules* once on the *Organisations* screen and hand each
+organisation its rows (session 70).
+
+Changes an integrator may notice, all compatible with requests sent before: the tenant API gives a record's version as
+an `ETag` and honours `If-Match` and `If-None-Match: *` (412 `record.changed`); the official data entry API accepts
+the same headers and a `removeLinks` list in `PUT`, and answers a malformed body with 400 naming the field instead of
+500. The portal's pages now answer on the installation's own name only (another name of the server is redirected to
+it; the tenant API answers on every name), and the root of an organisation's domain leads to the installation's home
+page.
 
 ### The home page off an organisation's own domain (session 80)
 - **Changed: the root of an organisation's domain leads to the installation's home page**
