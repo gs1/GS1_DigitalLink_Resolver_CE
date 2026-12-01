@@ -2134,3 +2134,12 @@ history; the resolver already answered the domain's codes without a stem. Refusi
 changed the stem, and an e-mail in twelve languages, were weighed and not taken for what is most likely no domain at
 all. A mutation of the guard against a stem changed meanwhile first survived; a check with a stale read now catches
 it. 7 mutations, all caught.
+
+Then U-002's residual (1) (`5297c47`; [ADR 0047](adr/0047-toolkit-processes.md) §2.7): a compressed GS1 Digital Link
+was decompressed by a Node.js process started for that request, about 30 ms of CPU for each start-up, so a flood of
+made-up segments, two processes at a time, kept real compressed links waiting. The toolkit now runs in processes kept
+between requests, which load it once and answer one request at a time over their input and output: about 0.1 ms each
+in the development environment. A Python port of the decompression, the other way to remove the start-up, was
+weighed and not taken: the toolkit's 8,000 lines and tables would have had nothing to be checked against but the
+toolkit itself. Writing it found that a process that has ended is best replaced before the request rather than
+answered with 503, as the first version of a check expected. 10 mutations, all caught.

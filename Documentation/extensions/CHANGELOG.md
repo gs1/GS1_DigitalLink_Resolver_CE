@@ -2,6 +2,18 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### Compressed GS1 Digital Links without a Node.js start-up per scan (session 80)
+- **Changed: the resolver keeps its GS1 Digital Link Toolkit processes running**
+  ([ADR 0047](../adr/0047-toolkit-processes.md) §2.7, residual of finding U-002; code `5297c47`): a compressed GS1
+  Digital Link (one path segment such as `/ARFKk4XBoA`) and `?compress=true` were each answered by a new Node.js
+  process, about 30 to 40 ms of CPU for its start-up. Up to two processes per server process now start once and
+  answer every request, in about a tenth of a millisecond each. The answers are the same; the limits too (a request
+  waits at most 1 second for a free process, a process that does not answer in 3 seconds is replaced, *503 try again*
+  meanwhile). A flood of made-up compressed links can no longer keep real ones waiting except at thousands of requests
+  a second.
+- **Operators:** `git pull` and `docker compose up -d --build` (the resolver). `ps` in a resolver container now shows
+  up to two `node … toolkit-server.js` processes per server process, all the time.
+
 ### A domain's stem that could never resolve is removed (session 80)
 - **Changed: the portal removes a domain's path stem saved before 3.2.0 refused it**
   ([ADR 0045](../adr/0045-organisation-domains-resolver-only.md) §2.7, residual of finding F-027; code `bd74c17`): a stem
