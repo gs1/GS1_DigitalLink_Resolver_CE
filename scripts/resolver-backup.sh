@@ -44,11 +44,13 @@ BACKUP_RECIPIENTS="$(setting BACKUP_RECIPIENTS)"
 
 # The result of each run, for the portal's monitoring (Documentation/adr/0008-monitoring-and-alerts.md): written as the
 # setting "backup.last" of the portal's database with mongosh inside the database container (the credentials stay in
-# the container). A failure to write it never fails the backup.   record <1|0> <file> <size> <error>
+# the container). A failure to write it never fails the backup.   record <1|0> <file> <size> <error> [<1|0 encrypted>]
+# The record says whether the archives were encrypted (ADR 0044 §2.5): the portal alerts on a backup written in clear.
 record() {
   local db
   db="$(sed -n "s/^PORTAL_DB_NAME=['\"]\{0,1\}\([^'\"]*\)['\"]\{0,1\}$/\1/p" .env.example .env 2>/dev/null | tail -1 || true)"
   docker compose exec -T -e BACKUP_OK="$1" -e BACKUP_FILE="$2" -e BACKUP_SIZE="$3" -e BACKUP_ERROR="$4" \
+    -e BACKUP_ENCRYPTED="${5:-}" \
     -e BACKUP_DB="${db:-resolver_portal}" database-service sh -c \
     'mongosh -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --quiet "$BACKUP_DB" --eval "
       const ok = process.env.BACKUP_OK === \"1\"; const now = new Date();
@@ -56,7 +58,8 @@ record() {
       const lastOk = ok ? now : (before && before.value && before.value.lastOk) || null;
       db.settings.replaceOne({_id: \"backup.last\"}, {_id: \"backup.last\", value: {at: now, ok: ok,
         file: process.env.BACKUP_FILE || null, size: process.env.BACKUP_SIZE || null,
-        error: process.env.BACKUP_ERROR || null, lastOk: lastOk}}, {upsert: true});"' >/dev/null 2>&1 \
+        error: process.env.BACKUP_ERROR || null, lastOk: lastOk,
+        encrypted: {\"1\": true, \"0\": false}[process.env.BACKUP_ENCRYPTED] ?? null}}, {upsert: true});"' >/dev/null 2>&1 \
     || echo "$(date -Is) WARNING: the result was not recorded for the portal's monitoring"
 }
 
@@ -125,4 +128,8 @@ if [ -n "$BACKUP_COPY_TO" ]; then
   echo "$(date -Is) copied to $BACKUP_COPY_TO"
 fi
 echo "$(date -Is) OK $DB_ARCHIVE $SIZE $PORTAL_ARCHIVE"
-record 1 "$DB_ARCHIVE" "$SIZE" ""
+if [ -n "$SUFFIX" ]; then
+  record 1 "$DB_ARCHIVE" "$SIZE" "" 1
+else
+  record 1 "$DB_ARCHIVE" "$SIZE" "the archives are written unencrypted (BACKUP_ENCRYPTION=off)" 0
+fi

@@ -268,6 +268,32 @@ job = MAIL.find_one({"template": "alert-backup-failed"})
 check("a failed run is an alert at once, the error in the message", state("backup") == "alert" and job
       and "the database dump failed" in job["text"], job and job["text"][:300])
 
+# a backup written in clear (ADR 0044 §2.5): an alert with the script's reason; encrypted again: resolved
+store.set_setting("backup.last", {"at": T + timedelta(minutes=27), "ok": True, "lastOk": T + timedelta(minutes=27),
+                                  "encrypted": True})
+monitor._run(T + timedelta(minutes=28))
+clear()
+store.set_setting("backup.last", {"at": T + timedelta(minutes=30), "ok": True, "file": "/var/backups/r3.archive.gz",
+                                  "size": "4.1M", "lastOk": T + timedelta(minutes=30), "encrypted": False,
+                                  "error": "the archives are written unencrypted (BACKUP_ENCRYPTION=off)"})
+monitor._run(T + timedelta(minutes=35))
+job = MAIL.find_one({"template": "alert-backup-failed"})
+detail = ALERTS.find_one({"_id": "backup"})["detail"]
+check("a good backup written unencrypted: alert (unencrypted), the reason in the message",
+      state("backup") == "alert" and detail["reason"] == "unencrypted" and detail["encrypted"] is False and job
+      and "BACKUP_ENCRYPTION=off" in job["text"], (detail, job and job["text"][:300]))
+store.set_setting("backup.last", {"at": T + timedelta(minutes=40), "ok": True, "file": "/var/backups/r4.archive.gz.age",
+                                  "size": "4.1M", "lastOk": T + timedelta(minutes=40), "encrypted": True})
+monitor._run(T + timedelta(minutes=45))
+check("…encrypted again: resolved, a message", state("backup") == "ok" and sent()[-1] == ("root", "alert-backup-ok"),
+      sent())
+store.set_setting("backup.last", {"at": T + timedelta(minutes=50), "ok": True, "lastOk": T + timedelta(minutes=50)})
+monitor._run(T + timedelta(minutes=55))
+check("a record without the field (a script from before): not judged, ok", state("backup") == "ok"
+      and ALERTS.find_one({"_id": "backup"})["detail"]["encrypted"] is None)
+store.set_setting("backup.last", {"at": T + timedelta(minutes=60), "ok": False, "error": "the database dump failed"})
+monitor._run(T + timedelta(minutes=65))
+
 # ================================================================== the certificate
 clear()
 os.environ["PORTAL_MONITOR_TLS_HOST"] = "id.example.org"

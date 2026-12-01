@@ -111,6 +111,18 @@ def backup_checks() -> None:
         syntax = subprocess.run([node, "--check", str(js)], capture_output=True, text=True)
         check(syntax.returncode == 0 and "backup.last" in script_js, "backup: the record's mongosh script is valid JavaScript",
               syntax.stderr[-300:])
+        # run with a stand-in db: the field "encrypted" from BACKUP_ENCRYPTED (ADR 0044 §2.3)
+        seen = {}
+        for given in ("1", "0", ""):
+            runner = js.parent / "record-run.js"
+            runner.write_text("let written = null;\nconst db = {settings: {findOne() { return null; }, "
+                              "replaceOne(q, doc) { written = doc; }}};\n" + script_js
+                              + "\nconsole.log(JSON.stringify(written.value.encrypted));\n")
+            out = subprocess.run([node, str(runner)], capture_output=True, text=True,
+                                 env={**os.environ, "BACKUP_OK": "1", "BACKUP_ENCRYPTED": given})
+            seen[given] = out.stdout.strip()
+        check(seen == {"1": "true", "0": "false", "": "null"},
+              "backup: the record's field encrypted is true, false, or null when the script gives none", seen)
     else:
         check(bool(script_js), "backup: the record's mongosh script is found", text[-300:])
     for outcome, docker in (("fails", 'echo "error parsing command line options" >&2; exit 2'),
@@ -151,6 +163,8 @@ def backup_checks() -> None:
             noted = recorded.read_text() if recorded.exists() else ""
             check("BACKUP_OK=1" in noted and f"BACKUP_FILE={backups / archives[0]}" in noted if archives else False,
                   "backup: a good run is recorded with its file", noted[:300])
+            check("BACKUP_ENCRYPTED=1" in noted and "BACKUP_ERROR= " in noted + " ",
+                  "backup: a good run's record says its archives are encrypted (ADR 0044 §2.5)", noted[:400])
         shutil.rmtree(work, ignore_errors=True)
 
 
@@ -249,12 +263,18 @@ def backup_encryption_checks() -> None:
     (work / ".env").unlink()
     # BACKUP_ENCRYPTION=off: the former archives, with a warning
     shutil.rmtree(work / "backups")
+    (work / "recorded").unlink(missing_ok=True)
     off = run_backup(work, bin_dir, BACKUP_ENCRYPTION="off")
     left = files(work)
     check(off.returncode == 0 and "WARNING: BACKUP_ENCRYPTION=off" in off.stdout and not key.exists()
           and any(n.endswith(".archive.gz") for n in left) and not any(n.endswith(".age") for n in left)
           and (work / "backups" / [n for n in left if n.endswith(".archive.gz")][0]).read_text() == "ARCHIVE-BYTES",
           "backup encryption: BACKUP_ENCRYPTION=off writes them unencrypted and warns", (off.stdout[-200:], left))
+    noted = (work / "recorded").read_text() if (work / "recorded").exists() else ""
+    check("BACKUP_OK=1" in noted and "BACKUP_ENCRYPTED=0" in noted
+          and "BACKUP_ERROR=the archives are written unencrypted (BACKUP_ENCRYPTION=off)" in noted,
+          "backup encryption: a run with BACKUP_ENCRYPTION=off is recorded as unencrypted, for the portal's alert "
+          "(ADR 0044 §2.5)", noted[:400])
     wrong = run_backup(work, bin_dir, BACKUP_ENCRYPTION="gpg")
     check(wrong.returncode == 1 and "BACKUP_ENCRYPTION must be age or off" in wrong.stdout,
           "backup encryption: another BACKUP_ENCRYPTION is refused", wrong.stdout[-200:])
@@ -418,7 +438,8 @@ def rehearsal_checks() -> None:
     for case, restored, restore_exit in (("good", restored_ok, 0), ("no users", "resolver_ce.gs1resolver 120", 0),
                                          ("restore fails", restored_ok, 1), ("no archive", restored_ok, 0),
                                          ("encrypted", restored_ok, 0), ("encrypted, no key", restored_ok, 0),
-                                         ("encrypted, another key", restored_ok, 0)):
+                                         ("encrypted, another key", restored_ok, 0),
+                                         ("encrypted, former key", restored_ok, 0)):
         work = Path(tempfile.mkdtemp(prefix="rehearsal-test-"))
         bin_dir, backups, calls, given = work / "bin", work / "backups", work / "calls", work / "stdin"
         bin_dir.mkdir()
@@ -445,10 +466,14 @@ esac
                                input=b"NEWEST-ENCRYPTED", capture_output=True)
             else:
                 (backups / "resolver-2026-10-14_0230.archive.gz").write_text("NEWEST-ARCHIVE")
+        if case == "encrypted, former key":     # rotated since (ADR 0044 §2.5): the archive's key in <file>.previous
+            shutil.copy(other, work / "current.key")
+            (work / "current.key.previous").write_text("# former backup key\n" + key.read_text())
         env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "RESOLVER_DIR": str(work),
                "BACKUP_DIR": str(backups), "REHEARSAL_WAIT_SECONDS": "4",
                "BACKUP_KEY_FILE": str({"encrypted, no key": work / "absent.key",
-                                       "encrypted, another key": other}.get(case, key))}
+                                       "encrypted, another key": other,
+                                       "encrypted, former key": work / "current.key"}.get(case, key))}
         run = subprocess.run(["bash", str(script)], capture_output=True, text=True, timeout=60, env=env)
         log = calls.read_text() if calls.exists() else ""
         if case == "good":
@@ -476,6 +501,10 @@ esac
             check(run.returncode == 0 and "OK: the archive restores" in run.stdout and ", encrypted)" in run.stdout
                   and given.exists() and given.read_bytes() == b"NEWEST-ENCRYPTED",
                   "rehearsal: the newest archive, encrypted, decrypted with BACKUP_KEY_FILE on its way to mongorestore",
+                  (run.returncode, run.stdout[-300:]))
+        elif case == "encrypted, former key":
+            check(run.returncode == 0 and given.exists() and given.read_bytes() == b"NEWEST-ENCRYPTED",
+                  "rehearsal: an archive encrypted to a key rotated since decrypts with BACKUP_KEY_FILE.previous",
                   (run.returncode, run.stdout[-300:]))
         elif case == "encrypted, no key":
             check(run.returncode == 1 and f"the backup key {work / 'absent.key'} is not here" in run.stdout
@@ -555,18 +584,44 @@ case "$*" in
 esac
 """)
         (bin_dir / "docker").chmod(0o755)
+        key = work / "keys" / "resolver-backup.key"
+        path = f"{bin_dir}:{os.environ['PATH']}"
+        if case == "key kept":
+            key.parent.mkdir()
+            subprocess.run(["age-keygen", "-o", str(key)], capture_output=True)
+        if case == "no age":
+            # every tool but age and age-keygen; apt-get cannot install it
+            lean = work / "lean"
+            lean.mkdir()
+            for folder in os.environ["PATH"].split(":"):
+                for tool in Path(folder).glob("*") if Path(folder).is_dir() else []:
+                    if tool.name not in ("age", "age-keygen") and not (lean / tool.name).exists():
+                        (lean / tool.name).symlink_to(tool)
+            (bin_dir / "apt-get").write_text(f"#!/bin/bash\necho \"apt-get $*\" >> {calls}\nexit 100\n")
+            (bin_dir / "apt-get").chmod(0o755)
+            path = f"{bin_dir}:{lean}"
         run = subprocess.run(["bash", str(script), *args], cwd=official, capture_output=True, text=True, timeout=120,
-                             env={**git_env, "PATH": f"{bin_dir}:{os.environ['PATH']}", "BACKUP_DIR": str(backups),
+                             env={**git_env, "PATH": path, "BACKUP_DIR": str(backups), "BACKUP_KEY_FILE": str(key),
                                   "UPGRADE_REPOSITORY": str(expansion), "UPGRADE_LOG": str(work / "upgrade.log")})
         branch = git(official, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
         return run, work, official, branch, (calls.read_text() if calls.exists() else ""), backups
 
     run, work, official, branch, calls, backups = upgrade("good")
-    archives = list(backups.glob("pre-upgrade-*.archive.gz")) if backups.exists() else []
+    archives = list(backups.glob("pre-upgrade-*.archive.gz.age")) if backups.exists() else []
+    key = work / "keys" / "resolver-backup.key"
     check(run.returncode == 0 and "Upgrade done" in run.stdout, "upgrade: an official installation is upgraded",
           (run.returncode, run.stdout[-600:]))
-    check(len(archives) == 1 and archives[0].read_text() == "DUMP-ARCHIVE\n" and archives[0].stat().st_mode & 0o777 == 0o600,
-          "upgrade: a full backup first (mongodump, gzip), readable by its owner only", archives)
+    check(len(archives) == 1 and archives[0].stat().st_mode & 0o777 == 0o600 and key.exists()
+          and decrypt(archives[0], key) == b"DUMP-ARCHIVE\n" and b"DUMP-ARCHIVE" not in archives[0].read_bytes()
+          and not list(backups.glob("*.archive.gz")),
+          "upgrade: a full backup first (mongodump, gzip), encrypted with age to the backup key (ADR 0044 §2.5), readable "
+          "by its owner only", archives)
+    check(key.stat().st_mode & 0o777 == 0o600 and f"NOTICE: a backup key was created in {key}" in run.stdout
+          and "off this server" in run.stdout,
+          "upgrade: the backup key made (mode 600) when there is none, with the advice to keep a copy off the server",
+          run.stdout[-800:])
+    check(f"age -d -i {key} {archives[0]} | docker compose exec -T database-service" in run.stdout if archives else False,
+          "upgrade: the way back decrypts the backup with the key on its way to mongorestore", run.stdout[-800:])
     lines = calls.splitlines()
     order = [next((i for i, l in enumerate(lines) if key in l), -1) for key in ("mongodump", "compose down", "install")]
     check(order[0] >= 0 and order == sorted(order) and "compose down --remove-orphans" in calls and " -v" not in calls,
@@ -589,6 +644,23 @@ esac
           "upgrade: --check only checks and counts", (run.returncode, run.stdout[-300:], calls))
     shutil.rmtree(work, ignore_errors=True)
 
+    run, work, official, branch, calls, backups = upgrade("key kept")
+    key = work / "keys" / "resolver-backup.key"
+    archives = list(backups.glob("pre-upgrade-*.archive.gz.age")) if backups.exists() else []
+    check(run.returncode == 0 and "NOTICE" not in run.stdout and len(archives) == 1
+          and decrypt(archives[0], key) == b"DUMP-ARCHIVE\n",
+          "upgrade: a backup key already there is used and kept (the installer and the daily backups share it)",
+          run.stdout[-300:])
+    shutil.rmtree(work, ignore_errors=True)
+
+    run, work, official, branch, calls, backups = upgrade("no age")
+    check(run.returncode == 1 and "age could not be installed" in run.stdout and "apt-get install -y age" in calls
+          and branch == "main" and "compose down" not in calls and "mongodump" not in calls
+          and not (backups.exists() and list(backups.iterdir())),
+          "upgrade: age missing and not installable: refused before the backup, nothing changed",
+          (run.returncode, run.stdout[-300:], calls[-300:]))
+    shutil.rmtree(work, ignore_errors=True)
+
     run, work, official, branch, calls, backups = upgrade("own env")
     env = (official / ".env").read_text()
     check(run.returncode == 0 and env.count("MONGO_INITDB_ROOT_PASSWORD=") == 1 and "S3cret-pass" in env
@@ -598,10 +670,10 @@ esac
 
     for case, message in (("already", "already runs the GS1 Digital Link Resolver Suite"), ("changed", "commit or put them aside"),
                           ("stopped", "database service is not running"), ("refused", "did not accept the credentials"),
-                          ("dump fails", "mongodump failed")):
+                          ("dump fails", "mongodump or age failed")):
         run, work, official, branch, calls, backups = upgrade(case)
         check(run.returncode == 1 and message in run.stdout and branch == "main" and "compose down" not in calls
-              and not list(backups.glob("*.gz") if backups.exists() else []),
+              and not list(backups.glob("*.gz*") if backups.exists() else []),
               f"upgrade: {case}: refused, nothing changed", (run.returncode, run.stdout[-300:], calls))
         shutil.rmtree(work, ignore_errors=True)
 
@@ -626,7 +698,7 @@ def rotation_checks() -> None:
                 f"PORTAL_DB_PASSWORD='{old['PORTAL_DB_PASSWORD']}'\nFQDN='id.example.org'\n"
                 f"RESOLVER_DB_PASSWORD='{old['RESOLVER_DB_PASSWORD']}'\nDATA_ENTRY_DB_PASSWORD='{old['DATA_ENTRY_DB_PASSWORD']}'\n")
 
-    def rotate(args, database_accepts=True):
+    def rotate(args, database_accepts=True, key_file=None):
         work = Path(tempfile.mkdtemp(prefix="rotate-test-"))
         bin_dir, calls, stdin = work / "bin", work / "calls", work / "stdin"
         bin_dir.mkdir()
@@ -640,8 +712,11 @@ esac
         (bin_dir / "docker").chmod(0o755)
         (work / ".env").write_text(env_text)
         (work / ".env").chmod(0o600)
-        run = subprocess.run(["bash", str(script), *args], capture_output=True, text=True, timeout=60,
-                             env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "RESOLVER_DIR": str(work)})
+        env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "RESOLVER_DIR": str(work)}
+        env.pop("BACKUP_KEY_FILE", None)
+        if key_file:
+            env["BACKUP_KEY_FILE"] = str(key_file)
+        run = subprocess.run(["bash", str(script), *args], capture_output=True, text=True, timeout=60, env=env)
         new = dict(line.split("=", 1) for line in (work / ".env").read_text().splitlines() if "=" in line)
         new = {k: v.strip("'") for k, v in new.items()}
         backups = list(work.glob(".env.bak-*"))
@@ -702,6 +777,52 @@ esac
           run.stdout[-300:])
     shutil.rmtree(work, ignore_errors=True)
     env_text = env_text_all
+    # the backup key (ADR 0044 §2.5): only when named, a new identity, the former one kept in <file>.previous
+    keys = Path(tempfile.mkdtemp(prefix="rotate-key-test-"))
+    key = keys / "resolver-backup.key"
+    subprocess.run(["age-keygen", "-o", str(key)], capture_output=True)
+    key.chmod(0o600)
+    former = key.read_text()
+    former_public = subprocess.run(["age-keygen", "-y", str(key)], capture_output=True, text=True).stdout.strip()
+    sealed = keys / "older.archive.gz.age"
+    subprocess.run(["age", "-r", former_public, "-o", str(sealed)], input=b"OLDER-ARCHIVE", capture_output=True)
+    run, new, backups, calls, given, work = rotate([], key_file=key)
+    check(run.returncode == 0 and key.read_text() == former and not Path(f"{key}.previous").exists(),
+          "rotation: the backup key is not rotated unless named", run.stdout[-200:])
+    shutil.rmtree(work, ignore_errors=True)
+    run, new, backups, calls, given, work = rotate(["backup-key"], key_file=key)
+    previous = Path(f"{key}.previous")
+    public = subprocess.run(["age-keygen", "-y", str(key)], capture_output=True, text=True).stdout.strip()
+    printed = run.stdout + run.stderr
+    check(run.returncode == 0 and key.read_text() != former and public.startswith("age1") and public != former_public
+          and oct(key.stat().st_mode & 0o777) == "0o600" and previous.exists()
+          and oct(previous.stat().st_mode & 0o777) == "0o600" and former in previous.read_text()
+          and new["SESSION_TOKEN"] == old["SESSION_TOKEN"],
+          "rotation: backup-key gives a new key in the same file (mode 600) and appends the former to <file>.previous "
+          "(mode 600), nothing else rotated", (run.returncode, run.stdout[-300:]))
+    check("compose up -d" not in calls and "No service needed recreating" in run.stdout
+          and f"copy the new backup key {key} off this server now" in run.stdout and public in run.stdout
+          and "AGE-SECRET-KEY" not in printed,
+          "rotation: backup-key recreates no service, says to copy the new key off the server, prints the public key "
+          "only", printed[-500:])
+    reopened = subprocess.run(["age", "-d", "-i", str(key), "-i", str(previous), str(sealed)], capture_output=True)
+    check(reopened.stdout == b"OLDER-ARCHIVE"
+          and subprocess.run(["age", "-d", "-i", str(key), str(sealed)], capture_output=True).returncode != 0,
+          "rotation: an archive encrypted before opens with the key file and <file>.previous, not with the new key alone")
+    shutil.rmtree(work, ignore_errors=True)
+    previous.chmod(0o644)     # copied back by hand with another mode
+    run, new, backups, calls, given, work = rotate(["backup-key"], key_file=key)
+    check(run.returncode == 0 and previous.read_text().count("AGE-SECRET-KEY") == 2
+          and oct(previous.stat().st_mode & 0o777) == "0o600",
+          "rotation: a second rotation keeps both former keys in <file>.previous, made mode 600 again",
+          (previous.read_text().count("AGE"), oct(previous.stat().st_mode)))
+    shutil.rmtree(work, ignore_errors=True)
+    run, new, backups, calls, given, work = rotate(["backup-key"], key_file=keys / "absent.key")
+    check(run.returncode == 1 and "SKIPPED backup-key: no backup key in" in run.stdout
+          and not (keys / "absent.key").exists() and "compose up -d" not in calls,
+          "rotation: backup-key without a key file (BACKUP_RECIPIENTS only) skipped, status 1", run.stdout[-300:])
+    shutil.rmtree(work, ignore_errors=True)
+    shutil.rmtree(keys, ignore_errors=True)
     run, new, backups, calls, given, work = rotate(["everything"])
     check(run.returncode == 2 and not backups and new["SESSION_TOKEN"] == old["SESSION_TOKEN"],
           "rotation: an unknown name refused before anything changes", run.stdout[-200:])

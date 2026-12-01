@@ -1713,8 +1713,13 @@ sudo cat /etc/resolver-backup.key                 # copy the three lines to the 
 To keep the server unable to read its own backups, put the key's public part (`age-keygen -y /etc/resolver-backup.key`,
 `age1…`) in `BACKUP_RECIPIENTS` in `.env` (several separated by spaces) and move the key file off the server: the backup
 needs only the public keys. Without age the backup fails (`ERROR: age is not installed`, status 1, an alert from the
-portal's monitoring); `BACKUP_ENCRYPTION=off` in `.env` writes unencrypted archives, with a warning in each run, for a
-destination that encrypts by itself. Archives written before stay unencrypted until the 14 days remove them.
+portal's monitoring); `BACKUP_ENCRYPTION=off` in `.env` writes unencrypted archives, with a warning in each run and
+the portal's backup alert to the server administrators until an encrypted backup follows. Archives written before
+stay unencrypted until the 14 days remove them. To replace the key (a copy that may have leaked, a person who left):
+`sudo scripts/rotate-secrets.sh backup-key` writes a new one in the same file and appends the former to
+`/etc/resolver-backup.key.previous`; copy the new key off the server at once, and keep the `.previous` file (and its
+copy) while archives encrypted to the former key exist — `restore-rehearsal.sh` reads both. Copies made before the
+rotation still open with the former key.
 
 ```bash
 sudo scripts/resolver-backup.sh                                     # test: prints OK and the sizes (ERROR and status 1 on a failure)
@@ -1785,6 +1790,7 @@ rotates all four; name some to rotate only those:
 | `resolver-db` | `RESOLVER_DB_PASSWORD` | Nothing: the same for the resolver's database user (ADR 0030) |
 | `data-entry-db` | `DATA_ENTRY_DB_PASSWORD` | Nothing: the same for the data entry API's database user |
 | `data` (only when named) | `PORTAL_DATA_KEY` | The former key is kept as `PORTAL_DATA_KEY_PREVIOUS`; the portal seals the stored single sign-on client secrets again with the new key when it starts (ADR 0044). Rotate it again only after that start |
+| `backup-key` (only when named) | the key file `BACKUP_KEY_FILE` (`/etc/resolver-backup.key`) | A new age key in the same file, the former appended to `<file>.previous`; no service recreated; copy the new key off the server at once (ADR 0044 §2.3) |
 | `mongo` | `MONGO_INITDB_ROOT_PASSWORD`, `MONGO_URI` | Changed in MongoDB first (the new password given to `mongosh` on standard input); when the database refuses, `.env` keeps the old one and the script ends with status 1 |
 
 No secret is printed or put on a command line. The previous `.env` is kept as `.env.bak-<time>` (mode 600) for going
@@ -1805,7 +1811,7 @@ it, and a clone elsewhere would start with an empty database.
 | Step | What happens | When it fails |
 |---|---|---|
 | 1. Checks | `docker-compose.yml` is the official one (no `portal-service`); no uncommitted change to the official files; the database answers with the credentials of `.env`, else `.env.example`'s (`gs1resolver`); the records counted per collection | it stops; nothing changed. `--check` stops here in any case |
-| 2. Backup | `mongodump --archive --gzip` of the whole database into `BACKUP_DIR` (`/var/backups/resolver`), `pre-upgrade-<date>.archive.gz`, mode 600 | it stops; nothing changed |
+| 2. Backup | `mongodump --archive --gzip` of the whole database into `BACKUP_DIR` (`/var/backups/resolver`), encrypted with age to the backup key (`BACKUP_KEY_FILE`, `/etc/resolver-backup.key`, made when there is none — keep a copy off the server; age installed when missing), `pre-upgrade-<date>.archive.gz.age`, mode 600 | it stops; nothing changed |
 | 3. Stop | `docker compose down --remove-orphans` with the official file (the volume is kept) | it stops |
 | 4. Code | the remote `expansion` (`UPGRADE_REPOSITORY`) fetched, its `gs1br/develop` checked out as a local branch; the official branch stays | the way back is printed |
 | 5. `.env` | the database's user, password and connection string, and the data entry API's token, written when `.env` does not set them (a copy `.env.bak-<time>` first) so the installer keeps them | — |

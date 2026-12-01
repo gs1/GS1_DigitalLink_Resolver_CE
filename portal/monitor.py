@@ -200,11 +200,17 @@ def check_backup(now: datetime) -> tuple[str, dict]:
     good = last.get("lastOk") or (last["at"] if last.get("ok") else None)
     good = good if isinstance(good, datetime) or good is None else store.parse_iso(str(good))
     detail = {"at": store.iso(at), "ok": bool(last.get("ok")), "file": last.get("file"), "size": last.get("size"),
-              "error": last.get("error"), "lastOk": store.iso(good) if good else None}
+              "error": last.get("error"), "lastOk": store.iso(good) if good else None,
+              "encrypted": last.get("encrypted") if isinstance(last.get("encrypted"), bool) else None}
     if not last.get("ok"):
         return "alert", {**detail, "reason": "failed"}
     if at is None or now - at > timedelta(hours=backup_hours()):
         return "alert", {**detail, "reason": "late", "hours": backup_hours()}
+    # a backup written in clear (BACKUP_ENCRYPTION=off; ADR 0044 §2.5); a record without the field (an older script) is
+    # not judged
+    if last.get("encrypted") is False:
+        return "alert", {**detail, "reason": "unencrypted",
+                         "error": last.get("error") or "the archives are written unencrypted (BACKUP_ENCRYPTION=off)"}
     return "ok", detail
 
 
