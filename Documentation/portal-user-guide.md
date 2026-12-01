@@ -1391,7 +1391,9 @@ resolver through the proxy, the resolver's settings (whether it can still read w
 backup, the HTTPS certificate, the request log's space, the GCP length table (the date and age of GS1's list in use)
 the audit trail's integrity (when its chains were last verified) and **Example passwords** (an alert while MongoDB's
 root password, or the first administrator's password, is still the public example of `.env.example`: change them as the
-alert's message says). The server administrator can also choose an
+alert's message says) and **Host name at the server's nginx** (an alert while the server's own web server answers a
+request under a made-up name by sending visitors to that name — a site written by an installer before 1 December 2026:
+run the installer again, as the message says). The server administrator can also choose an
 **Organisation** at the top of the page: the figures are then that organisation's, as its administrators see them (or
 the operator's codes); Operation stays the installation's.
 

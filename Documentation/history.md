@@ -2061,3 +2061,11 @@ operator's for codes no organisation holds); `TARGET_PRIVATE_NAMES` lets an oper
 network answers, read alike by the portal and by the data entry API, and `PORTAL_TARGET_HOSTS_MAX` sets a list's size.
 12 mutations, all caught (one first survived: the test listed an internationalised name in both its forms, so the
 conversion to Punycode was never needed).
+
+Then F-022's residual (`d90d3f5`; [ADR 0039](adr/0039-known-public-names.md) §2.4): installations made before ADR 0039
+keep, on the host, a site that redirects to the name the client sent until the installer is run again, and nothing
+told the operator. The monitoring now asks the installation's own address once an hour, over HTTP and HTTPS, under a
+made-up host name, and alerts the server administrators when an answer repeats it. A default site refusing unknown
+names was not taken (it needs a certificate or a feature missing from Ubuntu 22.04's nginx). 11 mutations, all caught
+(two first survived: the test replaced the request itself, so its own settings were never exercised; a real request to
+a local server that echoes the `Host` now checks them).

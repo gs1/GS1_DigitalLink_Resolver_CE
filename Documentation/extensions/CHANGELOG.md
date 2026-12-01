@@ -2,6 +2,17 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### The server's nginx watched for a repeated host name (session 78)
+- **Added: a monitoring check, *Host name at the server's nginx*** ([ADR 0039](../adr/0039-known-public-names.md) §2.4,
+  residual of finding F-022; code `d90d3f5`). Once an hour the portal asks the installation's own address, over HTTP and
+  HTTPS, under a made-up host name; if an answer sends visitors to that name, the server administrators receive the new
+  alert *the server's nginx repeats a made-up host name*, reminded weekly, and a message when it is resolved. It shows
+  among the checks of *Operation* on the Overview and in the alert history.
+- **Translators:** new messages `alert-hostname` and `alert-hostname-ok`, texts `alerts.kind.hostname` and
+  `overview.check.hostname`, drafts in ten languages.
+- **Operators:** `git pull` and `docker compose up -d --build`. Installations made before 21 November 2026 whose host
+  site still redirects to the client's name will be alerted: run `sudo scripts/install.sh` again.
+
 ### Targets outside a list in the report, and the target settings (session 78)
 - **Added: *Records outside the rules* also lists targets outside an organisation's list of hosts**
   ([ADR 0037](../adr/0037-target-addresses.md) §2.4, residuals of finding F-020; code `d90fba4`): a link saved before
