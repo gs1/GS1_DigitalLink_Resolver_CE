@@ -1095,7 +1095,8 @@ the default to your organisation (contact, legal basis, the law that applies) be
 
 The default notice says that a scanner's address is not kept. The servers' technical logs keep it no more than the
 request log does: one line per request with the time, the first part of the path, the status and the time taken, and
-no address, query string or browser identification (the operator's setting `PROXY_ACCESS_LOG`). If the operator turns
+no address, query string or browser identification (the operator's setting `PROXY_ACCESS_LOG`); the server's own web
+server keeps no access log for the installation's name or the organisations' domains. If the operator turns
 the full access log on for a diagnosis, it holds addresses for as long as it is on: say so in the notice meanwhile.
 
 ### Forwarding (server administrators)

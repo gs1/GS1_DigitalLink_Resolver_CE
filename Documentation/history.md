@@ -2087,3 +2087,18 @@ when that session was among those ended after it was applied (a normal sign-out 
 random id; and the user receives *Your import was stopped*. The first run of the tests caught a fragile choice: the
 time compared was the job's queue time, which the system itself moves; a field of its own, set at *Apply*, replaced
 it. 9 mutations, all caught.
+
+## Session 79 — the host's nginx sites without an access log
+
+F-025's residual (2) (`6e7cc68`; [ADR 0043](adr/0043-access-logs.md) §2.5): since ADR 0043 the installer's site
+templates say `access_log off;` in each server, but the sites written before kept nginx's access log, with each
+visitor's address and query string, until the operator applied a command the installer printed — and nothing was
+printed for the organisations' domain sites. Writing the change found a wider case: Certbot's `--redirect` adds to
+every new site a server for the redirect to HTTPS without the line, so even new sites kept a log for plain HTTP
+requests. With the owner away, the recommended option was taken: a small awk program gives `access_log off;` to each
+server block that lacks it, leaving the others as they are; the installer applies it to a site it keeps and after
+Certbot, `custom-domains.sh` to every organisation's site and again after a new certificate; nginx tests each change,
+and a refused site is put back byte for byte. A first version, one `sed` that moved every such line after the
+`server_name`, was dropped: it moved the installer's own lines and comments, and a site whose program could not run
+would have been written back empty — both scripts now refuse to write an empty or unreadable result. 13
+mutations, all caught.

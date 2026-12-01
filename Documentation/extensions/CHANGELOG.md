@@ -2,6 +2,18 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### The server's nginx sites turn their access log off themselves (session 79)
+- **Changed: the installer and `custom-domains.sh` give `access_log off;` to every server of the host's sites that
+  lacks it** ([ADR 0043](../adr/0043-access-logs.md) §2.5, residual of finding F-025; code `6e7cc68`): a kept Let's
+  Encrypt site and the server Certbot adds for the redirect to HTTPS (the installer), and every organisation's domain
+  site (each `apply`, and again after a new certificate). Until now the installer only printed a command for its own
+  site, and the organisations' sites and Certbot's redirect servers kept nginx's access log, with each visitor's
+  address and query string. Servers that already had the line are left as they are; nginx tests each change, and a
+  site it refuses is put back as it was, with a warning. `custom-domains.sh list` names a site that still keeps the log.
+- **Operators:** `git pull`, then `sudo scripts/install.sh` (or wait for the next run of `custom-domains.sh`, every
+  5 minutes, for the organisations' sites). The old access log files stay in `/var/log/nginx` until logrotate drops
+  them (14 days on Ubuntu).
+
 ### A queued import stops when its session is ended, and says so (session 78)
 - **Changed: ending sessions stops the imports applied in them** ([ADR 0041](../adr/0041-queued-import-account.md) §2.4,
   residuals of finding F-024; code `ce7a774`). A new password, an administrator's reset, *Sign out of every other
