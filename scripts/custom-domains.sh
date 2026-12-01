@@ -11,6 +11,10 @@
 # refuses the official data entry API (/api, /swaggerui) with 404. Sites written before get the include at the next
 # run, nginx tested first and the sites put back as they were when nginx refuses them.
 #
+# No site keeps nginx's access log (Documentation/adr/0043-access-logs.md): scripts/access-log-off.awk gives
+# "access_log off;" to each server that lacks it — in sites written before, and the server Certbot adds for the
+# redirect to HTTPS — with the same test and putting back.
+#
 #   sudo scripts/custom-domains.sh list             each domain, whether it has a site and a certificate
 #   sudo scripts/custom-domains.sh apply [--quiet]  a site and a certificate for each new one (Let's Encrypt;
 #                                                   CERTBOT_EMAIL from the environment or .env)
@@ -32,6 +36,7 @@ NGINX_SNIPPETS="${NGINX_SNIPPETS:-/etc/nginx/snippets}"
 TEMPLATE="$RESOLVER_DIR/scripts/templates/nginx-site-http.conf"
 SITE_PREFIX="gs1resolver-domain-"
 RULE_FILE="$NGINX_SNIPPETS/gs1resolver-domain-paths.conf"
+LOG_OFF="$RESOLVER_DIR/scripts/access-log-off.awk"
 LOCK_FILE="${LOCK_FILE:-/run/lock/gs1resolver-domains.lock}"
 MAX_WAIT_MINUTES=360
 QUIET=0
@@ -172,10 +177,42 @@ add_rule() {
   sed -i "s|^\([[:space:]]*\)\(location / {\)|\1include $RULE_FILE;\n\n\1\2|" "$site"
 }
 
-# Sites written before ADR 0045 get the rule: every organisation's site without its include, nginx tested once for all
-# of them, each put back as it was when nginx refuses the result. Sets RELOAD; 0 when nothing failed.
+# The site with "access_log off;" in each server that lacks it (ADR 0043; scripts/access-log-off.awk), written to the
+# file named second: 0 when it differs from the site, 1 when every server already has it, 2 when the site could not be
+# read that way (nothing to write: a site is never replaced by an empty or partial text).
+log_off_copy() {
+  awk -f "$LOG_OFF" "$1" > "$2" 2>/dev/null && [[ -s $2 ]] || return 2
+  cmp -s "$1" "$2" && return 1
+  return 0
+}
+
+# Whether a site has a server without "access_log off;".
+keeps_access_log() {
+  local new status=0
+  new="$(mktemp)"
+  log_off_copy "$1" "$new" || status=$?
+  rm -f "$new"
+  [[ $status == 0 ]]
+}
+
+# "access_log off;" in each server of a site that lacks it: the server Certbot adds for the redirect to HTTPS, and sites
+# written before ADR 0043, keep nginx's access log with each client's address and query string. 0 when it was added, 1
+# when every server already had it or the site could not be read (reported).
+add_log_off() {
+  local site=$1 new status=0
+  new="$(mktemp)"
+  log_off_copy "$site" "$new" || status=$?
+  [[ $status == 0 ]] && cat "$new" > "$site"
+  rm -f "$new"
+  [[ $status == 2 ]] && echo "WARNING: could not read the site $site for its access log ($LOG_OFF); left as it was"
+  [[ $status == 0 ]]
+}
+
+# Sites written before ADR 0045 get the rule, and every site a server without "access_log off;" (ADR 0043): every
+# organisation's site changed, nginx tested once for all of them, each put back as it was when nginx refuses the result.
+# Sets RELOAD; 0 when nothing failed.
 migrate_sites() {
-  local site name status saved changed=()
+  local site name status saved changed=() ruled=() quiet=()
   saved="$(mktemp -d)"
   for site in "$NGINX_AVAILABLE/$SITE_PREFIX"*; do
     [[ -f $site ]] || continue
@@ -184,25 +221,49 @@ migrate_sites() {
     status=0
     add_rule "$site" || status=$?
     case $status in
-      0) changed+=("$name") ;;
+      0) ruled+=("$name") ;;
       2) echo "WARNING: the site of $name has no 'location /': the portal and the data entry API are not refused" \
               "there (add 'include $RULE_FILE;' to its server blocks by hand)" ;;
     esac
+    add_log_off "$site" && quiet+=("$name")
+    cmp -s "$site" "$saved/$name" || changed+=("$name")
   done
   if (( ${#changed[@]} )); then
     if ! nginx -t >/dev/null 2>&1; then
       for name in "${changed[@]}"; do cp -p "$saved/$name" "$NGINX_AVAILABLE/$SITE_PREFIX$name"; done
       rm -rf "$saved"
-      echo "ERROR: nginx rejected the sites with the resolver-only rule; put back as they were: ${changed[*]}"
+      echo "ERROR: nginx rejected the sites changed for the resolver-only rule or without an access log; put back as" \
+           "they were: ${changed[*]}"
       return 1
     fi
-    for name in "${changed[@]}"; do
+    for name in "${ruled[@]}"; do
       echo "$name: only the resolver answers on this domain now (the portal and the data entry API are off it)"
+    done
+    for name in "${quiet[@]}"; do
+      echo "$name: the site keeps no access log now (ADR 0043)"
     done
     RELOAD=1
   fi
   rm -rf "$saved"
   return 0
+}
+
+# The rule file, sites written before brought up to date, nginx tested and reloaded when anything changed. 0 when
+# nothing failed.
+tidy_sites() {
+  local failed=0
+  RELOAD=0
+  [[ $(write_rule) == changed ]] && RELOAD=1
+  migrate_sites || failed=1
+  if [[ $RELOAD == 1 ]]; then
+    if nginx -t >/dev/null 2>&1; then
+      systemctl reload nginx
+    else
+      echo "ERROR: nginx rejected its configuration with the resolver-only rule"
+      failed=1
+    fi
+  fi
+  return "$failed"
 }
 
 write_site() {
@@ -234,6 +295,9 @@ list() {
     if has_site "$domain" && ! grep -qF "include $RULE_FILE;" "$(site_of "$domain")"; then
       echo "$domain: the site still serves the portal and the data entry API (run apply)"
     fi
+    if has_site "$domain" && keeps_access_log "$(site_of "$domain")"; then
+      echo "$domain: the site still keeps an access log with each client's address (run apply)"
+    fi
   done < <(domains)
   [[ $found == 1 ]] || echo "No verified domain points at this server."
   local site name
@@ -260,18 +324,8 @@ apply() {
   email="${CERTBOT_EMAIL:-$(setting CERTBOT_EMAIL)}"
   [[ -n $email ]] || { echo "ERROR: CERTBOT_EMAIL is not set (environment or .env)"; host_run 0; exit 1; }
   now=$(date +%s)
-  # the resolver-only rule first (ADR 0045), and every site written before given it
-  RELOAD=0
-  [[ $(write_rule) == changed ]] && RELOAD=1
-  migrate_sites || failed=1
-  if [[ $RELOAD == 1 ]]; then
-    if nginx -t >/dev/null 2>&1; then
-      systemctl reload nginx
-    else
-      echo "ERROR: nginx rejected its configuration with the resolver-only rule"
-      failed=1
-    fi
-  fi
+  # the resolver-only rule first (ADR 0045), and every site written before given it and no access log (ADR 0043)
+  tidy_sites || failed=1
   while IFS=$'\t' read -r domain attempts next state until; do
     [[ -n $domain ]] || continue
     attempts=${attempts:-0}; next=${next:-0}; until=${until:-0}
@@ -304,6 +358,8 @@ apply() {
       failure "$domain" "$attempts" certificate
     fi
   done < <(domains)
+  # the server Certbot added for the redirect to HTTPS gets "access_log off;" too
+  if (( added > 0 )); then tidy_sites || failed=1; fi
   host_run "$((1 - failed))"
   if [[ $QUIET == 0 || $added -gt 0 || $failed == 1 ]]; then echo "$(date -Is) $added domain(s) added"; fi
   [[ $failed == 0 ]]

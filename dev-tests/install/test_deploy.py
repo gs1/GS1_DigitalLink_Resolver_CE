@@ -724,6 +724,7 @@ def domains_script_checks() -> None:
     bin_dir.mkdir()
     (work / "scripts" / "templates").mkdir(parents=True)
     shutil.copy(REPO / "scripts" / "templates" / "nginx-site-http.conf", work / "scripts" / "templates")
+    shutil.copy(REPO / "scripts" / "access-log-off.awk", work / "scripts")
     cert = work / "fullchain.pem"
     subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", str(work / "key.pem"),
                     "-out", str(cert), "-days", "30", "-subj", "/CN=id.acme.example"], capture_output=True, check=True)
@@ -742,10 +743,13 @@ def domains_script_checks() -> None:
                   f'case "$*" in *"db.domains.find("*) cat {listing} ;; esac',
         "nginx": f'echo "nginx $*" >> {calls}',
         "systemctl": f'echo "systemctl $*" >> {calls}',
-        # certbot adds the HTTPS server to the site, as the real one does; it fails for the domains not pointing here
+        # certbot adds the HTTPS server to the site, as the real one does, and a server for the redirect to HTTPS
+        # without "access_log off;"; it fails for the domains not pointing here
         "certbot": f'echo "certbot $*" >> {calls}; d=$(echo "$*" | sed -n "s/.*-d \\([^ ]*\\).*/\\1/p"); '
                    f'case $d in id.acme.example) ;; *) exit 1 ;; esac; '
-                   f'echo "    ssl_certificate {cert};" >> {available}/gs1resolver-domain-$d',
+                   f'echo "    ssl_certificate {cert};" >> {available}/gs1resolver-domain-$d; '
+                   f'printf "server {{\\n    listen 80;\\n    server_name %s;\\n    return 404; # managed by Certbot\\n}}\\n" '
+                   f'"$d" >> {available}/gs1resolver-domain-$d',
     }
     for name, body in stand_ins.items():
         (bin_dir / name).write_text("#!/bin/bash\n" + body + "\n")
@@ -784,6 +788,13 @@ def domains_script_checks() -> None:
           "custom domains: apply writes a site from the installer's template and enables it", (result.stdout, text[:300]))
     check(re.search(r"server_name id\.acme\.example;\n(?:\s*#[^\n]*\n)*\s*access_log off;", text),
           "custom domains: the site keeps no access log (ADR 0043)", text[:400])
+    after_certbot = log[log.find("certbot --nginx -d id.acme.example"):]
+    check(text.count("server_name id.acme.example;") == 2 and text.count("access_log off;") == 2
+          and "    server_name id.acme.example;\n    access_log off;\n    return 404; # managed by Certbot" in text
+          and "id.acme.example: the site keeps no access log now (ADR 0043)" in result.stdout
+          and "nginx -t" in after_certbot and "systemctl reload nginx" in after_certbot,
+          "custom domains: the server Certbot adds for the redirect to HTTPS gets access_log off after the run's "
+          "certificates, nginx tested and reloaded (ADR 0043)", (text[-300:], result.stdout[-400:], after_certbot[-300:]))
     check("certbot --nginx -d id.acme.example --non-interactive --agree-tos -m ops@example.org" in log
           and "certbot --nginx -d shop.beta.example" in log and "nginx -t" in log and "systemctl reload nginx" in log,
           "custom domains: nginx checked and reloaded, Certbot asked for each certificate", log[-600:])
@@ -867,6 +878,7 @@ def domain_rule_checks() -> None:
     for folder in (bin_dir, available, enabled, work / "scripts" / "templates"):
         folder.mkdir(parents=True)
     shutil.copy(REPO / "scripts" / "templates" / "nginx-site-http.conf", work / "scripts" / "templates")
+    shutil.copy(REPO / "scripts" / "access-log-off.awk", work / "scripts")
     stand_ins = {
         "docker": f'case "$*" in *"db.domains.find("*) cat {listing} ;; esac',
         "nginx": f'echo "nginx $*" >> {calls}; [ ! -e {nginx_fails} ]',
@@ -926,6 +938,12 @@ def domain_rule_checks() -> None:
           "domain rule: the first rule tested by nginx and loaded", (result.stdout[-300:], log))
     installer = (REPO / "scripts" / "templates" / "nginx-site-http.conf").read_text() \
         + (REPO / "scripts" / "templates" / "nginx-site-https.conf").read_text()
+    unchanged = [name for name in ("nginx-site-http.conf", "nginx-site-https.conf")
+                 if subprocess.run(["awk", "-f", str(REPO / "scripts" / "access-log-off.awk"),
+                                    str(REPO / "scripts" / "templates" / name)], capture_output=True,
+                                   text=True).stdout != (REPO / "scripts" / "templates" / name).read_text()]
+    check(not unchanged, "access log: the installer's templates already carry access_log off in every server (the awk "
+          "program leaves them as they are)", unchanged)
     check("gs1resolver-domain-paths" not in installer and "/portal" not in installer,
           "domain rule: the installation's own name keeps the portal (the installer's templates do not include the rule)")
 
@@ -944,21 +962,40 @@ def domain_rule_checks() -> None:
     check("old.example: the site still serves the portal and the data entry API (run apply)" in result.stdout
           and "id.acme.example: the site still serves" not in result.stdout,
           "domain rule: list names a site written before the rule", result.stdout)
+    check("old.example: the site still keeps an access log with each client's address (run apply)" in result.stdout
+          and "id.acme.example: the site still keeps" not in result.stdout,
+          "access log: list names a site with a server that keeps nginx's access log (ADR 0043)", result.stdout)
     result, log = run("apply")
     migrated = site("old.example").read_text()
+    without_log = old.replace("    server_name old.example;\n    ssl_certificate",
+                              "    server_name old.example;\n    access_log off;\n    ssl_certificate")
     check(before_each_location(migrated) and migrated.count(include) == 2
-          and migrated.replace(include + "\n\n    ", "") == old,
+          and migrated.replace(include + "\n\n    ", "") == without_log,
           "domain rule: a site written before gets the include before each of its locations, nothing else changed",
           migrated)
+    check(migrated.count("access_log off;") == 2 and without_log != old
+          and migrated.count("access_log off;") == migrated.count("server_name old.example;"),
+          "access log: the server without 'access_log off;' gets it right after its server_name, the other server's "
+          "line left where it was (ADR 0043)", migrated)
     check("old.example: only the resolver answers on this domain now" in result.stdout
+          and "old.example: the site keeps no access log now (ADR 0043)" in result.stdout
           and "systemctl reload nginx" in log and "nginx -t" in log,
           "domain rule: the change said, nginx tested and reloaded", (result.stdout, log))
+    handmade = site("handmade.example").read_text()
     check("WARNING: the site of handmade.example has no 'location /'" in result.stdout
-          and site("handmade.example").read_text().count("include") == 0,
+          and handmade.count("include") == 0,
           "domain rule: a site without 'location /' reported and left alone", result.stdout)
+    check(handmade == "server {\n    listen 80;\n    server_name handmade.example;\n    access_log off;\n"
+                      "    return 404;\n}\n"
+          and "handmade.example: the site keeps no access log now" in result.stdout,
+          "access log: a site written by hand, without the rule, still gets access_log off (ADR 0043)", handmade)
     result, log = run("apply")
-    check(site("old.example").read_text() == migrated and "reload" not in log and "only the resolver" not in result.stdout,
+    check(site("old.example").read_text() == migrated and "reload" not in log and "only the resolver" not in result.stdout
+          and "no access log now" not in result.stdout,
           "domain rule: a second run adds nothing and reloads nothing", (result.stdout, log))
+    result, _ = run("list")
+    check("still keeps an access log" not in result.stdout,
+          "access log: list names no site once every server has access_log off", result.stdout)
 
     # nginx refusing the migrated sites: each put back byte for byte, the run failing
     refused = old.replace("old.example", "refused.example")
@@ -967,10 +1004,34 @@ def domain_rule_checks() -> None:
     result, log = run("apply")
     nginx_fails.unlink()
     check(site("refused.example").read_text() == refused and result.returncode == 1
-          and "ERROR: nginx rejected the sites with the resolver-only rule; put back as they were: refused.example"
-          in result.stdout and "reload" not in log,
+          and "ERROR: nginx rejected the sites changed for the resolver-only rule or without an access log; put back "
+              "as they were: refused.example" in result.stdout and "reload" not in log,
           "domain rule: a site nginx refuses with the rule is put back as it was, the run fails", (result.stdout, log))
     site("refused.example").unlink()
+
+    # a site changed for its access log alone, which nginx refuses: put back byte for byte, the run failing
+    quiet = (f"server {{\n    listen 80;\n    server_name quiet.example;\n\n    {include}\n\n    location / {{\n"
+             f"        proxy_pass http://127.0.0.1:{stub_port};\n    }}\n}}\n")
+    site("quiet.example").write_text(quiet)
+    nginx_fails.touch()
+    result, log = run("apply")
+    nginx_fails.unlink()
+    check(site("quiet.example").read_text() == quiet and result.returncode == 1
+          and "put back as they were: quiet.example" in result.stdout and "reload" not in log
+          and "no access log now" not in result.stdout,
+          "access log: a site nginx refuses with access_log off is put back as it was, the run fails (ADR 0043)",
+          (result.stdout, log))
+    # the program that adds the line missing: no site emptied or changed, a warning
+    awk_file = work / "scripts" / "access-log-off.awk"
+    awk_file.rename(work / "scripts" / "away.awk")
+    result, log = run("apply")
+    (work / "scripts" / "away.awk").rename(awk_file)
+    check(site("quiet.example").read_text() == quiet
+          and f"WARNING: could not read the site {site('quiet.example')} for its access log" in result.stdout
+          and "reload" not in log,
+          "access log: a site the awk program cannot read is never replaced (no empty site), with a warning",
+          (result.stdout, log))
+    site("quiet.example").unlink()
 
     # the portal's address: PORTAL_ORIGIN, then RESOLVER_PUBLIC_URL; a value that is not an origin never reaches nginx
     dotenv.write_text("CERTBOT_EMAIL=ops@example.org\nFQDN=resolver.example.org\n"

@@ -495,6 +495,40 @@ site_has_certificate() {
   [[ -f $NGINX_AVAILABLE/$SITE_NAME ]] && grep -q "ssl_certificate" "$NGINX_AVAILABLE/$SITE_NAME"
 }
 
+# The site with "access_log off;" in each server block that lacks it (scripts/access-log-off.awk; ADR 0043): printed
+# to stdout; the same text as the site when every server already has it.
+site_without_access_log() { awk -f "$REPO_DIR/scripts/access-log-off.awk" "$1"; }
+
+# Each server of the site without nginx's access log (the server Certbot adds for the redirect to HTTPS, and sites
+# written before ADR 0043, keep one with each client's address and query string). nginx tests the result; a refused
+# site is put back byte for byte, and the operator told. 0 unless it was refused.
+turn_off_access_log() {
+  local site=$NGINX_AVAILABLE/$SITE_NAME saved
+  [[ -f $site ]] || return 0
+  saved="$(mktemp)"
+  if ! site_without_access_log "$site" > "$saved" || [[ ! -s $saved ]]; then
+    rm -f "$saved"
+    warn "Could not read the site $site for its access log (scripts/access-log-off.awk); left as it was."
+    return 1
+  fi
+  if cmp -s "$saved" "$site"; then rm -f "$saved"; return 0; fi
+  cp -p "$site" "$saved.old"
+  cat "$saved" > "$site"
+  rm -f "$saved"
+  if run nginx -t; then
+    rm -f "$saved.old"
+    run systemctl reload nginx
+    ok "nginx site $SITE_NAME: none of its servers keeps an access log now (ADR 0043)."
+    return 0
+  fi
+  cp -p "$saved.old" "$site"
+  rm -f "$saved.old"
+  warn "The site keeps an access log with each client's address and query string, and nginx refused it with"
+  warn "'access_log off;' in each server, so it was put back as it was. Correct what 'sudo nginx -t' reports, then run"
+  warn "the installer again: it turns the log off (ADR 0043)."
+  return 1
+}
+
 # whole_number NAME DEFAULT: the setting's value when it is a whole number from 0 to 100000, else the default (warned)
 whole_number() {
   local value=${!1-}
@@ -537,10 +571,7 @@ configure_nginx() {
       warn "The site serves HTTP/2, where nginx's most serious flaws of November 2026 lie; the installer's sites no longer do."
       warn "To turn it off: sudo sed -i -E 's/(listen[^;]*) http2/\\1/' $site && sudo nginx -t && sudo systemctl reload nginx"
     fi
-    if (( $(grep -Ec '^[[:space:]]*server_name[[:space:]]' "$site") > $(grep -Ec '^[[:space:]]*access_log[[:space:]]+off;' "$site") )); then
-      warn "The site keeps an access log with each client's address and query string; the installer's sites keep none (ADR 0043)."
-      warn "To turn it off: sudo sed -i -E -e '/^[[:space:]]*access_log[[:space:]]+off;/d' -e 's/^([[:space:]]*server_name[^;]*;)/\\1\\n    access_log off;/' $site && sudo nginx -t && sudo systemctl reload nginx"
-    fi
+    turn_off_access_log || true
     return
   fi
   if [[ -f $site ]]; then
@@ -573,6 +604,8 @@ obtain_certificate() {
       --redirect --keep-until-expiring \
     || die "Certbot could not obtain the certificate. Check DNS and port 80, then run the installer again."
   ok "Certificate installed; renewal is automatic (certbot timer)."
+  # the server Certbot adds for the redirect to HTTPS has no "access_log off;"
+  turn_off_access_log || true
 }
 
 open_firewall() {

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (22 November 2026) |
+| Status | **Accepted** (22 November 2026); §2.5 added on 1 December 2026 (F-025's residual (2)) |
 | Backlog item | 10.1, the security assessment ([ADR 0020](0020-security-assessment.md)); threat T-I4 of the [threat model](../threat-model.md) |
 | Decided by | the owner's standing instruction for the assessment's findings, the owner away: the recommended option taken. Not taken: turning every access log off (an operator loses the status and timing of each request); a truncated address (still personal data when joined with the time, and of no use against one client); keeping the full lines and only stating a retention (the privacy notice says the address is not kept) |
 
@@ -49,12 +49,34 @@ container is removed.
 2. **No access log in gunicorn.** The three images start gunicorn without `--access-logfile`: the proxy writes one line
    for each request they receive. Errors are still written.
 3. **No access log in the host's sites.** The installer's templates (`nginx-site-http.conf`, used by
-   `custom-domains.sh` too, and `nginx-site-https.conf`) say `access_log off;` in each server. When the installer keeps
-   a Let's Encrypt site with a server that has no `access_log off;`, it warns, with a `sed` command that adds one to
-   each server.
+   `custom-domains.sh` too, and `nginx-site-https.conf`) say `access_log off;` in each server. Sites written before,
+   and the server Certbot adds, get it too (§2.5).
 4. **A bounded output.** Every service of `docker-compose.yml` uses the `json-file` driver with `max-size`
    `LOG_MAX_SIZE` (10m by default) and `max-file` `LOG_MAX_FILES` (5): at most 50 MB of output per container, the
    oldest dropped first.
+
+5. **Sites written before, and Certbot's server, changed (1 December 2026).** Certbot's `--redirect` adds to each site
+   a server for the redirect to HTTPS without `access_log off;`, and sites written before this ADR (the installer's,
+   the organisations' domain sites, or a site written by hand) have servers without it: each kept the host's access
+   log, with the client's address, the query string, the User-Agent and the referrer, until the operator applied the
+   `sed` command the installer printed — and nothing was printed for the organisations' sites. Now
+   `scripts/access-log-off.awk` gives `access_log off;` to each server block that lacks it at its own level: right
+   after the server's first `server_name` line, with its indentation, else after the opening line, and before the
+   closing brace of a server written on one line; a server that has it is left as it is (so the installer's own lines
+   do not move), and nothing outside server blocks changes.
+   - `install.sh` applies it to a kept Let's Encrypt site (instead of the warning and the `sed` command) and to its
+     site after Certbot; nginx tests the result, and a refused site is put back byte for byte, with a warning that
+     names `sudo nginx -t` (the run goes on).
+   - `custom-domains.sh apply` applies it to every organisation's site with the resolver-only rule of
+     [ADR 0045](0045-organisation-domains-resolver-only.md): one `nginx -t` for every changed site, each put back as
+     it was when nginx refuses; again after the run's new certificates, for Certbot's server. `list` names a site with
+     a server that keeps the log.
+   - A site the program cannot read (the file missing) is never replaced: both scripts leave it and warn.
+
+   Not taken: only warning, as before (the organisations' sites were never covered, and a warning left the log in
+   place on servers nobody revisits); moving every `access_log off;` line after the `server_name` with one `sed`
+   (it moves the installer's own lines and comments in servers that already had one); a global `access_log off;` in
+   nginx's `http` block (it would change other sites of the host, not only the resolver's).
 
 ## 3. Consequences
 
@@ -65,8 +87,8 @@ container is removed.
   the portal's audit trail keep what each is for.
 - An integrator or tool that parsed the proxy's former lines reads the new format, or sets `full`.
 - Residuals: nginx's error lines (an upstream that does not answer, a malformed request) still name the client and
-  the request, and nginx has no setting to leave them out; sites written by Certbot or by hand before this change
-  keep their access log until the operator applies the command the installer prints (the organisations' domain sites
-  too, until `custom-domains.sh` writes them again); the output is bounded by size, not by age, so a quiet
+  the request, and nginx has no setting to leave them out; a site of the host that neither script manages (another
+  name, written by hand) keeps whatever access log it has, and a site nginx refuses keeps its log until the operator
+  corrects it (§2.5); the output is bounded by size, not by age, so a quiet
   installation keeps lines longer; the portal's own warnings and the audit trail keep the address where ADR 0006 and
   the threat model already say so (sign-in, the audit trail).
