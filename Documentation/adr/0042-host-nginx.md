@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (22 November 2026) |
+| Status | **Accepted** (22 November 2026); §2.5 added on 1 December 2026 (residual (3) of finding F-030) |
 | Backlog item | 10.1, the security assessment ([ADR 0020](0020-security-assessment.md)); threat T-I7 of the [threat model](../threat-model.md) |
 | Decided by | the owner's request to assess nginx's security release of 18 November 2026 and correct what it touches: the installer updates the host's nginx on every run and checks its version, and the HTTPS site it writes no longer serves HTTP/2. Leaving the package to the operator, and keeping HTTP/2 once the package is fixed, were not taken |
 
@@ -37,16 +37,28 @@ An installation runs two nginx:
    updates it.
 3. **HTTP/1.1 only.** The HTTPS site listens with `listen 443 ssl;`. A scan asks for one redirect: HTTP/2's
    multiplexing brings it nothing, and HTTP/2 is where nginx's most serious flaws of recent years lie (2023's rapid
-   reset, these). When the installer keeps a Let's Encrypt site that serves HTTP/2 (an operator's change), it warns
-   and prints the `sed` command that removes it.
+   reset, these). When the installer keeps a Let's Encrypt site that serves HTTP/2 (an operator's change), it turns
+   HTTP/2 off itself (§2.5; until then it warned and printed the `sed` command that removed it).
 4. The development tests and the CI build or install nginx 1.30.7, the version the proxy image runs.
+5. **A kept site turned to HTTP/1.1 (1 December 2026, residual (3) of finding F-030; the owner away, the recommended
+   option taken).** A Let's Encrypt site the installer keeps — written before this ADR, or changed by hand — went on
+   serving HTTP/2 until the operator applied the printed `sed` command. Now `install.sh` `turn_off_http2()` takes
+   `http2` out of each `listen` line of the kept site and removes an `http2 on;` line (nginx 1.25.1 and later),
+   leaving comments and every other line as they are (`site_without_http2()`). As for the access log
+   ([ADR 0043](0043-access-logs.md) §2.5), nginx tests the result: it is reloaded, or the site is put back byte for
+   byte with a warning that names `sudo nginx -t`, and the run goes on. Both changes share `change_site()`, which
+   never writes an empty or unreadable result.
+
+   Not taken: only warning, as before (a warning left HTTP/2 on servers nobody revisits); rewriting the kept site from
+   the template (it would lose the operator's changes and Certbot's lines); an `http2 off;` line (unknown to the
+   nginx 1.24 and 1.18 of Ubuntu's releases, which would refuse the site).
 
 ## 3. Consequences
 
 - A re-run of the installer, or `sudo apt-get update && sudo apt-get install --only-upgrade nginx`, fixes the host;
   Ubuntu's unattended upgrades, on by default, install the security pocket's packages by themselves.
 - Browsers and apps reach the resolver over HTTP/1.1 with keep-alive; nothing else changes.
-- Residuals: sites written before this change for an existing certificate keep `http2` until the installer runs
-  again (it rewrites them) or the operator removes it; the version table needs updating with each advisory; the
+- Residuals: sites written before this change keep `http2` until the installer runs again (it rewrites a site for
+  an existing certificate and, since §2.5, turns HTTP/2 off in a kept Let's Encrypt site); the version table needs updating with each advisory; the
   organisations' domain sites (`custom-domains.sh`, through Certbot) are HTTP/1.1 already; TLS 1.3 stays on (its flaw
   is fixed by the package, and turning it off would weaken every connection).

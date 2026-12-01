@@ -500,34 +500,69 @@ site_has_certificate() {
 # to stdout; the same text as the site when every server already has it.
 site_without_access_log() { awk -f "$REPO_DIR/scripts/access-log-off.awk" "$1"; }
 
-# Each server of the site without nginx's access log (the server Certbot adds for the redirect to HTTPS, and sites
-# written before ADR 0043, keep one with each client's address and query string). nginx tests the result; a refused
-# site is put back byte for byte, and the operator told. 0 unless it was refused.
-turn_off_access_log() {
+# The site with HTTP/2 turned off (ADR 0042 §2.5): "http2" taken out of each listen line, an "http2 on;" line removed;
+# comments and every other line as they are. Printed to stdout.
+site_without_http2() {
+  sed -E -e 's/^([[:space:]]*listen[^;#]*)[[:space:]]+http2([[:space:];])/\1\2/' \
+         -e '/^[[:space:]]*http2[[:space:]]+on[[:space:]]*;/d' "$1"
+}
+
+# change_site FILTER: the site replaced by what FILTER (a function given the site's path) prints, when that differs.
+# nginx tests the result; a refused site is put back byte for byte. Never writes an empty or unreadable result.
+# 0 changed and reloaded, 1 unchanged, 2 the filter could not read the site, 3 refused by nginx and put back.
+change_site() {
   local site=$NGINX_AVAILABLE/$SITE_NAME saved
-  [[ -f $site ]] || return 0
+  [[ -f $site ]] || return 1
   saved="$(mktemp)"
-  if ! site_without_access_log "$site" > "$saved" || [[ ! -s $saved ]]; then
-    rm -f "$saved"
-    warn "Could not read the site $site for its access log (scripts/access-log-off.awk); left as it was."
-    return 1
-  fi
-  if cmp -s "$saved" "$site"; then rm -f "$saved"; return 0; fi
+  if ! "$1" "$site" > "$saved" || [[ ! -s $saved ]]; then rm -f "$saved"; return 2; fi
+  if cmp -s "$saved" "$site"; then rm -f "$saved"; return 1; fi
   cp -p "$site" "$saved.old"
   cat "$saved" > "$site"
   rm -f "$saved"
   if run nginx -t; then
     rm -f "$saved.old"
     run systemctl reload nginx
-    ok "nginx site $SITE_NAME: none of its servers keeps an access log now (ADR 0043)."
     return 0
   fi
   cp -p "$saved.old" "$site"
   rm -f "$saved.old"
-  warn "The site keeps an access log with each client's address and query string, and nginx refused it with"
-  warn "'access_log off;' in each server, so it was put back as it was. Correct what 'sudo nginx -t' reports, then run"
-  warn "the installer again: it turns the log off (ADR 0043)."
-  return 1
+  return 3
+}
+
+# Each server of the site without nginx's access log (the server Certbot adds for the redirect to HTTPS, and sites
+# written before ADR 0043, keep one with each client's address and query string). nginx tests the result; a refused
+# site is put back byte for byte, and the operator told. 0 unless it was refused.
+turn_off_access_log() {
+  local rc=0
+  change_site site_without_access_log || rc=$?
+  case $rc in
+    0) ok "nginx site $SITE_NAME: none of its servers keeps an access log now (ADR 0043)." ;;
+    1) ;;
+    2) warn "Could not read the site $NGINX_AVAILABLE/$SITE_NAME for its access log (scripts/access-log-off.awk); left as it was."
+       return 1 ;;
+    *) warn "The site keeps an access log with each client's address and query string, and nginx refused it with"
+       warn "'access_log off;' in each server, so it was put back as it was. Correct what 'sudo nginx -t' reports, then run"
+       warn "the installer again: it turns the log off (ADR 0043)."
+       return 1 ;;
+  esac
+}
+
+# A kept site over HTTP/1.1 only (ADR 0042 §2.5): a site written before ADR 0042, or changed by hand, may serve HTTP/2,
+# where nginx's most serious flaws of November 2026 lie. nginx tests the result; a refused site is put back byte for
+# byte, and the operator told. 0 unless it was refused.
+turn_off_http2() {
+  local rc=0
+  change_site site_without_http2 || rc=$?
+  case $rc in
+    0) ok "nginx site $SITE_NAME: HTTP/2 turned off, the site serves HTTP/1.1 only (ADR 0042)." ;;
+    1) ;;
+    2) warn "Could not read the site $NGINX_AVAILABLE/$SITE_NAME for HTTP/2; left as it was."
+       return 1 ;;
+    *) warn "The site serves HTTP/2, where nginx's most serious flaws of November 2026 lie, and nginx refused it without"
+       warn "http2, so it was put back as it was. Correct what 'sudo nginx -t' reports, then run the installer again: it"
+       warn "turns HTTP/2 off (ADR 0042)."
+       return 1 ;;
+  esac
 }
 
 # whole_number NAME DEFAULT: the setting's value when it is a whole number from 0 to 100000, else the default (warned)
@@ -568,10 +603,7 @@ configure_nginx() {
       run nginx -t || die "nginx rejected the configuration; see $LOG_FILE."
       run systemctl reload nginx
     fi
-    if grep -Eq '^[[:space:]]*(listen[^;#]*[[:space:]]http2|http2[[:space:]]+on)' "$site"; then
-      warn "The site serves HTTP/2, where nginx's most serious flaws of November 2026 lie; the installer's sites no longer do."
-      warn "To turn it off: sudo sed -i -E 's/(listen[^;]*) http2/\\1/' $site && sudo nginx -t && sudo systemctl reload nginx"
-    fi
+    turn_off_http2 || true
     turn_off_access_log || true
     return
   fi

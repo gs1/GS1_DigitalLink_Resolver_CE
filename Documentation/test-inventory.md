@@ -614,7 +614,7 @@ The checks of every program about searching, filtering and finding — the recor
 - a missing library is reported once and answers None (the caller then starts Node.js)
 - a repeated check is answered from the cache
 - eight threads checking at once get every answer right
-- an uncached check takes well under a millisecond (0.002 ms; Node.js: tens of ms)
+- an uncached check takes well under a millisecond (0.003 ms; Node.js: tens of ms)
 - one-segment path that cannot be a compressed GS1 Digital Link (wp-login.php): 400, no Node.js process
 - one-segment path that cannot be a compressed GS1 Digital Link (a%20b): 400, no Node.js process
 - one-segment path that cannot be a compressed GS1 Digital Link (config.bak): 400, no Node.js process
@@ -4112,7 +4112,7 @@ The checks of every program about searching, filtering and finding — the recor
 - internal address refused: https://[::ffff:10.0.0.1]/
 - internal address refused: https://100.64.0.1/
 - internal address refused: https://0.0.0.0/
-- http:// address reported without a request (insecureAddress): http://127.0.0.1:43477/ok
+- http:// address reported without a request (insecureAddress): http://127.0.0.1:42925/ok
 - http:// address reported without a request (insecureAddress): http://example.org/
 - an address with user information is invalid, not requested
 - nothing reached the local server without ALLOW_PRIVATE
@@ -5485,7 +5485,7 @@ The checks of every program about searching, filtering and finding — the recor
 - no key: 401 api.keyMissing with a Bearer challenge
 - a wrong key is refused (rk_nothing…)
 - a wrong key is refused (Basic abc…)
-- a wrong key is refused (rk_47b7b4793e4…)
+- a wrong key is refused (rk_cf1c923629f…)
 - a wrong key is refused (rk_00000000000…)
 - who am I: the key, its organisation, the limit
 - GET /portal/api/v1 (no slash) goes to the same place
@@ -5903,7 +5903,7 @@ The checks of every program about searching, filtering and finding — the recor
 - a user name without a password is refused
 - credentials without encryption are refused
 - an unknown security mode is refused
-- default ports: 465 for tls2026-12-01 14:59:24,908 INFO portal.worker Housekeeping aggregate: 1.
+- default ports: 465 for tls
 - default security starttls on 587
 - the test settings are usable
 - STARTTLS, then authentication, then the message
@@ -6005,7 +6005,7 @@ The checks of every program about searching, filtering and finding — the recor
 - a link of a disabled account is refused
 - …and cannot set its password
 - ten invalid links per browser address, then a pause
-- reset of a user with an address: a link by e-mail, no password shown2026-12-01 14:59:47,928 INFO portal.worker Job a592ef411bd948bfb93e5f6ee14c3fe8 (mail of maria) started, attempt 1, from item 0 of 1.
+- reset of a user with an address: a link by e-mail, no password shown
 - …the password stops working at once, the user's sessions end
 - …the message says an administrator reset it
 - …and the link sets a new password
@@ -6826,7 +6826,7 @@ The checks of every program about searching, filtering and finding — the recor
 
 - features.md: every table has a Checks column (296 features)
 - …every feature cites at least one check
-- …each reference names a program of the inventory (762 references)
+- …each reference names a program of the inventory (763 references)
 - …and words found in one of its checks
 - every test program is in the inventory (89)
 - …and the inventory holds no program that no longer exists
@@ -7455,8 +7455,7 @@ Runs on the CI only (a real MongoDB); see `dev-tests/README.md`.
 - B: existing portal users detected, no first user
 - B: site with certificate kept, certbot not called
 - B: an nginx package without the November 2026 fixes: warned, with the command that updates it
-- B: a kept site that serves HTTP/2: warned, with the command that turns it off
-- B: ... and that command leaves the listen lines without http2, the rest unchanged
+- B: a kept site that serves HTTP/2, which nginx refuses without it too (no certificate for its 443 server): put back byte for byte, the operator told (ADR 0042 §2.5)
 - B: a kept site with a server that keeps an access log, which nginx refuses with access_log off (no certificate for its 443 server): put back byte for byte, the operator told
 - B: ... and the run goes on (exit status 0 above, the summary printed)
 - C: exit status 0
@@ -7469,6 +7468,7 @@ Runs on the CI only (a real MongoDB); see `dev-tests/README.md`.
 - C: ... the host nginx's limits added beside it, then tested and reloaded (ADR 0063)
 - C: BACKUP_RECIPIENTS in .env: no backup key made on the server, the recipients kept
 - C: a kept site written by hand: access_log off given to each server (one on one line, before its closing brace; one after its opening line), nothing else changed (ADR 0043)
+- C: a kept site that serves HTTP/2: http2 taken out of both listen lines and 'http2 on;' removed, the comment kept, tested and reloaded (ADR 0042 §2.5)
 - C: Compose accepts the rewritten .env
 - D: exit status 0
 - D: HTTPS site with the given files
