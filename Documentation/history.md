@@ -2069,3 +2069,12 @@ made-up host name, and alerts the server administrators when an answer repeats i
 names was not taken (it needs a certificate or a feature missing from Ubuntu 22.04's nginx). 11 mutations, all caught
 (two first survived: the test replaced the request itself, so its own settings were never exercised; a real request to
 a local server that echoes the `Host` now checks them).
+
+Then F-023's residual (`ae02b27`; [ADR 0067](adr/0067-data-entry-request-bodies.md)): the portal checks every request
+body since ADR 0040, but the official data entry API and the resolver's web server had not been swept. A sweep of the
+data entry API — every place of a valid body of each write route replaced by values of every kind, about two thousand
+requests — found 148 answered 500: a link type without its prefix, a link or a language list of another kind,
+qualifiers that were `null`. A module of the API now checks the kind of each field it reads before its logic and
+answers 400 naming the field; the same sweep, kept as a development test, finds none. On the way it found a valid
+Resolver CE v2 entry refused (two languages for one link: the converter read the other v2 format's field), now
+accepted. The resolver's web server answers `GET` only and reads no body. 10 mutations, all caught.

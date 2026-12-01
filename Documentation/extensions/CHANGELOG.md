@@ -2,6 +2,18 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### The data entry API's request bodies checked (session 78)
+- **Changed: the official data entry API answers a malformed body with 400 naming the field, no longer 500**
+  ([ADR 0067](../adr/0067-data-entry-request-bodies.md), residual of finding F-023; code `ae02b27`): a link that is not
+  an object, a link type without its prefix (`pip` for `gs1:pip`), `hreflang` that is not a list of texts, qualifiers
+  that are not a list of objects of texts, a list entry that is not an object… on `POST /new`, `POST /validate`, `PUT`
+  and `DELETE`. The answer says which field to correct (`links[2].hreflang must be a list of texts`). Nothing such a
+  request sent was ever stored; fields the API does not read are still ignored.
+- **Fixed: a Resolver CE v2 entry with two languages for the same link is accepted** (the official converter read the
+  other v2 format's `language` field and refused it with *Missing key during conversion*).
+- **Operators:** nothing to do (`git pull` and `docker compose up -d --build`). A system that sends bodies to the data
+  entry API and relied on a 500 for these mistakes now gets 400.
+
 ### The server's nginx watched for a repeated host name (session 78)
 - **Added: a monitoring check, *Host name at the server's nginx*** ([ADR 0039](../adr/0039-known-public-names.md) §2.4,
   residual of finding F-022; code `d90d3f5`). Once an hour the portal asks the installation's own address, over HTTP and
