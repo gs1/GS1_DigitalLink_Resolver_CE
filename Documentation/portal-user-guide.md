@@ -1221,7 +1221,8 @@ with its colours, logo and icon kept; a title of your own is never changed.
 
 To help an organisation, select **Support access** on its row, write the **reason** (5 to 200 characters, e.g. a
 ticket number) and **Open support access**. The reason is recorded in the organisation's audit trail, which its
-administrators read.
+administrators read, and they receive an e-mail with your user name, the reason and the time (an alert: an
+administrator who switched alerts off in *Options → E-mail* sees it in the trail only).
 
 ![Support access banner](images/guide/support-banner.png)
 

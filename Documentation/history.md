@@ -2193,3 +2193,11 @@ before 3.2.0, or changed by hand — went on serving HTTP/2 until the operator a
 printed. The installer now takes `http2` out of the site's `listen` lines and removes an `http2 on;` line itself, as it
 already did for the access log in session 79: nginx tests the change, and a refused site is put back byte for byte.
 Both changes now go through one function that never writes an empty site. 8 mutations, all caught.
+
+The second half of gap G-21 (`ca62bc4`; [ADR 0068](adr/0068-support-access-tells-organisations.md)), a residual of finding
+F-028: when a server administrator opens support access to an organisation, its administrators now receive an alert
+with who opened it, the reason and the time; until now the opening was only an event in the organisation's trail. The
+message comes in the twelve languages, and the support dialog says the reason is sent. A first draft passed the server
+administrator's name as `user`, the name `notify.send()` already gives the recipient: the call would have failed at the
+first message sent; a check through the real `notify.send()` now guards it. 8 mutations, all caught.
+

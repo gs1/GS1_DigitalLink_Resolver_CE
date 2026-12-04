@@ -2,6 +2,18 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### Organisations told when support access to their data is opened (session 82)
+- **New: an e-mail to the organisation's administrators each time a server administrator opens support access**
+  ([ADR 0068](../adr/0068-support-access-tells-organisations.md), gap G-21, residual of finding F-028; code `ca62bc4`):
+  who opened it, the reason as written, when, and that the access is read only and ends when it is closed or at sign
+  out. Until now the opening was only an event in the organisation's audit trail, which its administrators had to read
+  to learn of it. The message is an alert: on by default, an administrator may switch alerts off in
+  *Options → E-mail*; closing support access sends nothing (it stays in the trail). The support dialog now says that
+  the reason is sent to the organisation's administrators.
+- **Translators:** one new e-mail message (`support-open`) and one changed text (`support.intro`), in the twelve
+  languages; the ten other than pt-BR and en-GB are drafts.
+- **Operators:** nothing to do; with e-mail configured, the organisations' administrators receive the message.
+
 ### A kept site over HTTP/1.1 only (session 82)
 - **Changed: the installer turns HTTP/2 off in a Let's Encrypt site it keeps**
   ([ADR 0042](../adr/0042-host-nginx.md) §2.5, residual of finding F-030; code `d80947a`): a site written before 3.2.0,
