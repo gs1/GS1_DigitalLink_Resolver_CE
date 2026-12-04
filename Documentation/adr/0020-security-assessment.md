@@ -36,7 +36,9 @@ to the official maintainers about the public `GET /api/index` (29 October 2026) 
      forwarding, DNS, OpenID Connect discovery); the infrastructure; the supply chain.
    - **Phase 2 — adversarial verification**: a second, independent pass tries to refute each finding; an
      authorisation matrix (every route × role × organisation) and fuzzing of the resolver's path parser become
-     permanent development tests.
+     permanent development tests. *Amended by [ADR 0071](0071-adversarial-verification.md) (4 December 2026):* three
+     parts, each its own delivery — the authorisation matrix first, then the fuzzing (and the validators compared),
+     then the second pass over every finding.
    - **Phase 3 — fixes**, each with its test, one topic per commit, as every other change.
    - **Phase 4 — dynamic tests on the staging installation**, run by the owner with the steps given (the sessions cannot
      reach the servers), and an **independent penetration test** before production, which the owner decides with item
