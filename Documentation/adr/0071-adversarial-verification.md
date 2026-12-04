@@ -102,3 +102,21 @@ asked for a second, independent pass that tries to refute each finding.
   fixed number of fuzz cases. A longer fuzz run is a command away when the parser changes.
 - The programs prove the absence of the failures they look for, on the inputs they try; they do not replace the
   independent penetration test before production (ADR 0020, phase 4).
+
+## 6. Delivery and findings
+
+- **A — the matrix** (`4cebd20`): 284 checks over 120 routes and methods; 19 mutations, all caught. It found nothing.
+- **B — the fuzzing** (this delivery): `dev-tests/resolver/test_fuzz_paths.py`, 3,000 cases by default; 8 mutations,
+  all caught. The requests reach the resolver as the installation's proxy passes them on — the URI as received in
+  `RAW_URI`, `Host` the upstream's name, the public name in `X-Forwarded-Host` — so that an answer naming the
+  upstream is seen. It found **F-034**: a path with repeated slashes in the key or at its end (`//01/<GTIN>`,
+  `/01//<GTIN>`, `/01/<GTIN>//`) was answered by Werkzeug's routing with a 308 to the same path, built from the
+  request's scheme and `Host`: behind the proxy, `http://resolver-web/api/01/<GTIN>`, a name that exists only inside
+  the containers' network, so the scan led nowhere; and the redirect decoded a `%2F` inside a value. Repeated slashes
+  in the qualifiers were already read as nothing. *Fixed* (deliberate change to the official code): the resolver reads
+  repeated slashes as one before routing (`CollapsedSlashes` in `web_server/src/__init__.py`, in the path and the raw
+  URI, inside the time budget and outside the domains' middleware), and Werkzeug's merging of slashes is off, so no
+  redirect is built from the request's `Host`. Checks: the fuzzing program's, and one in `test_domains_resolver.py`
+  for an organisation's domain with a stem; both fail before the fix.
+- The comparison of the portal's, the data entry API's and the resolver's validators, and part **C**, follow.
+

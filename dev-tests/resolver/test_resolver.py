@@ -851,7 +851,8 @@ if saved is not None:
     os.environ[db_budget.SETTING] = saved
 check("…the budget wraps the whole application, the domains' middleware included",
       isinstance(client.application.wsgi_app, db_budget.Budget)
-      and type(client.application.wsgi_app.app).__name__ == "Middleware", type(client.application.wsgi_app))
+      and type(client.application.wsgi_app.app).__name__ == "CollapsedSlashes"      # repeated slashes (F-034)
+      and type(client.application.wsgi_app.app.app).__name__ == "Middleware", type(client.application.wsgi_app))
 
 OUTAGE = r"""
 import json, logging, os, sys, time

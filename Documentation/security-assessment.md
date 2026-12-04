@@ -3,7 +3,8 @@
 Every finding of the assessment is fixed and released in **3.2.0** (23 November 2026): 33 in the code this project
 added (F-001 to F-033) and 6 in code that came from the official GS1 Resolver CE (U-001 to U-006). The residuals
 worth doing that their fixes left are released in **3.3.0** (1 December 2026); of the others, two are released in
-**3.4.0** (4 December 2026) and the rest are accepted as limits an operator should know (§5). This page says what was assessed, how, what was fixed and with what proof. It is
+**3.4.0** (4 December 2026) and the rest are accepted as limits an operator should know (§5). Phase 2, the
+adversarial verification, found one more, F-034, fixed and not yet released. This page says what was assessed, how, what was fixed and with what proof. It is
 kept in step by each fix ([ADR 0055](adr/0055-public-assessment-record.md)).
 
 ## 1. Why, and what it covers
@@ -31,8 +32,8 @@ another, a user beyond their role, wrong data registered, wrong routing, and the
 | A private register | each weakness — where, how, its consequence — kept outside the repository until fixed; never described in a public document before its fix |
 | One fix per delivery | one finding (or one residual) at a time, with its own ADR where it changes a decision, its code and technical documents in one commit, the changelog and the user documents in the next |
 | Proof | a development test that fails on the code before the fix and passes after it; it stays in the suite as a regression test. Each new check is proved able to fail by mutating the code it guards (mutation checks); the files are restored and compared by checksum |
-| Adversarial verification | phase 2 ([ADR 0071](adr/0071-adversarial-verification.md)): an authorisation matrix that calls every route of the portal and of the tenant API as every kind of actor, with its own scope's objects and with another organisation's, and fails on a route that has no row; fuzzing of the resolver's paths and a second pass over every finding follow |
-| Continuous integration | every push runs the development tests in six jobs (portal, resolver and data entry API with GS1's conformance suite, the portal in a real browser, the home page and proxy on the real nginx, the installer and deployment, and the portal on a real MongoDB); a second workflow looks for known vulnerabilities in lock files and images and attaches an SBOM to each release. The suite holds 7,924 checks in 90 programs ([test-inventory.md](test-inventory.md)) |
+| Adversarial verification | phase 2 ([ADR 0071](adr/0071-adversarial-verification.md)): an authorisation matrix that calls every route of the portal and of the tenant API as every kind of actor, with its own scope's objects and with another organisation's, and fails on a route that has no row; fuzzing of the resolver's paths, seeded, on every push (it found F-034); the comparison of the validators and a second pass over every finding follow |
+| Continuous integration | every push runs the development tests in six jobs (portal, resolver and data entry API with GS1's conformance suite, the portal in a real browser, the home page and proxy on the real nginx, the installer and deployment, and the portal on a real MongoDB); a second workflow looks for known vulnerabilities in lock files and images and attaches an SBOM to each release. The suite holds 7,936 checks in 91 programs ([test-inventory.md](test-inventory.md)) |
 | Staging | each delivery comes with a test plan of steps and expected results that the operator runs on a staging installation |
 
 **What it is not.** It is a review by the maintainers with an AI reviewer, not an independent penetration test; a

@@ -4,6 +4,7 @@ from flask import Blueprint
 from flask_cors import CORS
 import logging
 import os
+import re
 from typing import Any
 import db_budget
 import domains
@@ -22,6 +23,32 @@ from mongo_db_init import mongo, init_mongo
 
 logger = logging.getLogger(__name__)
 
+_SLASHES = re.compile(r'/{2,}')
+
+
+class CollapsedSlashes:
+    """WSGI middleware: repeated slashes in a request's path read as one, before the routes and the organisations' domains
+    see it (finding F-034, Documentation/adr/0071-adversarial-verification.md section 6). Werkzeug's routing answered a
+    path such as //01/<GTIN> with a 308 to the same path built from the request's scheme and Host: behind the
+    installation's proxy, which passes the URI as received and the upstream's name as Host, a redirect to
+    http://resolver-web/api/01/<GTIN>, a name that exists only inside the containers' network. The qualifiers already
+    read empty segments as nothing (web_namespace._request_segments); now the key does too. The raw URI keeps its
+    percent-encoded slashes (a '/' inside a value), so only empty segments go."""
+
+    def __init__(self, app):
+        self.app = app
+
+    def __call__(self, environ, start_response):
+        path = environ.get('PATH_INFO', '')
+        if '//' in path:
+            environ['PATH_INFO'] = _SLASHES.sub('/', path)
+        for name in ('RAW_URI', 'REQUEST_URI'):
+            raw = environ.get(name)
+            if raw and raw.startswith('/') and '//' in raw.partition('?')[0]:
+                raw_path, sep, query = raw.partition('?')
+                environ[name] = _SLASHES.sub('/', raw_path) + sep + query
+        return self.app(environ, start_response)
+
 
 def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     # create and configure the app
@@ -30,6 +57,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     # turn off requiring different routes if the URL ends with a '/'.
     # This will affect all routes, ensuring that any request URL with a trailing slash is matched to its non-slash counterpart.
     app.url_map.strict_slashes = False
+    # and never a redirect for repeated slashes (finding F-034): CollapsedSlashes reads them as one, below
+    app.url_map.merge_slashes = False
 
     # Enable CORS (cross-site scripting allowed)
     CORS(app)
@@ -114,6 +143,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     if domains.MAP.database is None:
         domains.MAP.database = lambda: mongo.cx[domains.portal_db_name()]
     app.wsgi_app = domains.Middleware(app.wsgi_app)
+    # repeated slashes read as one before the domains' middleware and the routes see the path (finding F-034)
+    app.wsgi_app = CollapsedSlashes(app.wsgi_app)
     # every database read of a request, the domains' above included, within one time budget (finding F-032,
     # Documentation/adr/0052-database-time-budget.md)
     app.wsgi_app = db_budget.Budget(app.wsgi_app)

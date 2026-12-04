@@ -71,6 +71,7 @@ PROGRAMS = [
     Program("settings_age", "resolver", "resolver/test_settings_age.py"),
     Program("language_resolver", "resolver", "resolver/test_language_resolver.py"),
     Program("landing", "resolver", "resolver/test_landing.py"),
+    Program("fuzz_paths", "resolver", "resolver/test_fuzz_paths.py", ("GS1_SYNTAX_ENGINE_DIR",), ("node",)),
     Program("load", "resolver", "load/test_load.py"),
     Program("epc_label", "resolver", "portal/test_epc.py", ("EPC_TDS",), ("node",)),
     Program("keys", "portal", "portal/test_keys.py", ("GS1_SYNTAX_ENGINE",), ("node",)),

@@ -26,7 +26,7 @@ AREAS = [
     ("Resolution: the resolver, its pages and its log", ["resolver", "gs1_suite", "epc_binary", "data_entry_api", "data_entry_bodies",
                                                          "mock_parity", "request_log", "domains_resolver",
                                                          "forwarding_resolver", "strict_resolver", "settings_age", "language_resolver",
-                                                         "landing", "load"]),
+                                                         "landing", "fuzz_paths", "load"]),
     ("Records: keys, qualifiers, links and the editor", ["keys", "registration", "data_attributes", "special_chars",
                                                          "dictionary", "engine_messages", "link_types", "governance", "targets", "malformed",
                                                          "fix_serials", "record_delete", "record_revision", "record_revision_e2e", "journal", "portal_e2e", "portal_e2e_without_engine",

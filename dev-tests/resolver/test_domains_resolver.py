@@ -94,13 +94,13 @@ PORTAL["domains"].insert_many([
 ])
 
 
-def ask(path, host=None, header="X-Forwarded-Host", accept="*/*", **extra):
+def ask(path, host=None, header="X-Forwarded-Host", accept="*/*", environ_overrides=None, **extra):
     headers = {"Accept": accept, "User-Agent": "Mozilla/5.0 (iPhone; Mobile)", **extra}
     if host:
         headers[header] = host
     request_log.WRITER.flush()
     EVENTS.delete_many({})
-    response = client.get("/api" + path, headers=headers)
+    response = client.get("/api" + path, headers=headers, environ_overrides=environ_overrides or {})
     request_log.WRITER.flush()
     events = list(EVENTS.find({}, {"_id": 0}))
     return response, (events[0] if len(events) == 1 else None)
@@ -124,6 +124,10 @@ check("…the operator's code: 404", r.status_code == 404, r.status_code)
 r, _ = ask("/gs1" + ACME + "/10/A%2FB", "id.acme.example")
 check("…a batch with %2F after the stem (the raw request URI stripped too)", goes_to(r, "https://acme.example.com/batch"),
       (r.status_code, r.headers.get("Location")))
+r, _ = ask("//gs1//" + ACME[1:] + "//10/A%2FB", "id.acme.example",
+           environ_overrides={"RAW_URI": "/api//gs1//" + ACME[1:] + "//10/A%2FB"})
+check("…the same with repeated slashes, the raw URI's too: read as single ones, the stem removed (finding F-034)",
+      goes_to(r, "https://acme.example.com/batch"), (r.status_code, r.headers.get("Location")))
 r, _ = ask(ACME, "id.acme.example")
 check("…the same code without the stem still resolves (the stem is removed when present)",
       goes_to(r, "https://acme.example.com/product"), r.status_code)

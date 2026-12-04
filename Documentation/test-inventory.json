@@ -213,7 +213,7 @@
     "no key: 401 api.keyMissing with a Bearer challenge",
     "a wrong key is refused (rk_nothing…)",
     "a wrong key is refused (Basic abc…)",
-    "a wrong key is refused (rk_e40f0538ca1…)",
+    "a wrong key is refused (rk_5af940f058e…)",
     "a wrong key is refused (rk_00000000000…)",
     "who am I: the key, its organisation, the limit",
     "GET /portal/api/v1 (no slash) goes to the same place",
@@ -1500,11 +1500,11 @@
   "docs": {
    "area": "The documents",
    "checks": [
-    "features.md: every table has a Checks column (296 features)",
+    "features.md: every table has a Checks column (297 features)",
     "…every feature cites at least one check",
-    "…each reference names a program of the inventory (770 references)",
+    "…each reference names a program of the inventory (776 references)",
     "…and words found in one of its checks",
-    "every test program is in the inventory (90)",
+    "every test program is in the inventory (91)",
     "…and the inventory holds no program that no longer exists",
     "…its page lists every program with its count",
     "…and gathers every search and filter, the search by EPC included",
@@ -1697,6 +1697,7 @@
     "…another organisation's code: 404, as a code nobody registered",
     "…the operator's code: 404",
     "…a batch with %2F after the stem (the raw request URI stripped too)",
+    "…the same with repeated slashes, the raw URI's too: read as single ones, the stem removed (finding F-034)",
     "…the same code without the stem still resolves (the stem is removed when present)",
     "…a browser asking for another organisation's code gets the 404 page, without its link types",
     "…its linkset is not given either",
@@ -1754,7 +1755,7 @@
     "the proxy passes the public host to the resolver",
     "the host's site sends plain HTTP to the installation's name, not to the Host the client sent"
    ],
-   "count": 61,
+   "count": 62,
    "ciOnly": false
   },
   "engine_messages": {
@@ -2306,6 +2307,24 @@
    "count": 32,
    "ciOnly": false
   },
+  "fuzz_paths": {
+   "area": "Resolution: the resolver, its pages and its log",
+   "checks": [
+    "the GS1 Barcode Syntax Engine answers in the process (gs1_syntax.py)",
+    "compressed forms of the records made by the toolkit, for the cases that use them",
+    "a path with repeated slashes is answered as the same path with single ones, never redirected",
+    "every case answered, never a 500, each within its time and reads",
+    "a redirect goes to a target registered for the key asked for, on its host, with the request's query string",
+    "the level that answers is the most specific registered level that applies to the qualifiers asked for",
+    "no answer carries another key's host or description",
+    "no answer names a Host the installation does not know, nor its internal name",
+    "the same request gives the same answer",
+    "the cases reach every kind of answer (redirect, linkset, choice, refusal, unknown code)",
+    "the cases predict the answering level of many requests (one in ten at least)"
+   ],
+   "count": 11,
+   "ciOnly": false
+  },
   "gcp": {
    "area": "Labels, RFID and NFC",
    "checks": [
@@ -2809,7 +2828,7 @@
     "nginx starts while a service name has no address yet",
     "…and answers that service's paths with an error meanwhile (502)",
     "…while the other services answer",
-    "the service is found once its name has an address, without restarting nginx (1.9 s)",
+    "the service is found once its name has an address, without restarting nginx (2.1 s)",
     "GET / → 200 text/html",
     "GET / serves the home page, not the resolver",
     "GET / carries the Content Security Policy",
@@ -4473,7 +4492,7 @@
     "internal address refused: https://[::ffff:10.0.0.1]/",
     "internal address refused: https://100.64.0.1/",
     "internal address refused: https://0.0.0.0/",
-    "http:// address reported without a request (insecureAddress): http://127.0.0.1:35735/ok",
+    "http:// address reported without a request (insecureAddress): http://127.0.0.1:37249/ok",
     "http:// address reported without a request (insecureAddress): http://example.org/",
     "an address with user information is invalid, not requested",
     "nothing reached the local server without ALLOW_PRIVATE",
@@ -6917,7 +6936,7 @@
     "a base64url segment that does not decompress: 400, its answer kept too",
     "…and the toolkit's own error text is not sent to the client",
     "…answered by the same process, kept between requests (no Node.js start-up per request)",
-    "a hundred codes not seen before: one process, a few milliseconds each (0.2 ms; a Node.js start-up per request took tens)",
+    "a hundred codes not seen before: one process, a few milliseconds each (0.3 ms; a Node.js start-up per request took tens)",
     "?compress=true is asked of the same process (/01/09506000134352 → /ARFKk4XBoA)",
     "a toolkit process ends by itself when its input closes",
     "…and the next request, finding it ended, is answered by a new process",
@@ -7547,7 +7566,7 @@
     "Bandit is the release of the tests' lock (1.9.4)",
     "ShellCheck is the release of the tests' lock (shellcheck-py 0.11.0.1)",
     "Bandit: no finding of any severity in the Python code, and every file read",
-    "…Bandit read the code (20694 lines)",
+    "…Bandit read the code (20718 lines)",
     "ShellCheck: no finding down to the 'info' level in the shell scripts",
     "every '# nosec' names the checks it silences and says why ('# nosec B<nnn>  # <reason>')",
     "every '# shellcheck disable=' names the checks and says why ('# shellcheck disable=SC<nnnn>  # <reason>')",
