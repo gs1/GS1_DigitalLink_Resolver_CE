@@ -2215,3 +2215,9 @@ a lead paragraph says what an update asks of operators (rebuilding, running the 
 accepted limits once) and that nothing changes for integrators. It is a minor release rather than a patch because it
 adds an e-mail message and changes a text of the portal. The assessment record's *Release* column gives 3.4.0 for the
 two residuals it had marked unreleased. With the owner away, the recommended version was taken.
+
+The owner authorised `master`, which was fast-forwarded to the release commit (`2024a92`); its continuous integration
+was green in every job; the tag `v3.4.0` and its GitHub release by the owner, on that commit, with the images' SBOMs.
+The `upstream` branch received the tag (`ba47541`): the fork's own files kept deleted, backlog item 10.6 removed while
+the branch's own addresses and wording were kept, and the inventory rebuilt on that tree; every group but the
+database's passed there.
