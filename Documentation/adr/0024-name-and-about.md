@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (15 November 2026) |
+| Status | **Accepted** (15 November 2026). Section 2.1 amended by [ADR 0070](0070-name-suite-ce.md) (4 December 2026: the name becomes *GS1 Digital Link Resolver Suite CE*) |
 | Backlog item | the owner's request of 15 November 2026 (before F-005) |
 | Decided by | the owner: the name *GS1 Digital Link Resolver Suite*; an About section in the portal's menu, on its sign-in page and in the home page's footer, in the twelve languages; the origin and every third-party component named with its licence. Taken as recommended under the owner's standing instruction: the details of sections 2.2 to 2.6 |
 

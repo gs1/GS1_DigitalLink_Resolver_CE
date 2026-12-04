@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (21 October 2026). Implemented in one delivery; the tab icon and the pages served with the title in them added the same day, at the owner's request (section 6) |
+| Status | **Accepted** (21 October 2026). Implemented in one delivery; the tab icon and the pages served with the title in them added the same day, at the owner's request (section 6). Section 7 amended by [ADR 0070](0070-name-suite-ce.md) (4 December 2026: the original title becomes *GS1 Digital Link Resolver Suite CE*) |
 | Backlog item | The owner's request of 21 October, before the staging tests of session 17 |
 | Decided by | the owner of the branch, who gave the requirements; the recommended option on the points they left open (section 4) |
 
@@ -100,3 +100,10 @@ with an empty title stored the original title of the time, so a stored title equ
 (`appearance.FORMER_TITLES`, and the same list in `web_server/src/web_pages.py`) is read as the original title of
 today, not as the operator's choice; the colours, logo and icon stored with it stay. A title that only contains the old
 name (for example *GS1 Resolver Community Edition (Acme)*) is the operator's.
+
+## 8. Note of 4 December 2026: the original title is now *GS1 Digital Link Resolver Suite CE*
+
+[ADR 0070](0070-name-suite-ce.md) added *CE* to the project's name: the original title is *GS1 Digital Link Resolver
+Suite CE*. *GS1 Digital Link Resolver Suite* joins *GS1 Resolver Community Edition* among the former defaults
+(`appearance.FORMER_TITLES` and `web_server/src/web_pages.py`): stored, it is read as the original title of today, with
+the colours, logo and icon stored with it.

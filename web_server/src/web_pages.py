@@ -27,9 +27,9 @@ from flask import g, render_template_string, request
 
 import settings_age
 
-PRODUCT_NAME = os.getenv('RESOLVER_PRODUCT_NAME', 'GS1 Digital Link Resolver Suite')       # ADR 0024
+PRODUCT_NAME = os.getenv('RESOLVER_PRODUCT_NAME', 'GS1 Digital Link Resolver Suite CE')    # ADR 0024, ADR 0070
 # A stored title equal to a former default is not the operator's choice (portal/appearance.py, FORMER_TITLES).
-FORMER_TITLES = ('GS1 Resolver Community Edition',)
+FORMER_TITLES = ('GS1 Resolver Community Edition', 'GS1 Digital Link Resolver Suite')
 # Operator shown in the footer (see .env.example), beside the link to the installation's privacy notice (ADR 0017).
 ORG_NAME = os.getenv('RESOLVER_ORG_NAME', '').strip()
 ORG_URL = os.getenv('RESOLVER_ORG_URL', '').strip()

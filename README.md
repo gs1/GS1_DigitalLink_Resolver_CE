@@ -1,4 +1,4 @@
-# GS1 Digital Link Resolver Suite
+# GS1 Digital Link Resolver Suite CE
 
 [![Development tests](https://github.com/ricardomelo/GS1_DigitalLink_Resolver_CE/actions/workflows/dev-tests.yml/badge.svg?branch=master)](https://github.com/ricardomelo/GS1_DigitalLink_Resolver_CE/actions/workflows/dev-tests.yml)
 ![GS1-Conformant Resolver 1.2.1](https://img.shields.io/badge/GS1--Conformant%20Resolver-1.2.1-002c6c)
@@ -758,7 +758,7 @@ to `.env` to use the portal over plain HTTP, then open http://localhost:8080/.
 ### Upgrading an installation of the official GS1 Resolver CE v3
 
 An installation of the official project (`github.com/gs1/GS1_DigitalLink_Resolver_CE`, v3, run with
-`docker compose up`) becomes the GS1 Digital Link Resolver Suite **in place**, in its own folder, so that its database volume and its
+`docker compose up`) becomes the GS1 Digital Link Resolver Suite CE **in place**, in its own folder, so that its database volume and its
 records stay: `scripts/upgrade-from-official.sh` checks the installation, backs up the database, stops the official
 containers (the volume is kept), checks out this branch beside the official one, keeps the database's credentials and
 the data entry API's token in `.env`, runs the installer and compares the number of records before and after.
@@ -993,7 +993,6 @@ know whose data they handle.
 | | 12.3 | **Structured data with the GS1 Web Vocabulary** (added by the owner on 1 December 2026, for later): the item's page carries a JSON-LD description of the product and its brand owner in the GS1 Web Vocabulary (`gs1:Product`, `gs1:gtin`, `gs1:productName`, `gs1:brand`, `gs1:Organization` …) besides today's linkset, from the record, the brand and the organisation's attributes (11.3); checked against the vocabulary's definitions; an ADR first (which properties, which data, the languages) | M | 11.3 |
 | | 12.4 | **A map of the resolution flow** (added by the owner on 1 December 2026, for later): every kind of request — any key, with or without batch, serial or other qualifiers, compressed and EPC forms, `linkType`, language, `context`, `Accept`, an organisation's domain, forwarding, the strict mode — followed through each check and decision to its answer (307, 300, 404, 503, the linkset, the item's page), as a document with diagrams, each step citing the code and the checks that prove it, kept in step with the resolver | M | — |
 | | 12.5 | **A graphic map of a record's answers in the portal**, to be evaluated (added by the owner on 1 December 2026, for later): a metro-style map — a line per kind of request, the decision points as stations, branches, the final targets — showing which requests a record answers itself, which walk up to another level, which fall back or end in 404, and which links are never reached; mock-ups first, then an ADR | M | 12.4 |
-| Name | 13.1 | **The project's and the whole tool's name becomes "GS1 Digital Link Resolver Suite - CE"** (added by the owner on 1 December 2026, for later): today "GS1 Digital Link Resolver Suite" ([ADR 0024](Documentation/adr/0024-name-and-about.md)); the portal, the resolver's pages, the home page, the e-mail messages (twelve languages), the documents, the images' labels and the repository's description; starts with an ADR that amends ADR 0024 | S | — |
 
 The items of the "later" list are done: the record search reads scanners and RFID readers, exports follow the
 filters (which stay in the address), serial numbers registered with their batch can be fixed, the data entry API
