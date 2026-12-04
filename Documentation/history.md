@@ -2208,3 +2208,10 @@ record's new section *Accepted limits*, which replaces *Hardening in progress*. 
 change what a scan answers, read an organisation's data or take an account is never accepted: the one of that kind
 (guessing passwords from many addresses) stays with backlog item 10.3, a second factor. Backlog item 10.6 is closed.
 
+## Session 83 — release 3.4.0
+
+The changelog's unreleased section, session 82, became **3.4.0** (4 December), the end of the assessment's residuals:
+a lead paragraph says what an update asks of operators (rebuilding, running the installer again, reading the record's
+accepted limits once) and that nothing changes for integrators. It is a minor release rather than a patch because it
+adds an e-mail message and changes a text of the portal. The assessment record's *Release* column gives 3.4.0 for the
+two residuals it had marked unreleased. With the owner away, the recommended version was taken.

@@ -1,6 +1,19 @@
 # Changelog
 
-## Unreleased (branch gs1br/develop)
+## 3.4.0 — 4 December 2026
+
+The end of the assessment's residuals: the three entries below (session 82). Of what the fixes of 3.3.0 had left, two
+are done here — an e-mail to an organisation's administrators when a server administrator opens support access to its
+data, and a site the installer keeps served over HTTP/1.1 — and the others are accepted as limits an operator should
+know, listed with what to do about each in the [assessment record](../security-assessment.md)'s section 5. A minor
+release of v3: the same architecture and services, an installation of 3.3.x upgraded in place, no stored data to
+migrate and nothing to add to `.env`. It is minor rather than a patch because it adds an e-mail message and changes a
+text of the portal.
+
+To update an installation: `git pull`; `docker compose up -d --build`; then `sudo scripts/install.sh` again, which
+keeps your settings and site and turns HTTP/2 off in a Let's Encrypt site it keeps. Read the assessment record's
+section 5 *Accepted limits* once. Nothing changes for integrators: the APIs, the resolver's answers and the stored
+records are as in 3.3.0.
 
 ### The assessment's remaining residuals: done or accepted (session 82)
 - **Documentation: the [security assessment record](../security-assessment.md) ends with the limits an operator should
