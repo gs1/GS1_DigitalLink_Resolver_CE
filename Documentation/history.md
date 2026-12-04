@@ -2229,3 +2229,23 @@ read as the new one, as was done for the name before; the user guide's images th
 the others restored. The owner also decided against a script on the staging server that would update it by itself
 during the holidays: the sessions go on under the owner's eye, and the staging tests resume in January with the test
 plan.
+
+## Session 84 — phase 2 of the security assessment: the authorisation matrix
+
+Backlog item 10.2 began with its record ([ADR 0071](adr/0071-adversarial-verification.md), `b98b284`), which amends
+ADR 0020: phase 2 delivers in three parts, each its own delivery — an authorisation matrix, the fuzzing of the
+resolver's paths (then the same generator fed to the portal's and the data entry API's validators), and a second pass
+over every finding of the private register. With the owner away, the recommended option was taken at each point: the
+matrix's expectations as the gates of each route, from which every actor's answer is derived, rather than some 1,800
+cells written by hand or the decorators read back; the fuzzer driven by a seeded generator of the project's own, with no
+new dependency.
+
+The matrix came first (`4cebd20`): `dev-tests/portal/test_authz_matrix.py` reads the application's own table of
+routes, 120 routes and methods with the tenant API, and fails on one without a row. Every actor — two organisations and
+the operator with each role, a user limited to one prefix, a temporary password, a disabled account, a server
+administrator outside and inside support access, API keys of each scope, nobody — calls every route; every route that
+takes an organisation's object is called with another scope's object, and nothing of another scope may appear in an
+answer or change. 284 checks run in about eleven seconds; 19 mutations — an owner check, a gate, a list's filter, a
+scope query removed, a route without a row — were all caught. One of them first went unnoticed: removing the scope
+from a domain's lookup changed nothing while the other organisation's domain was only claimed, since a claim is stored
+under its organisation's own id; the sweep now proves its domains first. The matrix found nothing to fix.

@@ -2,6 +2,18 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### The authorisation matrix (session 84)
+- **Added: who may call each route, checked on every push** ([ADR 0071](../adr/0071-adversarial-verification.md),
+  backlog item 10.2, phase 2 of the security assessment; code `4cebd20`): a development test calls every route of the
+  portal and of the organisations' API as every kind of user and API key — readers, editors and administrators of two
+  organisations and of the operator, a user limited to one prefix, an account with a temporary password, a disabled
+  account, a server administrator with and without support access, API keys of each scope with and without prefixes,
+  and nobody — with their own objects and with another organisation's records, users, keys, domains, brands, single
+  sign-on, link checks, imports, sessions and audit receipts. It fails when a route lets in someone it should refuse,
+  answers with anything of another organisation or changes it, and when a new route has no row saying who may call
+  it. It found nothing to fix.
+- **Operators, integrators and translators:** nothing changes.
+
 ### The name GS1 Digital Link Resolver Suite CE (session 83)
 - **Changed, deliberately: the project is called GS1 Digital Link Resolver Suite CE**
   ([ADR 0070](../adr/0070-name-suite-ce.md), backlog item 13.1; code `98ab67e`): *CE* for *Community Edition*, as in
