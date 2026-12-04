@@ -313,7 +313,7 @@
  "access.serverAdmin": "Nur ein Serveradministrator kann dies tun.",
  "auth.tenantDisabled": "Die Organisation Ihres Benutzers ist deaktiviert. Wenden Sie sich an den Serveradministrator.",
  "support.title": "Supportzugriff",
- "support.intro": "Sie sehen die Einträge, den Verlauf und das Aktivitätsprotokoll von {name}, ohne etwas zu ändern. Der Grund wird im Aktivitätsprotokoll der Organisation erfasst, das ihre Administratoren lesen.",
+ "support.intro": "Sie sehen die Einträge, den Verlauf und das Aktivitätsprotokoll von {name}, ohne etwas zu ändern. Der Grund wird im Aktivitätsprotokoll der Organisation erfasst, das ihre Administratoren lesen, und ihnen per E-Mail mitgeteilt.",
  "support.reason.label": "Grund",
  "support.reason.placeholder": "z. B. Ticket 42, falsches Ziel bei Charge L1",
  "support.reason": "Geben Sie einen Grund mit {min} bis {max} Zeichen an.",

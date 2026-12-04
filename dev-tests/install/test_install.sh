@@ -219,11 +219,7 @@ check "B: previous .env backed up with mode 600" "ls $SB/repo/.env.bak-* >/dev/n
 check "B: existing portal users detected, no first user" "grep -q 'existing users are kept' $SB/state/out && [[ -z \$(envval PORTAL_ADMIN_PASSWORD) ]]"
 check "B: site with certificate kept, certbot not called" "! grep -q '^certbot' $SB/state/calls"
 check "B: an nginx package without the November 2026 fixes: warned, with the command that updates it" "grep -q 'nginx 1.24.0-2ubuntu7.19 predates the security fixes of November 2026' $SB/state/out && grep -q 'sudo apt-get install --only-upgrade nginx' $SB/state/out"
-check "B: a kept site that serves HTTP/2: warned, with the command that turns it off" "grep -q 'The site serves HTTP/2' $SB/state/out && grep -q 'To turn it off: sudo sed -i -E' $SB/state/out"
-B_SED=$(grep -o "sed -i -E '[^']*'" "$SB/state/out" | head -n 1)
-cp "$SB/nginx/sites-available/gs1resolver" "$SB/state/h2-site"
-eval "$B_SED $SB/state/h2-site"
-check "B: ... and that command leaves the listen lines without http2, the rest unchanged" "[[ -n \"$B_SED\" ]] && ! grep -q http2 $SB/state/h2-site && [[ \$(grep -c 'listen 443 ssl;' $SB/state/h2-site) == 1 ]] && diff <(grep -v listen $SB/state/h2-site) <(grep -v listen $SB/nginx/sites-available/gs1resolver) >/dev/null"
+check "B: a kept site that serves HTTP/2, which nginx refuses without it too (no certificate for its 443 server): put back byte for byte, the operator told (ADR 0042 §2.5)" "cmp -s $SB/state/b-site $SB/nginx/sites-available/gs1resolver && grep -q 'The site serves HTTP/2' $SB/state/out && grep -q 'nginx refused it without' $SB/state/out && ! grep -q 'HTTP/2 turned off' $SB/state/out && ! grep -q 'sed -i' $SB/state/out"
 check "B: a kept site with a server that keeps an access log, which nginx refuses with access_log off (no certificate for its 443 server): put back byte for byte, the operator told" "cmp -s $SB/state/b-site $SB/nginx/sites-available/gs1resolver && grep -q 'The site keeps an access log' $SB/state/out && grep -q 'so it was put back as it was' $SB/state/out && ! grep -q 'none of its servers keeps an access log now' $SB/state/out && ! grep -q 'systemctl reload nginx' $SB/state/calls"
 check "B: ... and the run goes on (exit status 0 above, the summary printed)" "grep -q 'E-mail relay' $SB/state/out"
 
@@ -245,7 +241,10 @@ touch "$SB/state/volume-resolver-database-volume" "$SB/state/volume-resolver-por
 cat > "$SB/nginx/sites-available/gs1resolver" <<'EOF'
 server { listen 80; server_name idhml.example.org; return 301 https://$host$request_uri; }
 server {
-    listen 443 ssl; server_name idhml.example.org;
+    listen 443 ssl http2; server_name idhml.example.org;
+    listen [::]:443 ssl http2;
+    http2 on;
+    # http2 was the operator's choice
     ssl_certificate /etc/ssl/certs/ssl-cert-snakeoil.pem;
     ssl_certificate_key /etc/ssl/private/ssl-cert-snakeoil.key;
     location / { proxy_pass http://127.0.0.1:8080; }
@@ -262,7 +261,8 @@ check "C: quoted values read correctly" "[[ \$(envval RESOLVER_CONTACT_STREET) =
 check "C: existing certificate site kept" "grep -q snakeoil $SB/nginx/sites-available/gs1resolver && ! grep -q '^certbot' $SB/state/calls"
 check "C: ... the host nginx's limits added beside it, then tested and reloaded (ADR 0063)" "[[ -f $SB/nginx/conf.d/gs1resolver-limits.conf ]] && grep -q '^nginx -t' $SB/state/calls && grep -q 'systemctl reload nginx' $SB/state/calls"
 check "C: BACKUP_RECIPIENTS in .env: no backup key made on the server, the recipients kept" "[[ ! -e $SB/state/keys/backup.key ]] && grep -q 'Backups encrypted to BACKUP_RECIPIENTS of .env' $SB/state/out && ! grep -q 'Backup key:' $SB/state/out && [[ \$(envval BACKUP_RECIPIENTS) == age1lggyhqrw2nlhcxprm67z43rta597azn8gknawjehu9d9dl0jq3yqqvfafg ]]"
-check "C: a kept site written by hand: access_log off given to each server (one on one line, before its closing brace; one after its opening line), nothing else changed (ADR 0043)" "grep -qF 'server { listen 80; server_name idhml.example.org; return 301 https://\$host\$request_uri; access_log off; }' $SB/nginx/sites-available/gs1resolver && [[ \$(grep -c 'access_log off;' $SB/nginx/sites-available/gs1resolver) == 2 ]] && sed -n 3p $SB/nginx/sites-available/gs1resolver | grep -qx '    access_log off;' && [[ \$(sed -e '/^    access_log off;\$/d' -e 's/ access_log off;//' $SB/nginx/sites-available/gs1resolver | sha256sum) == \$(sha256sum < $SB/state/c-site) ]] && grep -q 'none of its servers keeps an access log now' $SB/state/out"
+check "C: a kept site written by hand: access_log off given to each server (one on one line, before its closing brace; one after its opening line), nothing else changed (ADR 0043)" "grep -qF 'server { listen 80; server_name idhml.example.org; return 301 https://\$host\$request_uri; access_log off; }' $SB/nginx/sites-available/gs1resolver && [[ \$(grep -c 'access_log off;' $SB/nginx/sites-available/gs1resolver) == 2 ]] && sed -n 3p $SB/nginx/sites-available/gs1resolver | grep -qx '    access_log off;' && [[ \$(sed -e '/^    access_log off;\$/d' -e 's/ access_log off;//' $SB/nginx/sites-available/gs1resolver | sha256sum) == \$(sed -e 's/ http2;/;/' -e '/^    http2 on;\$/d' $SB/state/c-site | sha256sum) ]] && grep -q 'none of its servers keeps an access log now' $SB/state/out"
+check "C: a kept site that serves HTTP/2: http2 taken out of both listen lines and 'http2 on;' removed, the comment kept, tested and reloaded (ADR 0042 §2.5)" "grep -q '^    listen 443 ssl; server_name idhml.example.org;\$' $SB/nginx/sites-available/gs1resolver && grep -q '^    listen \\[::\\]:443 ssl;\$' $SB/nginx/sites-available/gs1resolver && ! grep -q 'http2 on' $SB/nginx/sites-available/gs1resolver && [[ \$(grep -c http2 $SB/nginx/sites-available/gs1resolver) == 1 ]] && grep -q 'nginx site gs1resolver: HTTP/2 turned off, the site serves HTTP/1.1 only (ADR 0042)' $SB/state/out && [[ \$(grep -c 'systemctl reload nginx' $SB/state/calls) == 3 ]]"
 check "C: Compose accepts the rewritten .env" "compose_cfg | grep -q 'MONGO_URI: mongodb://resolveradmin:p%40ss'"
 
 # ------------------------------------------------------------------------------ D. own certificate

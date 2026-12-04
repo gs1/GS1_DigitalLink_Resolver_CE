@@ -1,5 +1,52 @@
 # Changelog
 
+## 3.4.0 — 4 December 2026
+
+The end of the assessment's residuals: the three entries below (session 82). Of what the fixes of 3.3.0 had left, two
+are done here — an e-mail to an organisation's administrators when a server administrator opens support access to its
+data, and a site the installer keeps served over HTTP/1.1 — and the others are accepted as limits an operator should
+know, listed with what to do about each in the [assessment record](../security-assessment.md)'s section 5. A minor
+release of v3: the same architecture and services, an installation of 3.3.x upgraded in place, no stored data to
+migrate and nothing to add to `.env`. It is minor rather than a patch because it adds an e-mail message and changes a
+text of the portal.
+
+To update an installation: `git pull`; `docker compose up -d --build`; then `sudo scripts/install.sh` again, which
+keeps your settings and site and turns HTTP/2 off in a Let's Encrypt site it keeps. Read the assessment record's
+section 5 *Accepted limits* once. Nothing changes for integrators: the APIs, the resolver's answers and the stored
+records are as in 3.3.0.
+
+### The assessment's remaining residuals: done or accepted (session 82)
+- **Documentation: the [security assessment record](../security-assessment.md) ends with the limits an operator should
+  know** ([ADR 0069](../adr/0069-accepted-residuals.md), backlog item 10.6): of the residuals the fixes had left, two
+  are done in this release (the two entries below) and the others are accepted for a stated reason — by design,
+  inherent to the technology, a limit of the tests, ending by itself, or a feature rather than a fix. The record's last
+  section, which listed hardening in progress by category, now lists those limits with what to do about each: logs
+  that keep addresses, keys that open what they protect, the host's nginx between installer runs, integrations on the
+  installation's own name, the toolkit's processes, e-mail for organisations' alerts, outages of the database.
+- **Operators:** read the record's section 5 *Accepted limits* once; nothing to change.
+
+### Organisations told when support access to their data is opened (session 82)
+- **New: an e-mail to the organisation's administrators each time a server administrator opens support access**
+  ([ADR 0068](../adr/0068-support-access-tells-organisations.md), gap G-21, residual of finding F-028; code `ca62bc4`):
+  who opened it, the reason as written, when, and that the access is read only and ends when it is closed or at sign
+  out. Until now the opening was only an event in the organisation's audit trail, which its administrators had to read
+  to learn of it. The message is an alert: on by default, an administrator may switch alerts off in
+  *Options → E-mail*; closing support access sends nothing (it stays in the trail). The support dialog now says that
+  the reason is sent to the organisation's administrators.
+- **Translators:** one new e-mail message (`support-open`) and one changed text (`support.intro`), in the twelve
+  languages; the ten other than pt-BR and en-GB are drafts.
+- **Operators:** nothing to do; with e-mail configured, the organisations' administrators receive the message.
+
+### A kept site over HTTP/1.1 only (session 82)
+- **Changed: the installer turns HTTP/2 off in a Let's Encrypt site it keeps**
+  ([ADR 0042](../adr/0042-host-nginx.md) §2.5, residual of finding F-030; code `d80947a`): a site written before 3.2.0,
+  or changed by hand, went on serving HTTP/2 — where nginx's most serious flaws of November 2026 lie — until the
+  operator applied the `sed` command the installer printed. Now the installer takes `http2` out of the site's `listen`
+  lines and removes an `http2 on;` line itself; comments and every other line stay as they are. nginx tests the change,
+  and a site it refuses is put back as it was, with a warning.
+- **Operators:** `git pull`, then `sudo scripts/install.sh`. Browsers and apps then reach the resolver over HTTP/1.1
+  with keep-alive, as on the installations made since 3.2.0.
+
 ## 3.3.0 — 1 December 2026
 
 The residuals' release: everything below down to 3.2.1, from the operator's report of records outside the rules

@@ -487,6 +487,20 @@ TEXTS = {
                   "As requisições desses códigos não chegam aos registros que vocês mantêm neste portal: enquanto a regra estiver ligada, o que vocês salvarem para eles não é o que a leitura encontra. Se vocês não esperavam por isso, procurem o operador do portal. A mudança está na sua trilha de auditoria.\n\n"
                   "Você recebe esta mensagem como administrador; pode desligar os alertas em Opções → E-mail."),
     },
+    "support-open": {
+        "en-GB": ("Support access to the data of {organisation} was opened",
+                  "Hello,\n\n"
+                  "On {at}, {admin}, a server administrator of {operator}, opened support access to the data of {organisation} in the portal, with this reason:\n\n"
+                  "{reason}\n\n"
+                  "Support access is read only: the administrator sees your organisation's data as a reader does and can export it, but cannot change anything. It ends when the administrator closes it or signs out, which is recorded too. If you did not expect it, contact the operator of the portal. The access is in your audit trail.\n\n"
+                  "You receive this message as an administrator; you can switch alerts off in Options → E-mail."),
+        "pt-BR": ("Foi aberto um acesso de suporte aos dados de {organisation}",
+                  "Olá,\n\n"
+                  "Em {at}, {admin}, administrador do servidor de {operator}, abriu um acesso de suporte aos dados de {organisation} no portal, com este motivo:\n\n"
+                  "{reason}\n\n"
+                  "O acesso de suporte é somente leitura: o administrador vê os dados da sua organização como um leitor os vê e pode exportá-los, mas não pode alterar nada. Ele termina quando o administrador o encerra ou sai do portal, o que também fica registrado. Se vocês não esperavam por isso, procurem o operador do portal. O acesso está na sua trilha de auditoria.\n\n"
+                  "Você recebe esta mensagem como administrador; pode desligar os alertas em Opções → E-mail."),
+    },
     "test": {
         "en-GB": ("Test message from the link management portal",
                   "Hello,\n\n"

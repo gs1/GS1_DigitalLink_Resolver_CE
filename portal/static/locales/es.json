@@ -313,7 +313,7 @@
  "access.serverAdmin": "Solo un administrador del servidor puede hacer esto.",
  "auth.tenantDisabled": "La organización de su usuario está desactivada. Póngase en contacto con el administrador del servidor.",
  "support.title": "Acceso de soporte",
- "support.intro": "Verá los registros, el historial y la pista de auditoría de {name}, sin modificar nada. El motivo queda registrado en la pista de auditoría de la organización, que leen sus administradores.",
+ "support.intro": "Verá los registros, el historial y la pista de auditoría de {name}, sin modificar nada. El motivo queda registrado en la pista de auditoría de la organización, que leen sus administradores, y se les envía por correo electrónico.",
  "support.reason.label": "Motivo",
  "support.reason.placeholder": "p. ej., incidencia 42, destino incorrecto en el lote L1",
  "support.reason": "Escriba un motivo de {min} a {max} caracteres.",

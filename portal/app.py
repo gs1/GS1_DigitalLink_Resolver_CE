@@ -3438,6 +3438,15 @@ def alert_history():
 SUPPORT_REASON = (5, 200)
 
 
+def tell_support(tenant: dict, reason: str) -> None:
+    """Support access opened to an organisation (gap G-21, ADR 0068): the message support-open to its administrators,
+    with the server administrator who opened it, the reason as recorded and the time. The support-open event in the
+    organisation's trail is written by the caller."""
+    for user in monitor.recipients(tenant["id"]):
+        notify.send(user, "support-open", admin=g.user, organisation=tenant["name"], reason=reason,
+                    at=notify.now_text() + " UTC")
+
+
 @app.post("/portal/api/support")
 @require_login
 @server_admin_required
@@ -3456,6 +3465,7 @@ def open_support():
     session["support"] = tenant["id"]
     audit.info("user=%s action=support-open tenant=%s", g.user, tenant["id"])
     log_event("support-open", tenant=tenant["id"], detail=reason)
+    tell_support(tenant, reason)
     return message("support.opened", 200, params={"name": tenant["name"]})
 
 

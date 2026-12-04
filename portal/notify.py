@@ -46,6 +46,7 @@ TEMPLATES = {
     "alert-journal": "alerts", "alert-journal-ok": "alerts", "alert-secrets": "alerts", "alert-secrets-ok": "alerts", "alert-hostname": "alerts", "alert-hostname-ok": "alerts", "alert-domain-lapsed": "alerts", "alert-approval-lapsed": "alerts",
     "alert-settings-stale": "alerts", "alert-settings-current": "alerts",
     "forwarding-on": "alerts", "forwarding-off": "alerts", "forwarding-covered": "alerts",
+    "support-open": "alerts",
 }
 # Waits before each new try after a temporary failure, in minutes; after the last, the message has failed.
 RETRY_MINUTES = (1, 5, 15, 60, 120)

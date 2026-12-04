@@ -313,7 +313,7 @@
  "access.serverAdmin": "Seul un administrateur du serveur peut effectuer cette action.",
  "auth.tenantDisabled": "L’organisation de votre utilisateur est désactivée. Contactez l’administrateur du serveur.",
  "support.title": "Accès support",
- "support.intro": "Vous verrez les enregistrements, l’historique et le journal d’audit de {name}, sans rien modifier. Le motif est consigné dans le journal d’audit de l’organisation, que ses administrateurs consultent.",
+ "support.intro": "Vous verrez les enregistrements, l’historique et le journal d’audit de {name}, sans rien modifier. Le motif est consigné dans le journal d’audit de l’organisation, que ses administrateurs consultent, et leur est envoyé par e-mail.",
  "support.reason.label": "Motif",
  "support.reason.placeholder": "ex. ticket 42, cible erronée sur le lot L1",
  "support.reason": "Indiquez un motif de {min} à {max} caractères.",
