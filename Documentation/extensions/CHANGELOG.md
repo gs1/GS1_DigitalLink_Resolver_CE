@@ -2,6 +2,24 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### Repeated slashes in a scanned address; the fuzzing of the resolver's paths (session 84)
+- **Fixed: an address with a doubled slash led nowhere** (finding F-034, found by the fuzzing below;
+  [ADR 0071](../adr/0071-adversarial-verification.md) §6; code `6a94ce3`): a scan of `https://<your resolver>//01/<GTIN>`,
+  `/01//<GTIN>` or `/01/<GTIN>//` — a slash doubled by a label generator or a typing mistake — was answered with a
+  redirect to the resolver's internal service name (`http://resolver-web/api/…`), which no phone can reach, and a `%2F`
+  inside a batch number was lost on the way. Repeated slashes are now read as one, as they already were among the
+  qualifiers: the scan is answered as the address with single slashes, on an organisation's own domain too.
+- **Added: fuzzing of the resolver's paths, on every push** (backlog item 10.2, phase 2 of the security assessment): a
+  development test sends thousands of requests built from the grammar of GS1 Digital Link and then bent — keys and
+  qualifiers in every order, values encoded in every way, too long, empty or outside GS1's character sets, compressed
+  and EPC forms, odd query strings and headers — to the resolver with the real GS1 Barcode Syntax Engine, as the
+  installation's proxy passes them on. It fails on an error 500, a redirect to anything but a target registered for the
+  key asked for, an answer from another level than the one that applies, another key's data, a host name the
+  installation does not know or its internal one, two different answers to the same request, or a request that takes
+  too long. `FUZZ_SEED` and `FUZZ_CASES` choose a longer run.
+- **Operators:** `git pull`, then `docker compose up -d --build` (the resolver's image changes); nothing to add to
+  `.env`, no stored data changes.
+
 ### The authorisation matrix (session 84)
 - **Added: who may call each route, checked on every push** ([ADR 0071](../adr/0071-adversarial-verification.md),
   backlog item 10.2, phase 2 of the security assessment; code `4cebd20`): a development test calls every route of the

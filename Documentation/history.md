@@ -2249,3 +2249,17 @@ answer or change. 284 checks run in about eleven seconds; 19 mutations — an ow
 scope query removed, a route without a row — were all caught. One of them first went unnoticed: removing the scope
 from a domain's lookup changed nothing while the other organisation's domain was only claimed, since a claim is stored
 under its organisation's own id; the sweep now proves its domains first. The matrix found nothing to fix.
+
+The fuzzing of the resolver's paths followed (`6a94ce3`): `dev-tests/resolver/test_fuzz_paths.py` builds each request
+from the grammar of GS1 Digital Link and then bends it, and sends it to the resolver in its own process with the real
+syntax engine and records of five keys, each on a host of its own, so that an answer carrying another key's data is
+seen. Its first run sent the public name as `Host` and saw a hostile `Host` repeated in answers; sent as the
+installation's proxy sends them — the URI as received, `Host` the upstream's name, the public name in
+`X-Forwarded-Host` — the name repeated was the internal one. The cause was Werkzeug's routing: a path with repeated
+slashes in its key or at its end was redirected (308) to the same path built from the request's scheme and `Host`,
+behind the proxy `http://resolver-web/api/01/<GTIN>`, which no phone can reach, decoding a `%2F` on the way; among the
+qualifiers repeated slashes were already read as nothing. The finding, F-034, went into the private register first;
+the resolver now reads repeated slashes as one before anything sees the path, and Werkzeug's merging of slashes is
+off. The program has 11 checks in about seven seconds for 3,000 cases; 8 mutations of the resolver's code were caught.
+One mutation first went unnoticed because the syntax engine refuses a value with bytes that are not UTF-8 before the
+mutated code runs; the generator now also sends keys that are not ASCII, which reach it.
