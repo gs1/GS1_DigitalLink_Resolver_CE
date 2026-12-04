@@ -31,14 +31,16 @@ asked for a second, independent pass that tries to refute each finding.
 2. **What the matrix asserts.**
    - *Completeness*: the program reads the portal's every rule (`app.url_map`, the tenant API included); a route and
      method with no row in its expectations, or a row with no route, fails it. A new route cannot be forgotten.
-   - *The gate*: each row names one **access class** — `public`, `session` (any signed-in account; the temporary
-     password's gate applies except to the calls it allows), `editor` (the request's role at least editor),
-     `admin` (the account's role administrator), `server` (a server administrator), `key:<scope>` (an API key with that
-     scope). Each actor's expected answer is derived from the class: the anonymous caller gets 401 (`auth.required`,
+   - *The gate*: each row names its route's **gates**, in the order the route applies them — `public`, `page` (a
+     page that sends the signed-out to the sign-in page), `session` (any signed-in account; the temporary password's
+     gate applies except to the calls it allows), `editor` (the request's role at least editor), `admin` (the
+     account's role administrator), `server` (a server administrator), `no-support` (not during support access),
+     `key:<scope>` (an API key with that scope). Each actor's expected answer is derived from the class: the anonymous caller gets 401 (`auth.required`,
      or `api.keyMissing` on the tenant API), an account with a temporary password 403 `password.mustChange`, a role
      below the class 403 `access.role`, an organisation's administrator on a server route 403 `access.serverAdmin`, a
-     key without the scope 403 `api.scope`; an actor the class admits is never refused with 401 or 403 (a body the
-     view then refuses, 400, 404 or 422, still passed the gate). The program reads behaviour, never the decorators.
+     key without the scope 403 `api.scope`; an actor the class admits is never refused with one of those codes (a body
+     the view then refuses, 400, 404 or 422, or an owner check's 403, still passed the gate). The program reads
+     behaviour, never the decorators.
    - *The organisations*: every route that takes an object of an organisation — a record, a user, an API key, a
      domain, a brand, a single sign-on scope, a job token, an organisation's id, a session — is called by each actor
      with the **other** organisation's object as well as its own. The other's object is refused (the row says 403,
@@ -73,7 +75,8 @@ asked for a second, independent pass that tries to refute each finding.
   actor and a target. Calls that end the caller's session (sign-out, a password change, *end other sessions*) or remove
   an object (a user, a key, a domain, a brand, a single sign-on scope, an organisation) use objects made for the purpose,
   and an actor whose session ended signs in again before its next call. The sweep against the other organisation runs
-  first, then the calls on each actor's own objects.
+  first; then every route is called by every actor with objects of its own scope, or with none that exist, so that
+  the gate decides and nothing of another scope is touched.
 - **The harness**: the portal through Flask's test client with mongomock and the in-memory stand-in for the data entry
   API (`mock_data_entry.py`), as `test_tenants.py`; the CI's *database* job keeps running MongoDB for the store itself.
 - **The fuzzer's harness**: the resolver through Flask's test client as in `test_resolver.py`; the engine's library in
