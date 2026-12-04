@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased (branch gs1br/develop)
+
+### The name GS1 Digital Link Resolver Suite CE (session 83)
+- **Changed, deliberately: the project is called GS1 Digital Link Resolver Suite CE**
+  ([ADR 0070](../adr/0070-name-suite-ce.md), backlog item 13.1; code `98ab67e`): *CE* for *Community Edition*, as in
+  the official GS1 Digital Link Resolver CE's name — the suite is free, open source and maintained by its community,
+  not by GS1. The pages' default title (the portal, the home page, the resolver's pages and the item's page), the
+  default privacy notice, the About page, the scripts' messages and the documents carry the new name; the user guide's
+  images are regenerated. The resolver's description file and the official services' API descriptions keep the
+  official name, as before.
+- **Operators:** nothing to do. An appearance saved with the title left empty shows the new name; a title of your own
+  is kept as it is.
+- **Translators:** nothing to translate: the name is not translated.
+
 ## 3.4.0 — 4 December 2026
 
 The end of the assessment's residuals: the three entries below (session 82). Of what the fixes of 3.3.0 had left, two

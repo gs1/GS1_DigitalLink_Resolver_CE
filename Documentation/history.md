@@ -2221,3 +2221,11 @@ was green in every job; the tag `v3.4.0` and its GitHub release by the owner, on
 The `upstream` branch received the tag (`ba47541`): the fork's own files kept deleted, backlog item 10.6 removed while
 the branch's own addresses and wording were kept, and the inventory rebuilt on that tree; every group but the
 database's passed there.
+
+Backlog item 13.1 began right after (`98ab67e`; [ADR 0070](adr/0070-name-suite-ce.md)): the project is now called
+**GS1 Digital Link Resolver Suite CE**, *CE* as in the official project's name, spelt with no dash as the owner chose.
+Every page's default title, the default privacy notice and the documents carry it; a stored former default title is
+read as the new one, as was done for the name before; the user guide's images that show the title were regenerated,
+the others restored. The owner also decided against a script on the staging server that would update it by itself
+during the holidays: the sessions go on under the owner's eye, and the staging tests resume in January with the test
+plan.
