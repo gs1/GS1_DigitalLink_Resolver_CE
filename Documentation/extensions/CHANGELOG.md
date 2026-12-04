@@ -2,6 +2,16 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### The assessment's remaining residuals: done or accepted (session 82)
+- **Documentation: the [security assessment record](../security-assessment.md) ends with the limits an operator should
+  know** ([ADR 0069](../adr/0069-accepted-residuals.md), backlog item 10.6): of the residuals the fixes had left, two
+  are done in this release (the two entries below) and the others are accepted for a stated reason — by design,
+  inherent to the technology, a limit of the tests, ending by itself, or a feature rather than a fix. The record's last
+  section, which listed hardening in progress by category, now lists those limits with what to do about each: logs
+  that keep addresses, keys that open what they protect, the host's nginx between installer runs, integrations on the
+  installation's own name, the toolkit's processes, e-mail for organisations' alerts, outages of the database.
+- **Operators:** read the record's section 5 *Accepted limits* once; nothing to change.
+
 ### Organisations told when support access to their data is opened (session 82)
 - **New: an e-mail to the organisation's administrators each time a server administrator opens support access**
   ([ADR 0068](../adr/0068-support-access-tells-organisations.md), gap G-21, residual of finding F-028; code `ca62bc4`):

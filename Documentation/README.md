@@ -122,6 +122,7 @@ development tests' checks that prove it; the whole list of checks is the [invent
 | [ADR 0066](adr/0066-list-of-sessions.md) | the list of one's sessions (gap G-14; residual of finding F-016; amends ADR 0034): a section *Your sessions* in the Options dialog — browser and system read at sign-in, how and when, this browser marked — with *Sign out* for another session and *Sign out of every other session*; routes `GET /portal/api/sessions`, `DELETE /portal/api/sessions/<ref>`, `POST /portal/api/sessions/end-others`; journal action `sessions-end` |
 | [ADR 0067](adr/0067-data-entry-request-bodies.md) | the data entry API's request bodies checked before its logic (residual of finding F-023) |
 | [ADR 0068](adr/0068-support-access-tells-organisations.md) | an organisation told when support access to its data is opened (gap G-21, a residual of finding F-028): an alert to its administrators with who opened it, the reason and the time |
+| [ADR 0069](adr/0069-accepted-residuals.md) | the security assessment's remaining residuals (backlog 10.6): two done (a kept site over HTTP/1.1, support access told), the others accepted for a stated reason — by design, inherent, a limit of the tests, transitional, a feature rather than a fix, bounded during an outage — and listed in the assessment record as limits an operator should know |
 
 The documentation is written in British English only; readers of other languages can use the translation built into
 their browser. The software itself — the portal, its e-mails, the resolver's pages, the item's page and the home page —

@@ -2201,3 +2201,10 @@ message comes in the twelve languages, and the support dialog says the reason is
 administrator's name as `user`, the name `notify.send()` already gives the recipient: the call would have failed at the
 first message sent; a check through the real `notify.send()` now guards it. 8 mutations, all caught.
 
+The other residuals were accepted ([ADR 0069](adr/0069-accepted-residuals.md)), each for a stated reason — by design,
+inherent to the technology, a limit of the tests, ending by itself, a feature rather than a fix, or bounded during an
+outage — listed one by one in the private register and, as what an operator should know and do, in the assessment
+record's new section *Accepted limits*, which replaces *Hardening in progress*. A residual that would let an outsider
+change what a scan answers, read an organisation's data or take an account is never accepted: the one of that kind
+(guessing passwords from many addresses) stays with backlog item 10.3, a second factor. Backlog item 10.6 is closed.
+

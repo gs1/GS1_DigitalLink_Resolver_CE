@@ -2,9 +2,9 @@
 
 Every finding of the assessment is fixed and released in **3.2.0** (23 November 2026): 33 in the code this project
 added (F-001 to F-033) and 6 in code that came from the official GS1 Resolver CE (U-001 to U-006). The residuals
-worth doing that their fixes left are released in **3.3.0** (1 December 2026). This page says what
-was assessed, how, what was fixed and with what proof. It is kept in step by each fix
-([ADR 0055](adr/0055-public-assessment-record.md)).
+worth doing that their fixes left are released in **3.3.0** (1 December 2026); the others are done since or accepted as
+limits an operator should know (§5). This page says what was assessed, how, what was fixed and with what proof. It is
+kept in step by each fix ([ADR 0055](adr/0055-public-assessment-record.md)).
 
 ## 1. Why, and what it covers
 
@@ -100,18 +100,22 @@ say so honestly when it cannot.
 | Monitoring | the portal checks the resolver, backups, certificates, the journal's chains and the resolver's settings, and alerts by e-mail ([ADR 0008](adr/0008-monitoring-and-alerts.md)) |
 | Throughput | one load test on staging (15 October 2026) found the resolver CPU-bound at about 26 requests a second, because the official code started a process for every syntax check; the check now runs in process. The test has not been repeated since; more exhaustive tests before production are listed in the [operator's guide](extensions/README.md#load-test-and-scale-out-rehearsal) |
 
-## 5. Hardening in progress
+## 5. Accepted limits
 
-Every finding is fixed. Each fix records smaller improvements that remain possible; they are worked on one at a time
-and described here only as categories, until each is done:
+Every finding is fixed. Each fix recorded what it did not cover; those residuals were done one at a time (the
+*Release* column above) or accepted for a stated reason — by design, inherent to the technology, a limit of the tests,
+ending by itself, or a feature rather than a fix ([ADR 0069](adr/0069-accepted-residuals.md)). What an operator should
+know and do:
 
-- authentication, sessions and credentials;
-- the separation of the portal from the resolver;
-- reports for the operator on records stored in earlier versions;
-- notifications to organisations;
-- logs, alerts and observability;
-- caching;
-- the build and the supply chain.
+| Limit | What to do |
+|---|---|
+| Logs on the server keep personal data that the request log leaves out: nginx's error lines name the client, the portal's sign-in throttle and audit trail keep the addresses of people who sign in, and `PROXY_ACCESS_LOG=full` keeps every client's address | Keep the containers' output bounded by age (`LOG_MAX_DAYS`, 14 days by default); say in the privacy notice what the installation keeps, above all with `PROXY_ACCESS_LOG=full` |
+| The key that seals the single sign-on secrets, and the key that decrypts the backups, open what they protect wherever a copy of them is | Keep the backup key off the server (the server needs only its public key); after a suspected leak rotate both (`scripts/rotate-secrets.sh data` and `backup-key`) and let the retention remove the archives encrypted to the former key |
+| The host's nginx is updated by the installer and, between its runs, by Ubuntu's unattended upgrades | Keep unattended upgrades on, or run the installer again after a security release of nginx |
+| The tenant API answers on the installation's own name; on an organisation's domain it redirects there | Point integrations at the installation's own name |
+| Compressed links are decompressed by GS1's toolkit in a few Node.js processes per resolver process | Size `RESOLVER_TOOLKIT_PROCESSES`, `WEB_CONCURRENCY` and the replicas for the expected load ([load test](extensions/README.md#load-test-and-scale-out-rehearsal)) |
+| Organisations are told of forwarding rules and support access by e-mail only when the installation sends e-mail and their administrators keep alerts on | Configure the e-mail relay; the audit trail records every such event either way |
+| During an outage of the database the resolver answers 503, and the request log may miss that outage's requests | Watch the resolver's own output and the portal's alerts; an external monitor sees a whole outage |
 
 ## 6. For operators
 
@@ -127,4 +131,5 @@ and described here only as categories, until each is done:
 
 A row is added in the delivery that fixes a finding, once the fix is on the development branch; its release is filled
 in when a release carries it. Nothing here describes a weakness that is not yet fixed
-([ADR 0055](adr/0055-public-assessment-record.md)).
+([ADR 0055](adr/0055-public-assessment-record.md)); the accepted limits of §5 say what the design does and what an
+operator does about it, never how to use it ([ADR 0069](adr/0069-accepted-residuals.md)).

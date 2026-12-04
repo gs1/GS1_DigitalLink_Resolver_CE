@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (23 November 2026) |
+| Status | **Accepted** (23 November 2026); §2.1 and §2.3 amended by [ADR 0069](0069-accepted-residuals.md) (1 December 2026: the record's last section lists the accepted limits instead of hardening in progress) |
 | Backlog item | 10.1, the security assessment ([ADR 0020](0020-security-assessment.md)); the owner's request of 22 November 2026 |
 | Decided by | the owner, who asked for a public record of everything the assessment evaluated and fixed without opening gaps, and chose the recommended form: one document, `Documentation/security-assessment.md`, with a table of the fixed findings. Not taken: one public page per finding (more to keep in step, and a page per entry invites the detail a reproduction needs); publishing the private register once every finding is fixed (it holds places in the code, reproductions and experiment scripts, which the record must not); the changelog alone (it is ordered by delivery, not by finding, and says nothing of the method) |
 | Amends | [ADR 0020](0020-security-assessment.md) §2.3 (public model, private findings): fixed findings now also have a public record |
