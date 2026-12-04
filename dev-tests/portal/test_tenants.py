@@ -12,6 +12,7 @@ Runs against mongomock unless PORTAL_DB_URI names a real MongoDB (the CI job "da
 """
 import base64
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -39,6 +40,7 @@ users.create("root", "root-password-long", "admin", must_change=False)          
 users.create("opedit", "opedit-password-long", "editor", must_change=False)     # operator editor, every prefix
 import app as portal  # noqa: E402
 import journal  # noqa: E402
+import mailtexts  # noqa: E402
 import tenants  # noqa: E402
 
 threading.Thread(target=make_server("127.0.0.1", DATA_ENTRY_PORT, mock_data_entry.app, threaded=True).serve_forever,
@@ -306,10 +308,30 @@ check("a failed sign-in of a tenant user goes to the tenant's trail",
       store.col("journal").find_one({"action": "login-failed", "user": "ana"})["tenant"] == acme["id"])
 
 # ------------------------------------------------------------------ support access
+mails, real_send = [], portal.notify.send
+portal.notify.send = lambda user, template, **params: mails.append((user, template, params)) or True
+
+
+def told():
+    """The messages queued since the last call: [(user, template, params)]."""
+    out = list(mails)
+    mails.clear()
+    return out
+
+
+users.create("dana", "dana-password-long", "admin", tenant=delta["id"], must_change=False)
 r = root.post("/portal/api/support", json={"tenant": acme["id"], "reason": "ok"})
 check("support access needs a reason of 5 characters or more", code(r) == "support.reason", r.get_json())
+check("…a reason refused: nobody told", told() == [])
 r = root.post("/portal/api/support", json={"tenant": acme["id"], "reason": "  Ticket 42:​ wrong   target "})
 check("support access opened", r.status_code == 200 and r.get_json()["params"] == {"name": "Acme Foods"}, r.get_json())
+got = told()
+check("support access opened: the organisation's administrator told (support-open: who opened it, the organisation, "
+      "the reason as recorded, when); its editors and other organisations' administrators not (ADR 0068)",
+      [(u, t) for u, t, _ in got] == [("ana", "support-open")]
+      and {k: got[0][2].get(k) for k in ("admin", "organisation", "reason")}
+      == {"admin": "root", "organisation": "Acme Foods", "reason": "Ticket 42: wrong target"}
+      and re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d UTC", got[0][2].get("at", "")) is not None, got)
 cfg = root.get("/portal/api/config").get_json()
 check("during support access: reader of the tenant, the account still an administrator",
       cfg["support"]["name"] == "Acme Foods" and cfg["role"] == "reader" and cfg["accountRole"] == "admin", cfg)
@@ -324,17 +346,53 @@ opened = store.col("journal").find_one({"action": "support-open"})
 check("support access recorded in the tenant's trail, with the reason (invisible characters removed)",
       opened["tenant"] == acme["id"] and opened["byOperator"] is True and opened["detail"] == "Ticket 42: wrong target"
       and any(e["action"] == "support-open" for e in events(ana)), opened)
+told()
 root.post("/portal/api/support", json={"tenant": delta["id"], "reason": "second ticket"})
 check("opening support access to another tenant closes the first",
       store.col("journal").count_documents({"action": "support-close", "tenant": acme["id"]}) == 1
       and listed(root) == [LATER])
+got = told()
+check("…and tells that organisation's administrator only, with its own reason",
+      [(u, t, p.get("organisation"), p.get("reason")) for u, t, p in got]
+      == [("dana", "support-open", "Delta", "second ticket")], got)
 r = root.delete("/portal/api/support")
 check("support access closed: back to the operator's records", r.status_code == 200 and listed(root) == [OPER]
       and store.col("journal").count_documents({"action": "support-close", "tenant": delta["id"]}) == 1)
+check("…closing it tells nobody", told() == [])
 root.post("/portal/api/support", json={"tenant": beta["id"], "reason": "third ticket"})
+check("an organisation without an administrator: nobody told (the event stays in its trail)",
+      told() == [] and store.col("journal").count_documents({"action": "support-open", "tenant": beta["id"]}) == 1)
 root.post("/portal/api/logout", json={})
 check("signing out closes support access in the tenant's trail",
       store.col("journal").find_one({"action": "support-close", "tenant": beta["id"]})["detail"] == "logout")
+check("…and tells nobody", told() == [])
+portal.notify.send = real_send
+queued, real_enabled, real_create = [], portal.notify.mail.enabled, portal.notify.jobs.create
+portal.notify.mail.enabled = lambda: True
+portal.notify.jobs.create = lambda *a, **kw: queued.append(kw)
+helper, _ = client("root", "root-password-long")      # root itself has just signed out
+helper.post("/portal/api/support", json={"tenant": acme["id"], "reason": "fourth ticket"})
+portal.notify.mail.enabled, portal.notify.jobs.create = real_enabled, real_create
+helper.delete("/portal/api/support")
+check("…the message queued through the real notify.send for the administrator's address, naming the server "
+      "administrator (not the recipient) and the reason",
+      len(queued) == 1 and queued[0].get("to") == "ana@acme.example" and queued[0].get("template") == "support-open"
+      and "root" in queued[0].get("text", "") and "fourth ticket" in queued[0].get("text", "")
+      and "Acme Foods" in queued[0].get("subject", ""), [(q.get("to"), q.get("subject")) for q in queued])
+bad = []
+for lang in mailtexts.LANGUAGES:
+    subject, text, html_text = mailtexts.compose("support-open", lang, operator="Operator", admin="root", user="ana",
+                                                 organisation="Acme Foods", reason="Ticket <42> & co",
+                                                 at="2026-12-01 13:00 UTC", portal="https://id.example.org/portal/")
+    if ("Acme Foods" not in subject or not all(v in text for v in ("root", "Acme Foods", "Ticket <42> & co",
+                                                                   "2026-12-01 13:00 UTC", "Operator"))
+            or "{" in text or "Ticket &lt;42&gt; &amp; co" not in html_text or "<42>" in html_text):
+        bad.append(lang)
+check("the message support-open in every language: who, the organisation, the reason (escaped in the HTML part) and "
+      "when", not bad and len(mailtexts.LANGUAGES) == 12, bad)
+check("…an alert: on by default, an administrator may switch it off (Options → E-mail)",
+      portal.notify.TEMPLATES.get("support-open") == "alerts" and portal.notify.wants({}, "support-open")
+      and not portal.notify.wants({"notify": {"alerts": False}}, "support-open"))
 root, _ = client("root", "root-password-long")
 
 # ------------------------------------------------------------------ disabled and removed tenants

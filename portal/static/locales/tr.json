@@ -313,7 +313,7 @@
  "access.serverAdmin": "Bunu yalnızca bir sunucu yöneticisi yapabilir.",
  "auth.tenantDisabled": "Kullanıcınızın kuruluşu devre dışı. Sunucu yöneticisiyle iletişime geçin.",
  "support.title": "Destek erişimi",
- "support.intro": "{name} kuruluşunun kayıtlarını, geçmişini ve denetim kaydını hiçbir şeyi değiştirmeden göreceksiniz. Gerekçe, kuruluşun yöneticilerinin okuduğu denetim kaydına yazılır.",
+ "support.intro": "{name} kuruluşunun kayıtlarını, geçmişini ve denetim kaydını hiçbir şeyi değiştirmeden göreceksiniz. Gerekçe, kuruluşun yöneticilerinin okuduğu denetim kaydına yazılır ve onlara e-postayla gönderilir.",
  "support.reason.label": "Gerekçe",
  "support.reason.placeholder": "örn. talep 42, L1 partisinde yanlış hedef",
  "support.reason": "{min} ile {max} karakter arasında bir gerekçe yazın.",

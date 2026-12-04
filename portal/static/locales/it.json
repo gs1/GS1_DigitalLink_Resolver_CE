@@ -313,7 +313,7 @@
  "access.serverAdmin": "Solo un amministratore del server può eseguire questa operazione.",
  "auth.tenantDisabled": "L'organizzazione del Suo utente è disattivata. Contatti l'amministratore del server.",
  "support.title": "Accesso di supporto",
- "support.intro": "Vedrà i record, la cronologia e il registro di audit di {name}, senza modificare nulla. Il motivo viene registrato nel registro di audit dell'organizzazione, consultato dai suoi amministratori.",
+ "support.intro": "Vedrà i record, la cronologia e il registro di audit di {name}, senza modificare nulla. Il motivo viene registrato nel registro di audit dell'organizzazione, consultato dai suoi amministratori, e inviato loro per e-mail.",
  "support.reason.label": "Motivo",
  "support.reason.placeholder": "es. ticket 42, destinazione errata sul lotto L1",
  "support.reason": "Scriva un motivo da {min} a {max} caratteri.",

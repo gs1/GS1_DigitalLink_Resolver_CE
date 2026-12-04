@@ -313,7 +313,7 @@
  "access.serverAdmin": "서버 관리자만 이 작업을 수행할 수 있습니다.",
  "auth.tenantDisabled": "사용자의 조직이 비활성화되어 있습니다. 서버 관리자에게 문의하십시오.",
  "support.title": "지원 접근",
- "support.intro": "{name}의 레코드, 이력 및 감사 기록을 볼 수 있으며 아무것도 변경할 수 없습니다. 사유는 조직의 감사 기록에 남으며, 조직 관리자가 이를 확인합니다.",
+ "support.intro": "{name}의 레코드, 이력 및 감사 기록을 볼 수 있으며 아무것도 변경할 수 없습니다. 사유는 조직의 감사 기록에 남으며, 조직 관리자가 이를 확인합니다. 관리자에게 이메일로도 알립니다.",
  "support.reason.label": "사유",
  "support.reason.placeholder": "예: 티켓 42, 로트 L1의 잘못된 대상 링크",
  "support.reason": "사유를 {min}~{max}자로 입력하십시오.",

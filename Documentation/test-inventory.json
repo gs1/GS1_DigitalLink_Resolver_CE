@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-01",
+ "generated": "2026-12-04",
  "programs": {
   "about": {
    "area": "Administration: organisations, users, exports, sign-in, API, domains, alerts, e-mail, privacy, About, forwarding, appearance",
@@ -213,7 +213,7 @@
     "no key: 401 api.keyMissing with a Bearer challenge",
     "a wrong key is refused (rk_nothing…)",
     "a wrong key is refused (Basic abc…)",
-    "a wrong key is refused (rk_cf1c923629f…)",
+    "a wrong key is refused (rk_d388a5dfdc2…)",
     "a wrong key is refused (rk_00000000000…)",
     "who am I: the key, its organisation, the limit",
     "GET /portal/api/v1 (no slash) goes to the same place",
@@ -1207,7 +1207,7 @@
    "checks": [
     "features.md: every table has a Checks column (296 features)",
     "…every feature cites at least one check",
-    "…each reference names a program of the inventory (763 references)",
+    "…each reference names a program of the inventory (765 references)",
     "…and words found in one of its checks",
     "every test program is in the inventory (89)",
     "…and the inventory holds no program that no longer exists",
@@ -1218,8 +1218,8 @@
     "dev-tests/README.md: a line for every program",
     "the API reference is what portal/openapi.json gives (gen_api_reference.py --check)",
     "the documentation index names every manual",
-    "…and every decision record (67)",
-    "every relative link of the documents leads to a file (84 documents)"
+    "…and every decision record (68)",
+    "every relative link of the documents leads to a file (85 documents)"
    ],
    "count": 15,
    "ciOnly": false
@@ -2514,7 +2514,7 @@
     "nginx starts while a service name has no address yet",
     "…and answers that service's paths with an error meanwhile (502)",
     "…while the other services answer",
-    "the service is found once its name has an address, without restarting nginx (2.1 s)",
+    "the service is found once its name has an address, without restarting nginx (1.9 s)",
     "GET / → 200 text/html",
     "GET / serves the home page, not the resolver",
     "GET / carries the Content Security Policy",
@@ -4178,7 +4178,7 @@
     "internal address refused: https://[::ffff:10.0.0.1]/",
     "internal address refused: https://100.64.0.1/",
     "internal address refused: https://0.0.0.0/",
-    "http:// address reported without a request (insecureAddress): http://127.0.0.1:42925/ok",
+    "http:// address reported without a request (insecureAddress): http://127.0.0.1:39051/ok",
     "http:// address reported without a request (insecureAddress): http://example.org/",
     "an address with user information is invalid, not requested",
     "nothing reached the local server without ALLOW_PRIVATE",
@@ -7252,7 +7252,7 @@
     "Bandit is the release of the tests' lock (1.9.4)",
     "ShellCheck is the release of the tests' lock (shellcheck-py 0.11.0.1)",
     "Bandit: no finding of any severity in the Python code, and every file read",
-    "…Bandit read the code (20671 lines)",
+    "…Bandit read the code (20694 lines)",
     "ShellCheck: no finding down to the 'info' level in the shell scripts",
     "every '# nosec' names the checks it silences and says why ('# nosec B<nnn>  # <reason>')",
     "every '# shellcheck disable=' names the checks and says why ('# shellcheck disable=SC<nnnn>  # <reason>')",
@@ -7891,15 +7891,24 @@
     "audit CSV: organisation and by-operator columns",
     "a failed sign-in of a tenant user goes to the tenant's trail",
     "support access needs a reason of 5 characters or more",
+    "…a reason refused: nobody told",
     "support access opened",
+    "support access opened: the organisation's administrator told (support-open: who opened it, the organisation, the reason as recorded, when); its editors and other organisations' administrators not (ADR 0068)",
     "during support access: reader of the tenant, the account still an administrator",
     "the server administrator sees the tenant's records, read only",
     "…and the tenant's audit trail",
     "…and still manages users",
     "support access recorded in the tenant's trail, with the reason (invisible characters removed)",
     "opening support access to another tenant closes the first",
+    "…and tells that organisation's administrator only, with its own reason",
     "support access closed: back to the operator's records",
+    "…closing it tells nobody",
+    "an organisation without an administrator: nobody told (the event stays in its trail)",
     "signing out closes support access in the tenant's trail",
+    "…and tells nobody",
+    "…the message queued through the real notify.send for the administrator's address, naming the server administrator (not the recipient) and the reason",
+    "the message support-open in every language: who, the organisation, the reason (escaped in the HTML part) and when",
+    "…an alert: on by default, an administrator may switch it off (Options → E-mail)",
     "disabling a tenant ends its users' sessions at the next request",
     "a user of a disabled tenant cannot sign in; refusal in the tenant's trail",
     "a disabled tenant's records stay out of the operator's reach",
@@ -7938,7 +7947,7 @@
     "every message code of the server is translated",
     "every new journal action has a name"
    ],
-   "count": 104,
+   "count": 113,
    "ciOnly": false
   },
   "titles": {

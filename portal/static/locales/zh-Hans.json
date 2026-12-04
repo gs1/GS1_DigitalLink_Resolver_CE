@@ -313,7 +313,7 @@
  "access.serverAdmin": "只有服务器管理员才能执行此操作。",
  "auth.tenantDisabled": "您的用户所属的组织已停用。请联系服务器管理员。",
  "support.title": "支持访问",
- "support.intro": "您将查看{name}的记录、历史和审计日志，但不能做任何修改。访问原因会记录在该组织的审计日志中，其管理员可以查看。",
+ "support.intro": "您将查看{name}的记录、历史和审计日志，但不能做任何修改。访问原因会记录在该组织的审计日志中，其管理员可以查看，并会通过电子邮件发送给他们。",
  "support.reason.label": "原因",
  "support.reason.placeholder": "例如：工单42，批次L1的目标地址错误",
  "support.reason": "请填写{min}到{max}个字符的原因。",
