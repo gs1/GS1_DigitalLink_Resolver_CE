@@ -165,6 +165,22 @@
    "recovery-code-used": [
     "Se ha usado un código de recuperación para iniciar sesión",
     "Hola:\n\nEl usuario {user} inició sesión en el portal de gestión de enlaces el {when} (UTC) con un código de recuperación en lugar de un código de la aplicación de autenticación. Cada código de recuperación funciona una sola vez; quedan {left}.\n\nSi ha perdido el teléfono, vuelva a configurar la verificación en dos pasos en Opciones. Si no ha sido usted, cambie su contraseña de inmediato y avise a su administrador."
+   ],
+   "safety-link-changed": [
+    "Se ha cambiado un enlace crítico: {record}",
+    "Hola:\n\nEl {at} (UTC), {by} guardó el registro {record} en el portal de gestión de enlaces y cambió sus enlaces críticos (estado de retirada, información de seguridad, prospecto, ficha técnica o instrucciones de uso):\n\n{changes}\n\n+ añadido, − eliminado, ~ cambiado (antes → después). Si el cambio no era esperado, abra el registro en el portal y compruébelo; su historial guarda todas las versiones.\n\nRecibe este mensaje como administrador; puede desactivar las alertas en Opciones → Correo electrónico."
+   ],
+   "safety-links-imported": [
+    "Una importación cambió enlaces críticos de {count} registros",
+    "Hola:\n\nUna importación de {by}, terminada el {at} (UTC), cambió los enlaces críticos de {count} registros en el portal de gestión de enlaces:\n\n{changes}\n\n+ añadido, − eliminado, ~ cambiado (antes → después). Si estos cambios no eran esperados, compruebe los registros en el portal; su historial guarda todas las versiones.\n\nRecibe este mensaje como administrador; puede desactivar las alertas en Opciones → Correo electrónico."
+   ],
+   "alert-safety-links": [
+    "Alerta: {count} enlaces críticos no responden",
+    "Hola:\n\nLas comprobaciones programadas del portal de gestión de enlaces encontraron {count} direcciones de enlaces críticos (estado de retirada, información de seguridad, prospecto, ficha técnica o instrucciones de uso) que fallaron dos veces seguidas, la primera desde {since}:\n\n{links}\n\nUn paciente que escanee estos códigos puede no llegar a la información. Compruebe los sitios o corrija los registros en el portal. Recibirá un mensaje cuando todas las direcciones vuelvan a responder.\n\nRecibe este mensaje como administrador; puede desactivar las alertas en Opciones → Correo electrónico."
+   ],
+   "alert-safety-links-ok": [
+    "Resuelto: todos los enlaces críticos vuelven a responder",
+    "Hola:\n\nLas comprobaciones programadas del portal de gestión de enlaces encontraron que todas las direcciones de los enlaces críticos vuelven a responder. La alerta duraba desde {since}.\n\nRecibe este mensaje como administrador; puede desactivar las alertas en Opciones → Correo electrónico."
    ]
   }
  },
@@ -334,6 +350,22 @@
    "recovery-code-used": [
     "Un code de récupération a servi à se connecter",
     "Bonjour,\n\nL'utilisateur {user} s'est connecté au portail de gestion des liens le {when} (UTC) avec un code de récupération au lieu d'un code de l'application d'authentification. Chaque code de récupération ne sert qu'une fois ; il en reste {left}.\n\nSi vous avez perdu votre téléphone, configurez à nouveau la validation en deux étapes dans Options. Si ce n'était pas vous, changez votre mot de passe immédiatement et prévenez votre administrateur."
+   ],
+   "safety-link-changed": [
+    "Un lien critique a été modifié : {record}",
+    "Bonjour,\n\nLe {at} (UTC), {by} a enregistré la fiche {record} dans le portail de gestion des liens en modifiant ses liens critiques (statut de rappel, informations de sécurité, notice patient, résumé des caractéristiques du produit ou mode d'emploi) :\n\n{changes}\n\n+ ajouté, − supprimé, ~ modifié (avant → après). Si la modification n'était pas attendue, ouvrez la fiche dans le portail et vérifiez-la ; son historique garde toutes les versions.\n\nVous recevez ce message en tant qu'administrateur ; vous pouvez désactiver les alertes dans Options → E-mail."
+   ],
+   "safety-links-imported": [
+    "Une importation a modifié les liens critiques de {count} fiches",
+    "Bonjour,\n\nUne importation de {by}, terminée le {at} (UTC), a modifié les liens critiques de {count} fiches dans le portail de gestion des liens :\n\n{changes}\n\n+ ajouté, − supprimé, ~ modifié (avant → après). Si ces modifications n'étaient pas attendues, vérifiez les fiches dans le portail ; leur historique garde toutes les versions.\n\nVous recevez ce message en tant qu'administrateur ; vous pouvez désactiver les alertes dans Options → E-mail."
+   ],
+   "alert-safety-links": [
+    "Alerte : {count} liens critiques ne répondent pas",
+    "Bonjour,\n\nLes vérifications planifiées du portail de gestion des liens ont trouvé {count} adresses de liens critiques (statut de rappel, informations de sécurité, notice patient, résumé des caractéristiques du produit ou mode d'emploi) en échec deux fois de suite, la première depuis le {since} :\n\n{links}\n\nUn patient qui scanne ces codes peut ne pas accéder à l'information. Vérifiez les sites ou corrigez les fiches dans le portail. Vous recevrez un message quand toutes les adresses répondront à nouveau.\n\nVous recevez ce message en tant qu'administrateur ; vous pouvez désactiver les alertes dans Options → E-mail."
+   ],
+   "alert-safety-links-ok": [
+    "Résolu : tous les liens critiques répondent à nouveau",
+    "Bonjour,\n\nLes vérifications planifiées du portail de gestion des liens ont trouvé toutes les adresses des liens critiques de nouveau en état de répondre. L'alerte durait depuis le {since}.\n\nVous recevez ce message en tant qu'administrateur ; vous pouvez désactiver les alertes dans Options → E-mail."
    ]
   }
  },
@@ -503,6 +535,22 @@
    "recovery-code-used": [
     "Für eine Anmeldung wurde ein Wiederherstellungscode verwendet",
     "Guten Tag,\n\nder Benutzer {user} hat sich am {when} (UTC) mit einem Wiederherstellungscode statt mit einem Code aus der Authenticator-App im Portal zur Linkverwaltung angemeldet. Jeder Wiederherstellungscode funktioniert nur einmal; es bleiben {left}.\n\nWenn Sie Ihr Telefon verloren haben, richten Sie die Bestätigung in zwei Schritten unter Optionen neu ein. Wenn Sie das nicht waren, ändern Sie sofort Ihr Passwort und informieren Sie Ihren Administrator."
+   ],
+   "safety-link-changed": [
+    "Ein sicherheitskritischer Link wurde geändert: {record}",
+    "Guten Tag,\n\nam {at} (UTC) hat {by} den Datensatz {record} im Portal zur Linkverwaltung gespeichert und dabei seine sicherheitskritischen Links geändert (Rückrufstatus, Sicherheitsinformationen, Packungsbeilage, Fachinformation oder Gebrauchsanweisung):\n\n{changes}\n\n+ hinzugefügt, − entfernt, ~ geändert (vorher → nachher). Wenn die Änderung nicht erwartet war, öffnen Sie den Datensatz im Portal und prüfen Sie ihn; sein Verlauf bewahrt jede Version.\n\nSie erhalten diese Nachricht als Administrator; Warnungen können Sie unter Optionen → E-Mail ausschalten."
+   ],
+   "safety-links-imported": [
+    "Ein Import hat sicherheitskritische Links von {count} Datensätzen geändert",
+    "Guten Tag,\n\nein Import von {by}, abgeschlossen am {at} (UTC), hat die sicherheitskritischen Links von {count} Datensätzen im Portal zur Linkverwaltung geändert:\n\n{changes}\n\n+ hinzugefügt, − entfernt, ~ geändert (vorher → nachher). Wenn diese Änderungen nicht erwartet waren, prüfen Sie die Datensätze im Portal; ihr Verlauf bewahrt jede Version.\n\nSie erhalten diese Nachricht als Administrator; Warnungen können Sie unter Optionen → E-Mail ausschalten."
+   ],
+   "alert-safety-links": [
+    "Warnung: {count} sicherheitskritische Links antworten nicht",
+    "Guten Tag,\n\ndie geplanten Prüfungen des Portals zur Linkverwaltung haben {count} Adressen sicherheitskritischer Links (Rückrufstatus, Sicherheitsinformationen, Packungsbeilage, Fachinformation oder Gebrauchsanweisung) gefunden, die zweimal hintereinander fehlschlugen, zum ersten Mal seit {since}:\n\n{links}\n\nEin Patient, der diese Codes scannt, erreicht die Information möglicherweise nicht. Prüfen Sie die Websites oder korrigieren Sie die Datensätze im Portal. Sie erhalten eine Nachricht, sobald alle Adressen wieder antworten.\n\nSie erhalten diese Nachricht als Administrator; Warnungen können Sie unter Optionen → E-Mail ausschalten."
+   ],
+   "alert-safety-links-ok": [
+    "Behoben: alle sicherheitskritischen Links antworten wieder",
+    "Guten Tag,\n\ndie geplanten Prüfungen des Portals zur Linkverwaltung haben festgestellt, dass alle Adressen der sicherheitskritischen Links wieder antworten. Die Warnung bestand seit {since}.\n\nSie erhalten diese Nachricht als Administrator; Warnungen können Sie unter Optionen → E-Mail ausschalten."
    ]
   }
  },
@@ -672,6 +720,22 @@
    "recovery-code-used": [
     "È stato usato un codice di recupero per accedere",
     "Gentile utente,\n\nl'utente {user} ha effettuato l'accesso al portale di gestione dei link il {when} (UTC) con un codice di recupero invece di un codice dell'app di autenticazione. Ogni codice di recupero funziona una sola volta; ne restano {left}.\n\nSe ha perso il telefono, configuri di nuovo la verifica in due passaggi in Opzioni. Se non è stato Lei, cambi subito la password e avvisi il Suo amministratore."
+   ],
+   "safety-link-changed": [
+    "È stato modificato un link critico: {record}",
+    "Gentile utente,\n\nil {at} (UTC) {by} ha salvato il record {record} nel portale di gestione dei link modificandone i link critici (stato di richiamo, informazioni di sicurezza, foglietto illustrativo, riassunto delle caratteristiche del prodotto o istruzioni per l'uso):\n\n{changes}\n\n+ aggiunto, − rimosso, ~ modificato (prima → dopo). Se la modifica non era attesa, apra il record nel portale e lo verifichi; la sua cronologia conserva ogni versione.\n\nRiceve questo messaggio come amministratore; può disattivare gli avvisi in Opzioni → E-mail."
+   ],
+   "safety-links-imported": [
+    "Un'importazione ha modificato i link critici di {count} record",
+    "Gentile utente,\n\nun'importazione di {by}, terminata il {at} (UTC), ha modificato i link critici di {count} record nel portale di gestione dei link:\n\n{changes}\n\n+ aggiunto, − rimosso, ~ modificato (prima → dopo). Se queste modifiche non erano attese, verifichi i record nel portale; la loro cronologia conserva ogni versione.\n\nRiceve questo messaggio come amministratore; può disattivare gli avvisi in Opzioni → E-mail."
+   ],
+   "alert-safety-links": [
+    "Avviso: {count} link critici non rispondono",
+    "Gentile utente,\n\nle verifiche programmate del portale di gestione dei link hanno trovato {count} indirizzi di link critici (stato di richiamo, informazioni di sicurezza, foglietto illustrativo, riassunto delle caratteristiche del prodotto o istruzioni per l'uso) che non hanno risposto due volte di seguito, la prima dal {since}:\n\n{links}\n\nUn paziente che scansiona questi codici potrebbe non raggiungere l'informazione. Verifichi i siti o corregga i record nel portale. Riceverà un messaggio quando tutti gli indirizzi risponderanno di nuovo.\n\nRiceve questo messaggio come amministratore; può disattivare gli avvisi in Opzioni → E-mail."
+   ],
+   "alert-safety-links-ok": [
+    "Risolto: tutti i link critici rispondono di nuovo",
+    "Gentile utente,\n\nle verifiche programmate del portale di gestione dei link hanno trovato che tutti gli indirizzi dei link critici rispondono di nuovo. L'avviso durava dal {since}.\n\nRiceve questo messaggio come amministratore; può disattivare gli avvisi in Opzioni → E-mail."
    ]
   }
  },
@@ -841,6 +905,22 @@
    "recovery-code-used": [
     "Giriş için bir kurtarma kodu kullanıldı",
     "Merhaba,\n\n{user} kullanıcısı {when} (UTC) tarihinde bağlantı yönetim portalına doğrulayıcı uygulamanın kodu yerine bir kurtarma koduyla giriş yaptı. Her kurtarma kodu bir kez çalışır; {left} kod kaldı.\n\nTelefonunuzu kaybettiyseniz iki adımlı doğrulamayı Seçenekler'den yeniden kurun. Siz değilseniz parolanızı hemen değiştirin ve yöneticinize bildirin."
+   ],
+   "safety-link-changed": [
+    "Güvenlik açısından kritik bir bağlantı değiştirildi: {record}",
+    "Merhaba,\n\n{at} (UTC) tarihinde {by}, bağlantı yönetim portalında {record} kaydını kaydederek kritik bağlantılarını değiştirdi (geri çağırma durumu, güvenlik bilgisi, hasta prospektüsü, ürün özellikleri özeti veya kullanım talimatı):\n\n{changes}\n\n+ eklendi, − kaldırıldı, ~ değiştirildi (önce → sonra). Değişiklik beklenmiyorsa kaydı portalda açıp kontrol edin; geçmişi her sürümü saklar.\n\nBu mesajı yönetici olarak alıyorsunuz; uyarıları Seçenekler → E-posta bölümünden kapatabilirsiniz."
+   ],
+   "safety-links-imported": [
+    "Bir içe aktarma {count} kaydın kritik bağlantılarını değiştirdi",
+    "Merhaba,\n\n{by} tarafından yapılan ve {at} (UTC) tarihinde biten bir içe aktarma, bağlantı yönetim portalında {count} kaydın kritik bağlantılarını değiştirdi:\n\n{changes}\n\n+ eklendi, − kaldırıldı, ~ değiştirildi (önce → sonra). Bu değişiklikler beklenmiyorsa kayıtları portalda kontrol edin; geçmişleri her sürümü saklar.\n\nBu mesajı yönetici olarak alıyorsunuz; uyarıları Seçenekler → E-posta bölümünden kapatabilirsiniz."
+   ],
+   "alert-safety-links": [
+    "Uyarı: {count} kritik bağlantı yanıt vermiyor",
+    "Merhaba,\n\nBağlantı yönetim portalının planlı denetimleri, kritik bağlantılara (geri çağırma durumu, güvenlik bilgisi, hasta prospektüsü, ürün özellikleri özeti veya kullanım talimatı) ait {count} adresin art arda iki kez başarısız olduğunu buldu; ilki {since} tarihinden beri:\n\n{links}\n\nBu kodları tarayan bir hasta bilgiye ulaşamayabilir. Siteleri kontrol edin veya kayıtları portalda düzeltin. Tüm adresler yeniden yanıt verdiğinde bir mesaj alacaksınız.\n\nBu mesajı yönetici olarak alıyorsunuz; uyarıları Seçenekler → E-posta bölümünden kapatabilirsiniz."
+   ],
+   "alert-safety-links-ok": [
+    "Çözüldü: tüm kritik bağlantılar yeniden yanıt veriyor",
+    "Merhaba,\n\nBağlantı yönetim portalının planlı denetimleri, kritik bağlantıların tüm adreslerinin yeniden yanıt verdiğini buldu. Uyarı {since} tarihinden beri sürüyordu.\n\nBu mesajı yönetici olarak alıyorsunuz; uyarıları Seçenekler → E-posta bölümünden kapatabilirsiniz."
    ]
   }
  },
@@ -1010,6 +1090,22 @@
    "recovery-code-used": [
     "有人使用恢复码登录",
     "您好：\n\n用户 {user} 于 {when}（UTC）使用恢复码而非身份验证器应用的验证码登录了链接管理门户。每个恢复码只能使用一次；还剩 {left} 个。\n\n如果您丢失了手机，请在“选项”中重新设置两步验证。如果不是您本人，请立即更改密码并告知您的管理员。"
+   ],
+   "safety-link-changed": [
+    "安全关键链接已更改：{record}",
+    "您好：\n\n{by} 于 {at}（UTC）在链接管理门户中保存了记录 {record}，更改了其安全关键链接（召回状态、安全信息、患者说明书、产品特性摘要或使用说明）：\n\n{changes}\n\n+ 新增，− 删除，~ 更改（之前 → 之后）。如果此更改出乎意料，请在门户中打开该记录进行核对；其历史记录保存了所有版本。\n\n您以管理员身份收到此消息；可以在“选项 → 电子邮件”中关闭警报。"
+   ],
+   "safety-links-imported": [
+    "一次导入更改了 {count} 条记录的安全关键链接",
+    "您好：\n\n{by} 进行的导入于 {at}（UTC）完成，更改了链接管理门户中 {count} 条记录的安全关键链接：\n\n{changes}\n\n+ 新增，− 删除，~ 更改（之前 → 之后）。如果这些更改出乎意料，请在门户中核对这些记录；其历史记录保存了所有版本。\n\n您以管理员身份收到此消息；可以在“选项 → 电子邮件”中关闭警报。"
+   ],
+   "alert-safety-links": [
+    "警报：{count} 个安全关键链接无法访问",
+    "您好：\n\n链接管理门户的定期检查发现，有 {count} 个安全关键链接（召回状态、安全信息、患者说明书、产品特性摘要或使用说明）的地址连续两次检查失败，首次失败自 {since} 起：\n\n{links}\n\n扫描这些代码的患者可能无法获取信息。请检查这些网站，或在门户中更正记录。所有地址恢复访问后，您会收到一条消息。\n\n您以管理员身份收到此消息；可以在“选项 → 电子邮件”中关闭警报。"
+   ],
+   "alert-safety-links-ok": [
+    "已解决：所有安全关键链接已恢复访问",
+    "您好：\n\n链接管理门户的定期检查发现，所有安全关键链接的地址均已恢复访问。该警报自 {since} 起持续。\n\n您以管理员身份收到此消息；可以在“选项 → 电子邮件”中关闭警报。"
    ]
   }
  },
@@ -1179,6 +1275,22 @@
    "recovery-code-used": [
     "リカバリーコードでサインインがありました",
     "こんにちは。\n\nユーザー {user} が {when}（UTC）に、認証アプリのコードではなくリカバリーコードでリンク管理ポータルにサインインしました。各リカバリーコードは1回だけ使えます。残りは {left} 個です。\n\n携帯電話をなくした場合は、［オプション］で2段階認証を再設定してください。ご本人でない場合は、すぐにパスワードを変更し、管理者に連絡してください。"
+   ],
+   "safety-link-changed": [
+    "安全上重要なリンクが変更されました：{record}",
+    "こんにちは。\n\n{at}（UTC）に {by} がリンク管理ポータルでレコード {record} を保存し、安全上重要なリンク（回収状況、安全性情報、患者向け添付文書、製品特性概要または使用説明書）を変更しました：\n\n{changes}\n\n+ 追加、− 削除、~ 変更（変更前 → 変更後）。想定外の変更であれば、ポータルでレコードを開いて確認してください。履歴にはすべての版が残っています。\n\n管理者としてこのメッセージを受け取っています。［オプション］→［メール］でアラートをオフにできます。"
+   ],
+   "safety-links-imported": [
+    "インポートで {count} 件のレコードの安全上重要なリンクが変更されました",
+    "こんにちは。\n\n{by} によるインポートが {at}（UTC）に完了し、リンク管理ポータルの {count} 件のレコードの安全上重要なリンクが変更されました：\n\n{changes}\n\n+ 追加、− 削除、~ 変更（変更前 → 変更後）。想定外の変更であれば、ポータルでレコードを確認してください。履歴にはすべての版が残っています。\n\n管理者としてこのメッセージを受け取っています。［オプション］→［メール］でアラートをオフにできます。"
+   ],
+   "alert-safety-links": [
+    "アラート：安全上重要なリンク {count} 件が応答しません",
+    "こんにちは。\n\nリンク管理ポータルの定期チェックで、安全上重要なリンク（回収状況、安全性情報、患者向け添付文書、製品特性概要または使用説明書）のアドレス {count} 件が2回続けて失敗しました（最初の失敗は {since} から）：\n\n{links}\n\nこれらのコードを読み取った患者が情報にたどり着けない可能性があります。サイトを確認するか、ポータルでレコードを修正してください。すべてのアドレスが再び応答したらメッセージが届きます。\n\n管理者としてこのメッセージを受け取っています。［オプション］→［メール］でアラートをオフにできます。"
+   ],
+   "alert-safety-links-ok": [
+    "解決：安全上重要なリンクがすべて再び応答しています",
+    "こんにちは。\n\nリンク管理ポータルの定期チェックで、安全上重要なリンクのすべてのアドレスが再び応答していることを確認しました。アラートは {since} から続いていました。\n\n管理者としてこのメッセージを受け取っています。［オプション］→［メール］でアラートをオフにできます。"
    ]
   }
  },
@@ -1348,6 +1460,22 @@
    "recovery-code-used": [
     "복구 코드로 로그인했습니다",
     "안녕하십니까.\n\n사용자 {user}이(가) {when}(UTC)에 인증 앱의 코드 대신 복구 코드로 링크 관리 포털에 로그인했습니다. 각 복구 코드는 한 번만 사용할 수 있으며 {left}개가 남아 있습니다.\n\n휴대전화를 잃어버렸다면 옵션에서 2단계 인증을 다시 설정하십시오. 본인이 아니라면 즉시 비밀번호를 변경하고 관리자에게 알리십시오."
+   ],
+   "safety-link-changed": [
+    "안전 관련 중요 링크가 변경되었습니다: {record}",
+    "안녕하십니까.\n\n{at}(UTC)에 {by}이(가) 링크 관리 포털에서 레코드 {record}을(를) 저장하면서 안전 관련 중요 링크(회수 상태, 안전 정보, 환자용 설명서, 제품 특성 요약 또는 사용 설명서)를 변경했습니다:\n\n{changes}\n\n+ 추가, − 삭제, ~ 변경(이전 → 이후). 예상하지 못한 변경이라면 포털에서 레코드를 열어 확인하십시오. 이력에 모든 버전이 보관됩니다.\n\n관리자로서 이 메시지를 받습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
+   ],
+   "safety-links-imported": [
+    "가져오기로 레코드 {count}개의 안전 관련 중요 링크가 변경되었습니다",
+    "안녕하십니까.\n\n{by}의 가져오기가 {at}(UTC)에 완료되면서 링크 관리 포털의 레코드 {count}개의 안전 관련 중요 링크가 변경되었습니다:\n\n{changes}\n\n+ 추가, − 삭제, ~ 변경(이전 → 이후). 예상하지 못한 변경이라면 포털에서 레코드를 확인하십시오. 이력에 모든 버전이 보관됩니다.\n\n관리자로서 이 메시지를 받습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
+   ],
+   "alert-safety-links": [
+    "알림: 안전 관련 중요 링크 {count}개가 응답하지 않습니다",
+    "안녕하십니까.\n\n링크 관리 포털의 예약 점검에서 안전 관련 중요 링크(회수 상태, 안전 정보, 환자용 설명서, 제품 특성 요약 또는 사용 설명서)의 주소 {count}개가 두 번 연속 실패했습니다. 첫 실패는 {since}부터입니다:\n\n{links}\n\n이 코드를 스캔한 환자가 정보에 도달하지 못할 수 있습니다. 사이트를 확인하거나 포털에서 레코드를 수정하십시오. 모든 주소가 다시 응답하면 메시지를 받게 됩니다.\n\n관리자로서 이 메시지를 받습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
+   ],
+   "alert-safety-links-ok": [
+    "해결됨: 모든 안전 관련 중요 링크가 다시 응답합니다",
+    "안녕하십니까.\n\n링크 관리 포털의 예약 점검에서 안전 관련 중요 링크의 모든 주소가 다시 응답하는 것을 확인했습니다. 알림은 {since}부터 계속되었습니다.\n\n관리자로서 이 메시지를 받습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
    ]
   }
  },
@@ -1517,6 +1645,22 @@
    "recovery-code-used": [
     "साइन इन के लिए रिकवरी कोड का उपयोग किया गया",
     "नमस्ते,\n\nउपयोगकर्ता {user} ने {when} (UTC) को ऑथेंटिकेटर ऐप के कोड के बजाय रिकवरी कोड से लिंक प्रबंधन पोर्टल में साइन इन किया। हर रिकवरी कोड एक बार काम करता है; {left} शेष हैं।\n\nयदि आपका फ़ोन खो गया है, तो विकल्प में दो-चरणीय सत्यापन फिर से सेट करें। यदि यह आप नहीं थे, तो तुरंत अपना पासवर्ड बदलें और अपने व्यवस्थापक को बताएँ।"
+   ],
+   "safety-link-changed": [
+    "सुरक्षा-महत्वपूर्ण लिंक बदला गया: {record}",
+    "नमस्ते,\n\n{at} (UTC) को {by} ने लिंक प्रबंधन पोर्टल में रिकॉर्ड {record} सहेजा और उसके सुरक्षा-महत्वपूर्ण लिंक (रिकॉल स्थिति, सुरक्षा जानकारी, रोगी पत्रक, उत्पाद विशेषताओं का सारांश या उपयोग निर्देश) बदले:\n\n{changes}\n\n+ जोड़ा गया, − हटाया गया, ~ बदला गया (पहले → बाद में)। यदि यह बदलाव अपेक्षित नहीं था, तो पोर्टल में रिकॉर्ड खोलकर जाँचें; उसका इतिहास हर संस्करण रखता है।\n\nआपको यह संदेश व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
+   ],
+   "safety-links-imported": [
+    "एक आयात ने {count} रिकॉर्ड के सुरक्षा-महत्वपूर्ण लिंक बदले",
+    "नमस्ते,\n\n{by} द्वारा किया गया आयात {at} (UTC) को पूरा हुआ और उसने लिंक प्रबंधन पोर्टल में {count} रिकॉर्ड के सुरक्षा-महत्वपूर्ण लिंक बदले:\n\n{changes}\n\n+ जोड़ा गया, − हटाया गया, ~ बदला गया (पहले → बाद में)। यदि ये बदलाव अपेक्षित नहीं थे, तो पोर्टल में रिकॉर्ड जाँचें; उनका इतिहास हर संस्करण रखता है।\n\nआपको यह संदेश व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
+   ],
+   "alert-safety-links": [
+    "अलर्ट: {count} सुरक्षा-महत्वपूर्ण लिंक जवाब नहीं दे रहे",
+    "नमस्ते,\n\nलिंक प्रबंधन पोर्टल की निर्धारित जाँचों में सुरक्षा-महत्वपूर्ण लिंकों (रिकॉल स्थिति, सुरक्षा जानकारी, रोगी पत्रक, उत्पाद विशेषताओं का सारांश या उपयोग निर्देश) के {count} पते लगातार दो बार विफल पाए गए, पहली बार {since} से:\n\n{links}\n\nइन कोड को स्कैन करने वाला रोगी जानकारी तक नहीं पहुँच सकता। साइटें जाँचें, या पोर्टल में रिकॉर्ड ठीक करें। सभी पते फिर से जवाब देने पर आपको एक संदेश मिलेगा।\n\nआपको यह संदेश व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
+   ],
+   "alert-safety-links-ok": [
+    "हल हुआ: सभी सुरक्षा-महत्वपूर्ण लिंक फिर से जवाब दे रहे हैं",
+    "नमस्ते,\n\nलिंक प्रबंधन पोर्टल की निर्धारित जाँचों में सुरक्षा-महत्वपूर्ण लिंकों के सभी पते फिर से जवाब देते पाए गए। अलर्ट {since} से चल रहा था।\n\nआपको यह संदेश व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
    ]
   }
  },
@@ -1686,6 +1830,22 @@
    "recovery-code-used": [
     "تم استخدام رمز استرداد لتسجيل الدخول",
     "مرحبًا،\n\nسجّل المستخدم {user} الدخول إلى بوابة إدارة الروابط في {when} (UTC) برمز استرداد بدلًا من رمز تطبيق المصادقة. كل رمز استرداد يعمل مرة واحدة؛ ويتبقى {left}.\n\nإذا فقدت هاتفك، فأعد إعداد التحقق بخطوتين من الخيارات. وإن لم تكن أنت، فغيّر كلمة المرور فورًا وأبلغ المسؤول."
+   ],
+   "safety-link-changed": [
+    "تم تغيير رابط بالغ الأهمية للسلامة: {record}",
+    "مرحبًا،\n\nفي {at} (UTC) حفظ {by} السجل {record} في بوابة إدارة الروابط وغيّر روابطه البالغة الأهمية للسلامة (حالة الاستدعاء أو معلومات السلامة أو نشرة المريض أو ملخص خصائص المنتج أو تعليمات الاستخدام):\n\n{changes}\n\n+ مضاف، − محذوف، ~ مغيَّر (قبل → بعد). إذا لم يكن التغيير متوقعًا، فافتح السجل في البوابة وتحقق منه؛ يحتفظ سجلّه بكل الإصدارات.\n\nتتلقى هذه الرسالة بصفتك مسؤولًا؛ يمكنك إيقاف التنبيهات من الخيارات ← البريد الإلكتروني."
+   ],
+   "safety-links-imported": [
+    "غيّرت عملية استيراد الروابط البالغة الأهمية للسلامة في {count} من السجلات",
+    "مرحبًا،\n\nغيّرت عملية استيراد أجراها {by} واكتملت في {at} (UTC) الروابط البالغة الأهمية للسلامة في {count} من السجلات في بوابة إدارة الروابط:\n\n{changes}\n\n+ مضاف، − محذوف، ~ مغيَّر (قبل → بعد). إذا لم تكن هذه التغييرات متوقعة، فتحقق من السجلات في البوابة؛ يحتفظ سجلّها بكل الإصدارات.\n\nتتلقى هذه الرسالة بصفتك مسؤولًا؛ يمكنك إيقاف التنبيهات من الخيارات ← البريد الإلكتروني."
+   ],
+   "alert-safety-links": [
+    "تنبيه: {count} من الروابط البالغة الأهمية للسلامة لا تستجيب",
+    "مرحبًا،\n\nوجدت الفحوص المجدولة لبوابة إدارة الروابط {count} من عناوين الروابط البالغة الأهمية للسلامة (حالة الاستدعاء أو معلومات السلامة أو نشرة المريض أو ملخص خصائص المنتج أو تعليمات الاستخدام) فشلت مرتين متتاليتين، أولاها منذ {since}:\n\n{links}\n\nقد لا يصل المريض الذي يمسح هذه الرموز إلى المعلومات. تحقق من المواقع، أو صحّح السجلات في البوابة. ستصلك رسالة عندما تستجيب جميع العناوين من جديد.\n\nتتلقى هذه الرسالة بصفتك مسؤولًا؛ يمكنك إيقاف التنبيهات من الخيارات ← البريد الإلكتروني."
+   ],
+   "alert-safety-links-ok": [
+    "تم الحل: جميع الروابط البالغة الأهمية للسلامة تستجيب من جديد",
+    "مرحبًا،\n\nوجدت الفحوص المجدولة لبوابة إدارة الروابط أن جميع عناوين الروابط البالغة الأهمية للسلامة تستجيب من جديد. استمر التنبيه منذ {since}.\n\nتتلقى هذه الرسالة بصفتك مسؤولًا؛ يمكنك إيقاف التنبيهات من الخيارات ← البريد الإلكتروني."
    ]
   }
  }

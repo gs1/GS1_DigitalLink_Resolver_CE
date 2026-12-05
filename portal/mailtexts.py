@@ -519,6 +519,30 @@ TEXTS = {
         "pt-BR": ("Um código de recuperação foi usado para entrar",
                   "Olá,\n\nO usuário {user} entrou no portal de gestão de links em {when} (UTC) com um código de recuperação no lugar de um código do aplicativo autenticador. Cada código de recuperação funciona uma vez; restam {left}.\n\nSe você perdeu o celular, configure de novo a verificação em duas etapas em Opções. Se não foi você, troque a sua senha imediatamente e avise o seu administrador."),
     },
+    "safety-link-changed": {
+        "en-GB": ("A safety-critical link was changed: {record}",
+                  "Hello,\n\nOn {at} (UTC), {by} saved the record {record} in the link management portal, changing its safety-critical links (recall status, safety information, patient leaflet, summary of product characteristics or instructions for use):\n\n{changes}\n\n+ added, − removed, ~ changed (before → after). If the change was not expected, open the record in the portal and check it; its history keeps every version.\n\nYou receive this message as an administrator; you can switch alerts off in Options → E-mail."),
+        "pt-BR": ("Um link crítico foi alterado: {record}",
+                  "Olá,\n\nEm {at} (UTC), {by} salvou o registro {record} no portal de gestão de links, alterando os seus links críticos (status de recall, informações de segurança, bula do paciente, resumo das características do produto ou instruções de uso):\n\n{changes}\n\n+ incluído, − removido, ~ alterado (antes → depois). Se a mudança não era esperada, abra o registro no portal e confira; o histórico guarda todas as versões.\n\nVocê recebe esta mensagem como administrador; pode desligar os alertas em Opções → E-mail."),
+    },
+    "safety-links-imported": {
+        "en-GB": ("An import changed safety-critical links of {count} records",
+                  "Hello,\n\nAn import by {by}, finished on {at} (UTC), changed the safety-critical links of {count} records in the link management portal:\n\n{changes}\n\n+ added, − removed, ~ changed (before → after). If these changes were not expected, check the records in the portal; their history keeps every version.\n\nYou receive this message as an administrator; you can switch alerts off in Options → E-mail."),
+        "pt-BR": ("Uma importação alterou links críticos de {count} registros",
+                  "Olá,\n\nUma importação feita por {by}, concluída em {at} (UTC), alterou os links críticos de {count} registros no portal de gestão de links:\n\n{changes}\n\n+ incluído, − removido, ~ alterado (antes → depois). Se essas mudanças não eram esperadas, confira os registros no portal; o histórico guarda todas as versões.\n\nVocê recebe esta mensagem como administrador; pode desligar os alertas em Opções → E-mail."),
+    },
+    "alert-safety-links": {
+        "en-GB": ("Alert: {count} safety-critical links do not answer",
+                  "Hello,\n\nThe scheduled checks of the link management portal found {count} addresses of safety-critical links (recall status, safety information, patient leaflet, summary of product characteristics or instructions for use) that failed twice in a row, the first time since {since}:\n\n{links}\n\nA patient who scans these codes may not reach the information. Check the sites, or correct the records in the portal. You will receive a message when every address answers again.\n\nYou receive this message as an administrator; you can switch alerts off in Options → E-mail."),
+        "pt-BR": ("Alerta: {count} links críticos não respondem",
+                  "Olá,\n\nAs verificações agendadas do portal de gestão de links encontraram {count} endereços de links críticos (status de recall, informações de segurança, bula do paciente, resumo das características do produto ou instruções de uso) que falharam duas vezes seguidas, a primeira desde {since}:\n\n{links}\n\nUm paciente que leia esses códigos pode não chegar à informação. Confira os sites, ou corrija os registros no portal. Você receberá uma mensagem quando todos os endereços voltarem a responder.\n\nVocê recebe esta mensagem como administrador; pode desligar os alertas em Opções → E-mail."),
+    },
+    "alert-safety-links-ok": {
+        "en-GB": ("Resolved: every safety-critical link answers again",
+                  "Hello,\n\nThe scheduled checks of the link management portal found every address of the safety-critical links answering again. The alert had lasted since {since}.\n\nYou receive this message as an administrator; you can switch alerts off in Options → E-mail."),
+        "pt-BR": ("Resolvido: todos os links críticos voltaram a responder",
+                  "Olá,\n\nAs verificações agendadas do portal de gestão de links encontraram todos os endereços dos links críticos respondendo de novo. O alerta durava desde {since}.\n\nVocê recebe esta mensagem como administrador; pode desligar os alertas em Opções → E-mail."),
+    },
     "test": {
         "en-GB": ("Test message from the link management portal",
                   "Hello,\n\n"

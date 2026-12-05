@@ -47,6 +47,8 @@ TEMPLATES = {
     "alert-settings-stale": "alerts", "alert-settings-current": "alerts",
     "forwarding-on": "alerts", "forwarding-off": "alerts", "forwarding-covered": "alerts",
     "support-open": "alerts",
+    "safety-link-changed": "alerts", "safety-links-imported": "alerts", "alert-safety-links": "alerts",
+    "alert-safety-links-ok": "alerts",
     "second-factor-on": "security", "second-factor-off": "security", "recovery-code-used": "security",
 }
 # Waits before each new try after a temporary failure, in minutes; after the last, the message has failed.

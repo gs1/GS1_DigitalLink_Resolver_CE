@@ -62,6 +62,7 @@ import requestlog
 import revision
 import resolution
 import safety
+import safetylinks
 import sheet
 import sessions
 import sealed
@@ -2060,6 +2061,7 @@ def store_record(anchor: str, pairs: list, doc: dict, precondition=None, saved: 
             note_revision(saved, body)
         audit.info("user=%s action=create anchor=%s%s links=%d",
                    g.user, anchor, gs1.qualifier_path(pairs), len(doc["links"]))
+        tell_safety_changes(anchor, pairs, [], doc["links"])
         return True
 
     # Case 2: existing entry → one PUT: the links sent merged on linktype+hreflang+context, the links the user removed
@@ -2080,7 +2082,27 @@ def store_record(anchor: str, pairs: list, doc: dict, precondition=None, saved: 
 
     audit.info("user=%s action=update anchor=%s%s links=%d removed=%d",
                g.user, anchor, gs1.qualifier_path(pairs), len(doc["links"]), len(removed))
+    tell_safety_changes(anchor, pairs, target.get("links") or [], doc["links"])
     return False
+
+
+def tell_safety_changes(anchor: str, pairs: list, before: list, after: list) -> None:
+    """A record just written changed safety-critical links (ADR 0073, section 2): its organisation's administrators
+    are told at once, or, during an import (g.safety_batch), once when it ends. Never fails the write."""
+    found = safetylinks.changes(before, after)
+    if not found:
+        return
+    try:
+        owner = tenants.owner(anchor, getattr(g, "tenants", None) or tenants.load())
+    except PyMongoError as exc:
+        log.warning("Safety-critical change of %s not told: %s", anchor, exc)
+        return
+    record = safetylinks.record_text(anchor, pairs)
+    batch = g.get("safety_batch")
+    if batch is not None:
+        batch.append({"tenant": owner, "record": record, "changes": found})
+        return
+    safetylinks.tell(owner, record, found, g.get("user") or "-")
 
 
 def note_revision(saved: dict | None, body) -> None:
@@ -2145,6 +2167,7 @@ def remove_record(anchor: str, pairs: list, precondition=None) -> None:
         delete_one_record(anchor, target.get("qualifiers") or [], precondition)
 
     audit.info("user=%s action=delete anchor=%s%s", g.user, anchor, gs1.qualifier_path(pairs))
+    tell_safety_changes(anchor, pairs, target.get("links") or [], [])
 
 
 def delete_one_record(anchor: str, qualifiers: list, precondition=None) -> None:
@@ -2722,37 +2745,42 @@ def run_import_job(job: dict, reporter: "jobs.Reporter") -> None:
             notify.send(user, "import-stopped", **counts, left=len(plan) - len(results))
 
     with app.test_request_context():
-        for index in range(len(results), len(plan)):
-            reporter.check_stop()                       # between records: a stopping worker hands the job back
-            # read again before each record: the role, organisation and prefixes a request would see now
-            account = users.get(user)
-            reason = import_refusal(job, account)
-            if reason:
-                refused(reason, account)
-                return
-            set_scope(user, account)                    # store_record logs and records who changed it
-            item = plan[index]
-            pairs = [tuple(p) for p in item["pairs"]]
-            ai, value = gs1.split_anchor(item["anchor"])
-            result = {"key": ai, "value": value, "qualifiers": [list(p) for p in pairs], "rows": item["rows"],
-                      "description": item["doc"]["itemDescription"]}
-            try:
-                # checked again here: a prefix may have changed hands, or the user lost it, since the preview
-                if not allowed(item["anchor"]):
-                    raise ValidationError("access.prefix")
-                result["action"] = "created" if store_record(item["anchor"], pairs, item["doc"]) else "updated"
-            except (ValidationError, UpstreamError) as exc:
-                result.update(action="failed", code=exc.code, params=exc.params)
-            results.append(result)
-            try:
-                reporter.record(index + 1, result)
-            except jobs.Cancelled:
-                if len(results) == len(plan):           # asked to stop as the last record was written: finished
-                    continue
-                # stopped by the user after this record: the records written stay; cancelled = those not written
-                logged(cancelled=len(plan) - len(results))
-                raise
-        counts = logged()
+        g.safety_batch = []                             # safety-critical changes told once, at the end (ADR 0073)
+        try:
+            for index in range(len(results), len(plan)):
+                reporter.check_stop()                       # between records: a stopping worker hands the job back
+                # read again before each record: the role, organisation and prefixes a request would see now
+                account = users.get(user)
+                reason = import_refusal(job, account)
+                if reason:
+                    refused(reason, account)
+                    return
+                set_scope(user, account)                    # store_record logs and records who changed it
+                item = plan[index]
+                pairs = [tuple(p) for p in item["pairs"]]
+                ai, value = gs1.split_anchor(item["anchor"])
+                result = {"key": ai, "value": value, "qualifiers": [list(p) for p in pairs], "rows": item["rows"],
+                          "description": item["doc"]["itemDescription"]}
+                try:
+                    # checked again here: a prefix may have changed hands, or the user lost it, since the preview
+                    if not allowed(item["anchor"]):
+                        raise ValidationError("access.prefix")
+                    result["action"] = "created" if store_record(item["anchor"], pairs, item["doc"]) else "updated"
+                except (ValidationError, UpstreamError) as exc:
+                    result.update(action="failed", code=exc.code, params=exc.params)
+                results.append(result)
+                try:
+                    reporter.record(index + 1, result)
+                except jobs.Cancelled:
+                    if len(results) == len(plan):           # asked to stop as the last record was written: finished
+                        continue
+                    # stopped by the user after this record: the records written stay; cancelled = those not written
+                    logged(cancelled=len(plan) - len(results))
+                    raise
+            counts = logged()
+        finally:
+            if g.safety_batch:
+                safetylinks.tell_import(g.safety_batch, user)
     reporter.finish()
     notify.send(user, "import-finished", **counts)     # when the user switched "My background jobs" on
 
@@ -3420,6 +3448,7 @@ def organisation_page():
         "alerts": monitor.history(chosen, False, limit=20) if chosen else monitor.history(None, True, "-", limit=20),
         "exports": {**exportlimits.describe(tenant), "editable": not g.support},
         "resolution": {**resolution.strict(chosen), "editable": not g.support, "lacking": lacking_safety(chosen)},
+        "safetyChecks": {**safetylinks.view(chosen), "editable": not g.support},
         "targets": {**targets.hosts(chosen), "editable": not g.support},
         "secondFactor": {**secondfactor.required_setting(chosen), "editable": not g.support,
                          "missing": secondfactor.missing(chosen)},
@@ -3505,6 +3534,38 @@ def set_resolution_strict():
         audit.info("user=%s action=resolution-strict tenant=%s %s", g.user, tenant_id or "-", detail)
         log_event("resolution-strict", tenant=tenant_id, detail=detail)
     return message("resolution.strictOn" if kept["strict"] else "resolution.strictOff", 200, resolution=kept)
+
+
+@app.errorhandler(safetylinks.SafetyError)
+def on_safety_error(err):
+    """A setting of the safety-critical links refused: 422 with the message code."""
+    return message(err.code, 422, params=err.params)
+
+
+@app.put("/portal/api/safety/checks")
+@require_login
+@admin_required
+def set_safety_checks():
+    """{"tenant": id or "operator", "frequency": "daily" | "weekly" | "off"}: how often the organisation's safety-critical
+    links are checked by the portal itself (Documentation/adr/0073-safety-critical-links.md, section 3). An
+    organisation's administrators set their own; a server administrator any, and the operator's scope, outside support
+    access. Journalled."""
+    data = request.get_json(silent=True) or {}
+    if g.support:
+        return message("safety.readOnly", 403)
+    chosen = str(data.get("tenant") or "").strip()
+    if not g.server_admin:
+        if chosen != g.account_tenant:                 # another organisation's: as if it did not exist
+            return message("tenants.unknown", 404)
+    elif chosen != "operator" and not any(t["id"] == chosen for t in g.tenants):
+        return message("tenants.unknown", 404)
+    tenant_id = None if chosen == "operator" else chosen
+    kept, changed = safetylinks.set_frequency(tenant_id, data.get("frequency"), g.user)
+    if changed:
+        detail = f"frequency={kept['frequency']}"
+        audit.info("user=%s action=safety-checks tenant=%s %s", g.user, tenant_id or "-", detail)
+        log_event("safety-checks", tenant=tenant_id, detail=detail)
+    return message("safety.checksSaved", 200, safetyChecks={**safetylinks.view(tenant_id), "editable": True})
 
 
 @app.errorhandler(targets.TargetsError)
@@ -4680,8 +4741,19 @@ def label_response(anchor: str, args) -> Response:
 # them inside this process; otherwise the portal-worker service does.
 JOB_RUNNERS = {"import": run_import_job, "linkcheck": run_link_job, "mail": notify.run_mail_job}
 # What the worker runs about once an hour, outside any job (worker.HOUSEKEEPING_SECONDS)
+def safety_checks() -> dict:
+    """The scheduled checks of the safety-critical links (ADR 0073, section 3), a housekeeping task; the resolver not
+    answering its summary skips this hour."""
+    try:
+        return safetylinks.scheduled_checks(summary_with_links)
+    except UpstreamError as exc:
+        log.warning("Scheduled checks of safety-critical links skipped: %s", exc.code)
+        return {}
+
+
 HOUSEKEEPING = [notify_expiring_keys, requestlog.aggregate, requestlog.fold_noise, requestlog.apply_retention,
-                requestlog.apply_size_limit, recheck_domains, retire_refused_stems, journal.checkpoint, failcount.journal_closed_hours]
+                requestlog.apply_size_limit, recheck_domains, retire_refused_stems, journal.checkpoint, failcount.journal_closed_hours,
+                safety_checks]
 # What the worker runs every PORTAL_MONITOR_MINUTES (Documentation/adr/0008-monitoring-and-alerts.md)
 MONITORING = [monitor.run]
 MONITOR_SECONDS = monitor.minutes() * 60

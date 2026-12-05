@@ -154,6 +154,16 @@ with sync_playwright() as p:
           "1 cadastro de lote ou série não tem um link crítico" in lack and "Lote LOTE" in lack
           and f"(01) {G}" in lack, lack)
     shot(pt, "organisation-resolution-lacking-pt")
+    checks = pt.inner_text("#org-safety-checks") if pt.is_visible("#org-safety-checks") else ""
+    check("the Resolution tab (Portuguese): the scheduled checks of the safety-critical links, daily, not run yet "
+          "(ADR 0073)", "Verificações agendadas dos links críticos" in checks and "Ainda não verificado" in checks
+          and pt.input_value("#org-safety-frequency") == "daily", checks)
+    pt.select_option("#org-safety-frequency", "weekly")
+    pt.click("#org-save-safety"); pt.wait_for_timeout(800)
+    ana_tenant = portal.users.get("ana")["tenant"]
+    check("…set to weekly and saved", pt.input_value("#org-safety-frequency") == "weekly"
+          and portal.safetylinks.frequency(ana_tenant)["frequency"] == "weekly"
+          and "Verificações agendadas salvas." in pt.inner_text("#org-status"), pt.inner_text("#org-status"))
     open_record(pt, "LOTE")
     box = pt.inner_text("#safety-warnings") if pt.is_visible("#safety-warnings") else ""
     check("…the editor's box in Portuguese", "Este cadastro não tem todos os links críticos" in box

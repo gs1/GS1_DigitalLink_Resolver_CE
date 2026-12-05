@@ -401,6 +401,7 @@ ROUTES = [
     Route("PUT", "/portal/api/exports/limits", AD, "/portal/api/exports/limits", {}),
     Route("PUT", "/portal/api/resolution/strict", AD, "/portal/api/resolution/strict", {}),
     Route("PUT", "/portal/api/second-factor/required", AD, "/portal/api/second-factor/required", {}),
+    Route("PUT", "/portal/api/safety/checks", AD, "/portal/api/safety/checks", {}),
     Route("PUT", "/portal/api/targets/hosts", AD, "/portal/api/targets/hosts", {}),
     Route("GET", "/portal/api/alerts", AD, "/portal/api/alerts?tenant={tenant}", other="tenant", expect="ignored",
           server="reach"),

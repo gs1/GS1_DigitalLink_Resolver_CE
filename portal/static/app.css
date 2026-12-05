@@ -1035,3 +1035,6 @@ body:not([data-operator-view="true"]) .needs-operator-view { display: none !impo
   .tf-codes { grid-template-columns: 1fr; }
 }
 #tf-setup-required + .tf-setup-grid { margin-top: 1rem; }
+.safety-checks { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--line, #D5DAE1); }
+.safety-checks select { max-width: 16rem; }
+.safety-checks ul { margin: .4rem 0 0 1.1rem; }

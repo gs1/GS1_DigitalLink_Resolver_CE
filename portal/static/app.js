@@ -2295,7 +2295,62 @@ function orgResolution(d) {
     out.push(el("p", "field-msg", t("resolution.readOnly")));
   }
   out.push(el("p", "field-msg", t("resolution.journalNote")));
+  out.push(...orgSafetyChecks(d));
   return out;
+}
+
+/* The scheduled checks of the safety-critical links (ADR 0073, section 3): how often, the last run and the addresses
+   that failed twice in a row; set by the organisation's administrators and the server administrators, read only in
+   support access. */
+function orgSafetyChecks(d) {
+  const x = d.safetyChecks;
+  if (!x) return [];
+  const box = el("section", "safety-checks");
+  box.id = "org-safety-checks";
+  box.append(el("h3", "", t("safety.checksTitle")), el("p", "field-msg", t("safety.checksIntro")));
+  const label = el("label", "", t("safety.frequency"));
+  label.htmlFor = "org-safety-frequency";
+  const select = el("select");
+  select.id = "org-safety-frequency";
+  select.disabled = !x.editable;
+  ["daily", "weekly", "off"].forEach(f => select.append(new Option(t("safety.freq." + f), f, false, x.frequency === f)));
+  box.append(label, select);
+  const run = el("p", "field-msg", x.lastRun
+    ? t("safety.lastRun", { when: formatWhen(x.lastRun), count: nf(x.count), failing: nf(x.failing.length) })
+    : t("safety.neverRun"));
+  run.id = "org-safety-run";
+  box.append(run);
+  if (x.waitingBudget) box.append(el("p", "status is-warn", t("safety.waitingBudget")));
+  if (x.failing.length) {
+    const warn = el("div", "status is-warn");
+    warn.id = "org-safety-failing";
+    const ul = document.createElement("ul");
+    x.failing.forEach(f => ul.append(el("li", "", `${f.url} — ${f.problem ? t(f.problem, f.params || {}) : "—"} · `
+                                                   + (f.records || []).join(", "))));
+    warn.append(el("strong", "", t("safety.failingTitle")), ul);
+    box.append(warn);
+  }
+  if (x.editable) {
+    const save = el("button", "btn btn-primary", t("safety.save"));
+    save.type = "button";
+    save.id = "org-save-safety";
+    save.addEventListener("click", saveOrgSafetyChecks);
+    box.append(save);
+  }
+  box.append(el("p", "field-msg", t("safety.changesNote")));
+  return [box];
+}
+
+async function saveOrgSafetyChecks() {
+  const d = orgState.data;
+  try {
+    const result = await api("PUT", "safety/checks", { tenant: d.id, frequency: $("#org-safety-frequency").value });
+    d.safetyChecks = { ...d.safetyChecks, ...result.safetyChecks };
+    renderOrganisation();
+    orgStatus("ok", result.code, result.params);
+  } catch (e) {
+    orgStatus("error", e.code, e.params);
+  }
 }
 
 /* Whether the organisation requires a second factor of its editors and administrators (ADR 0072, section 2.4): set

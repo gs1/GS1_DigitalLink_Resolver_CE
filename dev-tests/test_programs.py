@@ -114,6 +114,7 @@ PROGRAMS = [
     Program("malformed", "portal", "portal/test_malformed.py"),
     Program("authz_matrix", "portal", "portal/test_authz_matrix.py"),
     Program("second_factor", "portal", "portal/test_second_factor.py"),
+    Program("safety_links", "portal", "portal/test_safety_links.py"),
     Program("safety_warnings", "portal", "portal/test_safety_warnings.py"),
     Program("appearance", "portal", "portal/test_appearance.py"),
     Program("docs", "portal", "docs/test_docs.py"),
