@@ -605,7 +605,9 @@ price, … — to the QR code being drawn, for example
 4. **+ Add attribute** adds another; the arrows change the order; **×** removes one.
 
 The GS1 Barcode Syntax Engine checks every attribute and the combination (some attributes require
-others, some cannot appear together) and the portal explains any refusal. A qualifier of the record
+others, some cannot appear together) and the portal explains any refusal. A value may hold only the
+characters of GS1's sets (letters without accents, digits and a few symbols); any other is refused and
+marked. A qualifier of the record
 (batch, serial, variant) is never an attribute: open or create the record with that qualifier instead.
 
 > **Attributes are not saved.** They go only into the QR code drawn now and its downloads, and are

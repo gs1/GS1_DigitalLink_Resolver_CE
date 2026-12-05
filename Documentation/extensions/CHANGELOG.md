@@ -2,6 +2,30 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### The three validators compared; four values that were read wrongly (session 85)
+- **Fixed: a QR code's data attributes could differ from the lines printed with them** (finding F-038, found by the
+  comparison below; [ADR 0071](../adr/0071-adversarial-verification.md) §6; code `0b009c4`): an attribute whose value ended
+  in `\` or `|`, followed by another attribute, was read by the GS1 Barcode Syntax Engine as something else — `99`
+  ending in `\` swallowed the expiry date `17` that followed, so the code carried no expiry while the label's
+  human-readable lines showed it — and a character that is not ASCII (`é`, `€`) answered an error 500. Such a value is
+  now refused with the engine's own message, the character marked, as any character outside GS1's sets.
+- **Fixed: a key ending in an encoded slash was answered as unknown instead of invalid** (finding F-036): the resolver
+  checked `/01/<GTIN>%2F` without its last slash and then looked it up with it, so an invalid code went to the
+  forwarding rules and the resolver of last resort instead of being answered 400. The whole value is checked now.
+- **Fixed: the data entry API stored values its check had read otherwise** (findings F-035 and F-037): a value ending
+  in `\` or `|` was checked as another element string and stored as sent, so no request could ever resolve it; a value
+  holding a NUL character answered an error 500. Values with characters outside GS1's character sets 82 and 39, or
+  with control characters, are refused (400, naming the AI) before the engine is asked. The portal never sent them.
+- **Added: the portal's, the data entry API's and the resolver's validators compared, on every push** (backlog item
+  10.2, phase 2 of the security assessment): a development test gives the same generated values — keys of the sixteen
+  kinds, valid or bent, qualifiers allowed or not, values in and outside GS1's sets — to the three, and fails when
+  what the portal accepts is not stored and resolved, when what the data entry API stores is not resolved, when the
+  resolver and the syntax engine disagree, or when the validators differ in a way not listed in the test with its
+  reason.
+- **Operators:** `git pull`, then `docker compose up -d --build` (the portal's, the resolver's and the data entry API's
+  images change); nothing to add to `.env`, no stored data changes. **Integrators** of the data entry API: a value with
+  a character outside GS1's sets is refused with 400 before the syntax engine; nothing valid changes.
+
 ### Repeated slashes in a scanned address; the fuzzing of the resolver's paths (session 84)
 - **Fixed: an address with a doubled slash led nowhere** (finding F-034, found by the fuzzing below;
   [ADR 0071](../adr/0071-adversarial-verification.md) §6; code `6a94ce3`): a scan of `https://<your resolver>//01/<GTIN>`,

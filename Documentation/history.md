@@ -2263,3 +2263,23 @@ the resolver now reads repeated slashes as one before anything sees the path, an
 off. The program has 11 checks in about seven seconds for 3,000 cases; 8 mutations of the resolver's code were caught.
 One mutation first went unnoticed because the syntax engine refuses a value with bytes that are not UTF-8 before the
 mutated code runs; the generator now also sends keys that are not ASCII, which reach it.
+
+## Session 85 — the three validators compared
+
+Phase 2 went on with the comparison its record had promised (`0b009c4`): the fuzzer's generator moved to a module of its
+own, `dev-tests/resolver/fuzz_gs1.py`, its cases unchanged, and a new program, `test_validators_compared.py`, gives the
+same values to the portal's checks, the data entry API's and the resolver's. Each difference between them must be one
+listed in the program with its reason — the portal's reading of what people type, its narrower character sets, a
+GTIN-13 that the resolver reads as GTIN-14, a slash that GS1's set 82 allows and the data entry API's anchors do not —
+and every listed difference must still occur. Writing that list found four findings, each put in the private register
+before it was fixed. A NUL in a qualifier's value made the data entry API answer 500 (F-035). The first draft of the
+slash's difference would have hidden the second: the resolver checked a key's value without the slashes at its end and
+looked it up with them, so an invalid code was treated as an unknown one (F-036); the rule now asks for the engine's own
+verdict on the whole value, and the program's own path builder had the same mistake. Another seed showed that the
+element string the data entry API builds gives a meaning to `\` and `|` at the end of a value, so the engine checked
+another reading than the value stored (F-037); a sweep of every character found these two only. Looking for the same
+pattern elsewhere found it in the portal's QR code attributes, where `99` ending in `\` swallowed the expiry date that
+followed while the printed lines still showed it, and where an accented letter made the engine's binding fail on its
+own error markup (F-038). Values outside GS1's sets are now refused before any element string is built. 11 mutations
+of the three validators were tried; all were caught, one of them by `test_data_entry_api.py`, since a second defence
+also covers it.
