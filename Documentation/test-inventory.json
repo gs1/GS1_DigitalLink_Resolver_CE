@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04",
+ "generated": "2026-12-05",
  "programs": {
   "about": {
    "area": "Administration: organisations, users, exports, sign-in, API, domains, alerts, e-mail, privacy, About, forwarding, appearance",
@@ -213,7 +213,7 @@
     "no key: 401 api.keyMissing with a Bearer challenge",
     "a wrong key is refused (rk_nothing…)",
     "a wrong key is refused (Basic abc…)",
-    "a wrong key is refused (rk_5af940f058e…)",
+    "a wrong key is refused (rk_2493deb267c…)",
     "a wrong key is refused (rk_00000000000…)",
     "who am I: the key, its organisation, the limit",
     "GET /portal/api/v1 (no slash) goes to the same place",
@@ -799,6 +799,8 @@
     "decimal value [('30', '1'), ('3922', '1250')] → ?30=1&3922=1250",
     "decimal value [('30', '1'), ('393n', '986 12,50')] → ?30=1&3932=9861250",
     "HRI of a converted attribute",
+    "an attribute with a character outside GS1's sets (a '\\' or '|' before another attribute) refused with the engine's own message, naming its AI; no code whose data differ from its printed lines",
+    "…every character of set 82 still accepted, the code carrying what is printed",
     "offered list: families instead of their members",
     "one engine shared by the portal's threads",
     "config: data attributes offered with names, formats, limit and path AIs",
@@ -809,6 +811,7 @@
     "digital-link: qualifier as attribute refused",
     "digital-link: GS1 Company Prefix of the user checked",
     "digital-link: sign-in required",
+    "digital-link: an attribute that is not ASCII, or ends in '\\' before another → 422 attr.invalid, never 500 nor a code without the expiry (finding F-038)",
     "QR code (PNG) carries the attributes",
     "label grows by the attribute's HRI line",
     "hri=0 still possible with attributes",
@@ -832,7 +835,7 @@
     "without the engine: attributes refused with their own message",
     "without the engine: QR codes without attributes as before"
    ],
-   "count": 83,
+   "count": 86,
    "ciOnly": false
   },
   "data_entry_api": {
@@ -997,6 +1000,11 @@
     "engine: a list with one invalid item refused whole, naming it",
     "engine: PUT of a valid record accepted",
     "engine: PUT refuses an invalid value (an informative batch too long) → 400",
+    "engine: a value holding a NUL or another control character → 400 naming it, never 500 (POST /new, an informative qualifier, PUT)",
+    "engine: a value or a key ending in '|' or '\\' (outside GS1's sets 82 and 39) → 400 before the engine reads another element string, nothing stored",
+    "engine: a CPID with '#' (set 39) still reaches the engine and is stored",
+    "engine: POST /validate names the item with a NUL in a value, never 500",
+    "engine: an argument the script cannot be given is a refusal, not an exception",
     "without the engine (no script): values not checked, as before",
     "targets: POST /new refuses javascript: → 400 naming link 2 and why, nothing stored",
     "targets: POST /new refuses data: → 400 naming link 2 and why, nothing stored",
@@ -1089,7 +1097,7 @@
     "Chromium: the Swagger UI starts under its policy and reads the description",
     "Chromium: the policy refused nothing on the Swagger UI"
    ],
-   "count": 250,
+   "count": 255,
    "ciOnly": false
   },
   "data_entry_bodies": {
@@ -1500,11 +1508,11 @@
   "docs": {
    "area": "The documents",
    "checks": [
-    "features.md: every table has a Checks column (297 features)",
+    "features.md: every table has a Checks column (299 features)",
     "…every feature cites at least one check",
-    "…each reference names a program of the inventory (776 references)",
+    "…each reference names a program of the inventory (784 references)",
     "…and words found in one of its checks",
-    "every test program is in the inventory (91)",
+    "every test program is in the inventory (92)",
     "…and the inventory holds no program that no longer exists",
     "…its page lists every program with its count",
     "…and gathers every search and filter, the search by EPC included",
@@ -4492,7 +4500,7 @@
     "internal address refused: https://[::ffff:10.0.0.1]/",
     "internal address refused: https://100.64.0.1/",
     "internal address refused: https://0.0.0.0/",
-    "http:// address reported without a request (insecureAddress): http://127.0.0.1:37249/ok",
+    "http:// address reported without a request (insecureAddress): http://127.0.0.1:32777/ok",
     "http:// address reported without a request (insecureAddress): http://example.org/",
     "an address with user information is invalid, not requested",
     "nothing reached the local server without ALLOW_PRIVATE",
@@ -6887,6 +6895,7 @@
     "serialised key template, a rest with quotes: the registered host, the rest encoded in one segment",
     "a key value with '_' resolves to its own record",
     "…the value A/B (a %2F) does not read the record of A_B (the official code turned every '/' into '_')",
+    "a key's value ending in %2F is checked whole by the syntax engine: a GTIN or a GMN that the slash makes invalid → 400, not an unknown key; a GINC whose set allows the '/' → syntax accepted (finding F-036)",
     "web_db: an anchor's id keeps the value's '_' and turns only the slash after the AI",
     "error answers: no answer of the resolver built from an exception's text",
     "error answers: web_db on a database that fails → 500 with a fixed text, not its message (host and port)",
@@ -6936,7 +6945,7 @@
     "a base64url segment that does not decompress: 400, its answer kept too",
     "…and the toolkit's own error text is not sent to the client",
     "…answered by the same process, kept between requests (no Node.js start-up per request)",
-    "a hundred codes not seen before: one process, a few milliseconds each (0.3 ms; a Node.js start-up per request took tens)",
+    "a hundred codes not seen before: one process, a few milliseconds each (0.1 ms; a Node.js start-up per request took tens)",
     "?compress=true is asked of the same process (/01/09506000134352 → /ARFKk4XBoA)",
     "a toolkit process ends by itself when its input closes",
     "…and the next request, finding it ended, is answered by a new process",
@@ -6962,7 +6971,7 @@
     "…every route of the web server's table answers GET only (no handler reads a body)",
     "…a GET with a malformed body is answered as without one"
    ],
-   "count": 314,
+   "count": 315,
    "ciOnly": false
   },
   "safety_warnings": {
@@ -7566,7 +7575,7 @@
     "Bandit is the release of the tests' lock (1.9.4)",
     "ShellCheck is the release of the tests' lock (shellcheck-py 0.11.0.1)",
     "Bandit: no finding of any severity in the Python code, and every file read",
-    "…Bandit read the code (20718 lines)",
+    "…Bandit read the code (20738 lines)",
     "ShellCheck: no finding down to the 'info' level in the shell scripts",
     "every '# nosec' names the checks it silences and says why ('# nosec B<nnn>  # <reason>')",
     "every '# shellcheck disable=' names the checks and says why ('# shellcheck disable=SC<nnnn>  # <reason>')",
@@ -8280,6 +8289,21 @@
     "is_default_title(): only the portal's own, never an empty title"
    ],
    "count": 11,
+   "ciOnly": false
+  },
+  "validators_compared": {
+   "area": "Resolution: the resolver, its pages and its log",
+   "checks": [
+    "the GS1 Barcode Syntax Engine answers in the process (gs1_syntax.py)",
+    "what the portal accepts, the data entry API stores and the resolver resolves to the record stored",
+    "what the data entry API stores, the resolver resolves to the record stored",
+    "the resolver accepts the syntax of a GS1 Digital Link exactly when the engine accepts it whole, but for a listed difference",
+    "every difference between the portal and the data entry API, and between the data entry API and the resolver, is one listed with its reason",
+    "every listed difference is met by the run (the list still says the truth)",
+    "the cases reach every verdict of each validator (accepted and refused by each, a record resolved)",
+    "the engine in the process gives the toolkit's script's verdict (42 element strings, 6 of them refused)"
+   ],
+   "count": 8,
    "ciOnly": false
   },
   "store_mongodb": {

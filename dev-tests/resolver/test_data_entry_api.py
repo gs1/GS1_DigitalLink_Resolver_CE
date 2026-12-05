@@ -754,6 +754,35 @@ if ENGINE:
                                                     "informativeQualifiers": [{"10": "B" * 21}]}, headers=AUTH)
     check("engine: PUT refuses an invalid value (an informative batch too long) → 400", r.status_code == 400
           and "not valid GS1 data" in r.get_json().get("error", ""), r.get_data(as_text=True))
+    # a control character in a value: never GS1 data; a NUL cannot be passed to the script at all (finding F-035: 500)
+    nul_answers = [post(entry("/414/9506000134376", qualifiers=[{"254": "EXT\x001"}])),
+                   post(entry(qualifiers=[{"21": "S8"}], informativeQualifiers=[{"10": "B\x00"}])),
+                   client.put("/api/01/09506000134352", json={"qualifiers": [{"21": "S7"}],
+                                                               "informativeQualifiers": [{"10": "B\x001"}]}, headers=AUTH),
+                   post(entry(qualifiers=[{"10": "B\n1"}]))]
+    check("engine: a value holding a NUL or another control character → 400 naming it, never 500 (POST /new, an "
+          "informative qualifier, PUT)", [r.status_code for r in nul_answers] == [400] * 4
+          and all("control character" in (r.get_json(silent=True) or {}).get("error", "") for r in nul_answers),
+          [(r.status_code, r.get_data(as_text=True)[:120]) for r in nul_answers])
+    # a value ending in "|" or "\" changed the element string the engine read (finding F-037): serial S1| was checked
+    # as S1, a GIAI ending in "\" swallowed the next AI
+    bar_answers = [post(entry(qualifiers=[{"21": "S9|"}], informativeQualifiers=[{"10": "AB"}])),
+                   post(entry(qualifiers=[{"21": "S9\\"}], informativeQualifiers=[{"10": "AB"}])),
+                   post(entry("/8004/9506000ABC\\", qualifiers=[{"7040": "1A2B"}])),
+                   post(entry("/8004/9506000ABC|", qualifiers=[{"7040": "1A2B"}]))]
+    check("engine: a value or a key ending in '|' or '\\' (outside GS1's sets 82 and 39) → 400 before the engine reads "
+          "another element string, nothing stored", [r.status_code for r in bar_answers] == [400] * 4
+          and all("character sets 82 and 39" in (r.get_json(silent=True) or {}).get("error", "") for r in bar_answers)
+          and not any(k.startswith("8004_") for k in STORE),
+          [(r.status_code, r.get_data(as_text=True)[:120]) for r in bar_answers])
+    r = post(entry("/8010/9506000#A1", qualifiers=[{"8011": "12"}]))
+    check("engine: a CPID with '#' (set 39) still reaches the engine and is stored", r.status_code in (200, 201),
+          r.get_data(as_text=True)[:200])
+    r = client.post("/api/validate", json=[entry(qualifiers=[{"10": "B\x00"}])], headers=AUTH)
+    check("engine: POST /validate names the item with a NUL in a value, never 500", r.status_code == 200
+          and "control character" in str(r.get_json().get("problems")), (r.status_code, r.get_data(as_text=True)[:200]))
+    check("engine: an argument the script cannot be given is a refusal, not an exception",
+          data_entry_logic._engine_accepts("(01)09506000134352(10)A\x00B")[0] is False)
     data_entry_logic.TOOLKIT = os.path.join(ENGINE, "missing-script.mjs")
     r = post(entry("/01/09506000134353"))
     check("without the engine (no script): values not checked, as before", r.status_code in (200, 201), r.status_code)

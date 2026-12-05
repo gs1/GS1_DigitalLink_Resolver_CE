@@ -281,8 +281,9 @@ def _substituted(node: Any, replacements: list[tuple[str, str]], key: str | None
 
 
 def _encoded_identifier(identifier: str) -> str:
-    """'/AI/value' with the value percent-encoded."""
-    ai, _, value = identifier.strip('/').partition('/')
+    """'/AI/value' with the value percent-encoded. Only the leading slash goes: a '/' at the end of the value is part of
+    it (a %2F in the request), and the syntax check must see the value the record is looked up with (finding F-036)."""
+    ai, _, value = identifier.lstrip('/').partition('/')
     return f'/{ai}/{_encode(value)}'
 
 

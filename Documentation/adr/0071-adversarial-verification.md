@@ -118,5 +118,31 @@ asked for a second, independent pass that tries to refute each finding.
   URI, inside the time budget and outside the domains' middleware), and Werkzeug's merging of slashes is off, so no
   redirect is built from the request's `Host`. Checks: the fuzzing program's, and one in `test_domains_resolver.py`
   for an organisation's domain with a stem; both fail before the fix.
-- The comparison of the portal's, the data entry API's and the resolver's validators, and part **C**, follow.
+- **B, continued — the validators compared** (this delivery): `dev-tests/resolver/test_validators_compared.py`, a new
+  program rather than a part of the fuzzer, because its harness is another (the portal's module, the data entry API's
+  checks and the resolver, values rather than requests); the generator moved to `dev-tests/resolver/fuzz_gs1.py`,
+  shared by both, the fuzzer's cases unchanged. 2,500 cases by default over the sixteen keys: what the portal accepts
+  the data entry API stores and the resolver resolves; what the data entry API stores the resolver resolves; the
+  resolver accepts a GS1 Digital Link exactly when the engine accepts it whole; every other difference between the
+  validators is one of a list in the program, each with its reason (the portal's normalisation of what people type,
+  its narrower character sets, a GTIN-13 read as GTIN-14 by the resolver, a `/` that GS1's set 82 allows and the data
+  entry API's anchors do not), and each listed difference must still occur. The data entry API asks the engine through
+  the toolkit's script; the program asks the same engine in the process and compares the two on a sample. 11
+  mutations of the three validators, all caught but one that a second defence also covers (caught by
+  `test_data_entry_api.py`). It found four:
+  - **F-035**: a value of a qualifier holding a NUL made the data entry API answer 500 (the toolkit's script cannot be
+    given it as an argument). *Fixed*: control characters in a qualifier's value are refused with the registration
+    rules, and an argument the script cannot be given is a refusal.
+  - **F-036**: the resolver checked a key's value without the slashes at its end, but looked it up with them, so
+    `/01/<GTIN>%2F` was answered as an unknown key (forwarding rules, the resolver of last resort) instead of 400.
+    *Fixed*: only the slash before the AI is removed (`web_logic._encoded_identifier`).
+  - **F-037**: the element string the data entry API builds for the engine gave a meaning to a value ending in `\`
+    (it escaped the next AI's bracket) or `|` (dropped before it): the engine checked another reading, and the API
+    stored a value no request could resolve. *Fixed*: a value with a character outside GS1's sets 82 and 39 is refused
+    before the element string is built.
+  - **F-038**: the same in the portal's QR code data attributes — `99` ending in `\` before `17` gave a code without the
+    expiry date while its printed lines showed it — and a character that is not ASCII made the engine's binding fail
+    on its own error markup (500). *Fixed*: such a value is refused, in the engine's words and with its markup, before
+    the element string is built (`syntax.Engine.digital_link`).
+- Part **C**, the second pass over every finding, follows.
 

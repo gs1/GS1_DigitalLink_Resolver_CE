@@ -135,6 +135,8 @@ class Engine:
                 raise ValidationError("attr.duplicate", ai=ai)
             chosen[code] = ai
             _refuse_day_zero(code, digits, self.attributes[code]["components"])
+            if (bad := next((i for i, c in enumerate(digits) if c not in _GS1_CHARS), None)) is not None:
+                raise _outside_sets(code, digits, bad, chosen)
             resolved.append((code, digits))
         attributes = resolved
         path_uri = gs1.digital_link(stem, anchor, pairs)
@@ -252,6 +254,18 @@ def _refuse_day_zero(ai: str, value: str, components: list[dict]) -> None:
             last = calendar.monthrange(year, month)[1]
             raise ValidationError("attr.dayZero", ai=ai, first=date[:4] + "01", last=f"{date[:4]}{last:02d}")
         offset += component["max"]
+
+
+_GS1_CHARS = frozenset(gs1._CSET82 + "#")        # GS1's character sets 82 and 39 (set 64 lies within set 82)
+
+
+def _outside_sets(code: str, value: str, at: int, chosen: dict[str, str]) -> ValidationError:
+    """An attribute with a character outside GS1's sets, refused before the element string is built, as the engine
+    refuses it (its message and its markup of the character). In the element string a value ending in "\\" escaped the
+    next AI's bracket and one ending in "|" lost it: the code carried other data than the lines printed with it
+    (finding F-038)."""
+    return _engine_error(f"AI ({code}): A non-CSET 82 character was found where a CSET 82 character is expected.",
+                         f"({code}){value[:at]}|{value[at]}|{value[at + 1:]}", chosen)
 
 
 def _escape(value: str) -> str:
