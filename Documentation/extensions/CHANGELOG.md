@@ -1,6 +1,22 @@
 # Changelog
 
-## Unreleased (branch gs1br/develop)
+## 3.5.0 — 5 December 2026
+
+Phase 2 of the security assessment, the adversarial verification ([ADR 0071](../adr/0071-adversarial-verification.md),
+sessions 84 to 86): an authorisation matrix, fuzzing of the resolver's paths and a comparison of the portal's, the data
+entry API's and the resolver's validators now run on every push, and a second pass attacked every earlier finding
+again by another path. They found nine more findings, F-034 to F-042, all fixed here and listed in the
+[assessment record](../security-assessment.md); and the project is now called *GS1 Digital Link Resolver Suite CE*.
+A minor release of v3: the same architecture and services, an installation of 3.4.0 upgraded in place, no stored data
+to migrate and nothing to add to `.env`. It is minor rather than a patch because it changes the name shown by default
+and refuses values that were accepted before.
+
+To update an installation: `git pull`; `docker compose up -d --build` (the portal's, the resolver's and the data entry
+API's images change). *Records outside the rules* may then list a target stored with an invisible character; correct
+it. **Integrators** of the data entry API: a value with a character outside GS1's character sets or a control
+character, a link type that is not printable ASCII, or a target with an invisible character is refused with 400;
+nothing valid changes. **Apps**: a scan of an address with a doubled slash is answered as the address with single
+slashes, and a safety-critical link type written in another case follows the organisation's strict mode.
 
 ### The second pass over every finding; four more fixed (session 86)
 - **Fixed: the strict mode and the browser's choice depended on how a link type was spelt** (finding F-039, found by

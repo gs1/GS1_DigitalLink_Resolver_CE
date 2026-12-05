@@ -2303,3 +2303,13 @@ name of the stored document, made the data entry API answer 500 (F-042). Ten mut
 all were caught.
 With the second pass the security assessment's phases 1 and 2 are done: items 10.1 (every finding of the code review fixed
 with a test that fails without its fix, released in 3.2.0) and 10.2 left the README's open backlog.
+
+## Session 87 — release 3.5.0
+
+The changelog's unreleased section, sessions 83 to 86, became **3.5.0** (5 December), the release of phase 2 of the
+security assessment: the authorisation matrix, the fuzzing of the resolver's paths, the comparison of the three
+validators and the second pass, with the nine findings they gave (F-034 to F-042), and the name *GS1 Digital Link
+Resolver Suite CE*. A lead paragraph says what an update asks of operators (rebuilding the images, a look at *Records
+outside the rules*) and what integrators of the data entry API and apps may notice. It is a minor release rather than a
+patch because it changes the default name and refuses values that were accepted before. The assessment record's
+*Release* column gives 3.5.0 for the nine findings it had marked unreleased.

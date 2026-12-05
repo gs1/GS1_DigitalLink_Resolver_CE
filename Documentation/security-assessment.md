@@ -4,7 +4,7 @@ Every finding of the assessment is fixed and released in **3.2.0** (23 November 
 added (F-001 to F-033) and 6 in code that came from the official GS1 Resolver CE (U-001 to U-006). The residuals
 worth doing that their fixes left are released in **3.3.0** (1 December 2026); of the others, two are released in
 **3.4.0** (4 December 2026) and the rest are accepted as limits an operator should know (§5). Phase 2, the
-adversarial verification, found nine more, F-034 to F-042, fixed and not yet released. This page says what was assessed, how, what was fixed and with what proof. It is
+adversarial verification, found nine more, F-034 to F-042, fixed and released in **3.5.0** (5 December 2026). This page says what was assessed, how, what was fixed and with what proof. It is
 kept in step by each fix ([ADR 0055](adr/0055-public-assessment-record.md)).
 
 ## 1. Why, and what it covers
@@ -80,15 +80,15 @@ branch; the ADR says what was decided and why, and the [changelog](extensions/CH
 | F-031 | A failure of the records' database answered "try again", never "not registered" | Resolver | Low | [0051](adr/0051-records-unavailable.md) | `98c083b` | 3.2.0 |
 | F-032 | One time budget for a request's database reads | Availability | Low | [0052](adr/0052-database-time-budget.md) | `990b469` | 3.2.0 |
 | F-033 | Settings the resolver cannot read again expire, with an alert | Resolver | Low | [0053](adr/0053-settings-age.md) | `5df16ce` | 3.2.0 |
-| F-034 | A path with repeated slashes answered as the same path, never redirected to an internal name (found by the fuzzing of phase 2) | Resolver | Low | [0071](adr/0071-adversarial-verification.md) | `6a94ce3` | unreleased |
-| F-035 | A value with a control character refused by the data entry API before the syntax check, never an error 500 (found by the comparison of the validators) | Data entry | Low | [0071](adr/0071-adversarial-verification.md) | `0b009c4` | unreleased |
-| F-036 | A key's value checked whole by the resolver, a slash at its end included | Resolver | Low | [0071](adr/0071-adversarial-verification.md) | `0b009c4` | unreleased |
-| F-037 | Values outside GS1's character sets refused by the data entry API before its syntax check reads them | Data entry | Low | [0071](adr/0071-adversarial-verification.md) | `0b009c4` | unreleased |
-| F-038 | A QR code's data attributes outside GS1's character sets refused before the code is built | Portal | Low | [0071](adr/0071-adversarial-verification.md) | `0b009c4` | unreleased |
-| F-039 | Safety-critical link types recognised in any case by the strict mode and the browser's choice (found by the second pass of phase 2) | Routing | Low | [0071](adr/0071-adversarial-verification.md) | `4722401` | unreleased |
-| F-040 | A GS1 DataMatrix built from the data attributes' own values | Portal | Low | [0071](adr/0071-adversarial-verification.md) | `4722401` | unreleased |
-| F-041 | Invisible characters refused in target addresses, by the portal and the data entry API | Data entry | Low | [0071](adr/0071-adversarial-verification.md) | `4722401` | unreleased |
-| F-042 | Link types of printable ASCII only in the data entry API | Data entry | Low | [0071](adr/0071-adversarial-verification.md) | `4722401` | unreleased |
+| F-034 | A path with repeated slashes answered as the same path, never redirected to an internal name (found by the fuzzing of phase 2) | Resolver | Low | [0071](adr/0071-adversarial-verification.md) | `6a94ce3` | 3.5.0 |
+| F-035 | A value with a control character refused by the data entry API before the syntax check, never an error 500 (found by the comparison of the validators) | Data entry | Low | [0071](adr/0071-adversarial-verification.md) | `0b009c4` | 3.5.0 |
+| F-036 | A key's value checked whole by the resolver, a slash at its end included | Resolver | Low | [0071](adr/0071-adversarial-verification.md) | `0b009c4` | 3.5.0 |
+| F-037 | Values outside GS1's character sets refused by the data entry API before its syntax check reads them | Data entry | Low | [0071](adr/0071-adversarial-verification.md) | `0b009c4` | 3.5.0 |
+| F-038 | A QR code's data attributes outside GS1's character sets refused before the code is built | Portal | Low | [0071](adr/0071-adversarial-verification.md) | `0b009c4` | 3.5.0 |
+| F-039 | Safety-critical link types recognised in any case by the strict mode and the browser's choice (found by the second pass of phase 2) | Routing | Low | [0071](adr/0071-adversarial-verification.md) | `4722401` | 3.5.0 |
+| F-040 | A GS1 DataMatrix built from the data attributes' own values | Portal | Low | [0071](adr/0071-adversarial-verification.md) | `4722401` | 3.5.0 |
+| F-041 | Invisible characters refused in target addresses, by the portal and the data entry API | Data entry | Low | [0071](adr/0071-adversarial-verification.md) | `4722401` | 3.5.0 |
+| F-042 | Link types of printable ASCII only in the data entry API | Data entry | Low | [0071](adr/0071-adversarial-verification.md) | `4722401` | 3.5.0 |
 | U-001 | Template values can no longer change a redirect's target | Official resolver | Medium | — | `8c06f72` | 3.2.0 |
 | U-002 | Compressed links decompressed within limits that are settings, by toolkit processes kept between requests | Official resolver | Medium | [0047](adr/0047-toolkit-processes.md) | `642839d`, `a416d35`, `ad2b350` | 3.2.0; processes kept and settings: 3.3.0 |
 | U-003 | Targets sent to the data entry API follow the portal's rule; targets stored before reported to the operator | Official data entry API | Medium | [0048](adr/0048-data-entry-target-rule.md), [0056](adr/0056-records-outside-the-rules.md) | `af12fac` | 3.2.0; report: 3.3.0 |
