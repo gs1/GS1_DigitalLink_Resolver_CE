@@ -51,6 +51,20 @@
       <p class="auth-note" id="login-help" data-i18n="login.help"></p>
     </form>
 
+    <!-- The second step of a sign-in: a code of the authenticator app or a recovery code
+         (Documentation/adr/0072-second-factor.md) -->
+    <form class="auth-card" id="code-form" novalidate hidden>
+      <h2 data-i18n="login.codeTitle"></h2>
+      <p class="auth-lede" id="code-lede"></p>
+      <div id="code-status" class="status" role="status" aria-live="polite" hidden></div>
+      <label for="code" id="code-label" data-i18n="login.codeLabel"></label>
+      <input id="code" name="code" class="otp-code" inputmode="numeric" autocomplete="one-time-code" autocapitalize="none"
+             spellcheck="false" maxlength="6" required>
+      <button type="submit" class="btn btn-primary" id="code-submit" data-i18n="login.codeSubmit"></button>
+      <p class="auth-forgot"><button type="button" class="link-button" id="code-mode" data-i18n="login.useRecovery"></button></p>
+      <p class="auth-forgot"><button type="button" class="link-button" id="code-back" data-i18n="login.back"></button></p>
+      <p class="auth-note" data-i18n="login.codeHelp"></p>
+    </form>
     <form class="auth-card" id="sso-form" novalidate hidden>
       <h2 data-i18n="login.ssoTitle"></h2>
       <p class="auth-lede" data-i18n="login.ssoLede"></p>

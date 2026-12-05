@@ -32,6 +32,7 @@ import csp_guard  # noqa: E402,F401  (fails the program on a Content-Security-Po
 import mock_data_entry  # noqa: E402
 import users  # noqa: E402
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 
 users.create("root", "root-password-long", "admin", must_change=False)
 for application, port in [(mock_data_entry.app, DATA_ENTRY_PORT), (portal.app, PORT)]:

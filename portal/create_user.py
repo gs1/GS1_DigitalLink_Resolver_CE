@@ -5,16 +5,22 @@ Manages portal users from the command line (the portal's Users screen does the s
   docker compose exec portal-service python create_user.py maria --role editor --prefixes 7891234,7895678
   docker compose exec portal-service python create_user.py ana --role admin --tenant "Acme Foods" --email ana@acme.example
   docker compose exec portal-service python create_user.py maria --remove             # remove
+  docker compose exec portal-service python create_user.py maria --reset-second-factor  # lost phone and codes
 
 A new user created here is an administrator unless --role says otherwise, and the operator's unless --tenant
 names an organisation (by name or id): an administrator of the operator is a server administrator
 (Documentation/adr/0002-tenants.md). Resetting keeps the role unless --role is given; an existing user's
-organisation never changes.
+organisation never changes. --reset-second-factor removes the user's second factor (Documentation/adr/0072-second-
+factor.md, section 2.2), ends the user's sessions and records it in the journal: for the last server administrator who
+lost the phone and the recovery codes; an administrator does it for others on the Users screen.
 """
 import argparse
 import getpass
 import sys
 
+import journal
+import secondfactor
+import sessions
 import tenants
 import users
 
@@ -29,12 +35,25 @@ def main() -> None:
     parser.add_argument("--tenant", help="organisation of a new user, by name or id (default: the operator)")
     parser.add_argument("--email", help="e-mail address (optional; empty removes it)")
     parser.add_argument("--remove", action="store_true")
+    parser.add_argument("--reset-second-factor", action="store_true",
+                        help="remove the user's second factor (the user sets it up again at the next sign-in)")
     args = parser.parse_args()
     username = args.username.strip()
     try:
         if args.remove:
             users.remove(username)
             print(f"User {username} removed.")
+            return
+        if args.reset_second_factor:
+            account = users.get(username)
+            if not account:
+                sys.exit(f"Refused: no user called {username!r}.")
+            if not secondfactor.remove(username):
+                sys.exit(f"Refused: {username} has no second factor.")
+            sessions.end_user(username)
+            fields = {"tenant": account["tenant"], "byOperator": True} if account.get("tenant") else {}
+            journal.append("second-factor-reset", "command-line", detail=username, **fields)
+            print(f"Second factor of {username} removed; every session of the account ended.")
             return
         tenant = None
         if args.tenant:

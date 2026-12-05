@@ -5,9 +5,10 @@
    token is in the fragment of the address so that it never reaches a server log
    (Documentation/adr/0004-e-mail.md). */
 const $ = sel => document.querySelector(sel);
-const FORMS = ["#login-form", "#forgot-form", "#link-form", "#sso-form"];
+const FORMS = ["#login-form", "#forgot-form", "#link-form", "#sso-form", "#code-form"];
 let linkToken = null;
 let minLength = 12;
+let recoveryMode = false;           // the second step asks for a recovery code instead of the app's code
 
 function showStatus(kind, code, params, box = "#login-status") {
   const el = $(box);
@@ -62,6 +63,11 @@ async function signIn(event) {
   try {
     const { res, data } = await busy($("#login-submit"), "login.submitting", "login.submit",
                                      () => post("api/login", { username, password, language: I18N.locale }));
+    if (res.ok && data.secondStep) {           // the password was right: the code of the app (ADR 0072)
+      $("#password").value = "";
+      openCode(data.user || username);
+      return;
+    }
     if (res.ok) {
       location.replace("./#overview");
       return;
@@ -71,6 +77,58 @@ async function signIn(event) {
     $("#password").focus();
   } catch {
     showStatus("error", "error.network");
+  }
+}
+
+/* ------------------------------------------------------------------ the second step (ADR 0072) */
+function setCodeMode(recovery) {
+  recoveryMode = recovery;
+  const input = $("#code");
+  input.value = "";
+  input.maxLength = recovery ? 13 : 6;
+  input.inputMode = recovery ? "text" : "numeric";
+  input.autocomplete = recovery ? "off" : "one-time-code";
+  I18N.set($("#code-label"), recovery ? "login.recoveryLabel" : "login.codeLabel");
+  I18N.set($("#code-mode"), recovery ? "login.useApp" : "login.useRecovery");
+  $("#code-lede").dataset.mode = recovery ? "recovery" : "app";
+  I18N.set($("#code-lede"), recovery ? "login.recoveryLede" : "login.codeLede", { user: $("#code-form").dataset.user });
+  input.focus();
+}
+
+function openCode(user) {
+  $("#code-form").dataset.user = user;
+  showForm("#code-form");
+  setCodeMode(false);
+}
+
+async function sendCode(event) {
+  event.preventDefault();
+  const code = $("#code").value.trim();
+  if (!code) {
+    $("#code").focus();
+    return;
+  }
+  try {
+    const { res, data } = await busy($("#code-submit"), "login.submitting", "login.codeSubmit",
+                                     () => post("api/login/code", { code }));
+    if (res.ok) {
+      if (data.recoveryLeft !== null && data.recoveryLeft !== undefined) {
+        try { sessionStorage.setItem("recoveryLeft", String(data.recoveryLeft)); } catch { /* the e-mail says it too */ }
+      }
+      location.replace("./#overview");
+      return;
+    }
+    if (data.code === "secondFactor.expired" || data.code === "secondFactor.tooMany") {
+      showForm("#login-form");
+      showStatus("error", data.code);
+      $("#password").focus();
+      return;
+    }
+    showStatus("error", data.code || "error.unexpected", data.params || { status: res.status }, "#code-status");
+    $("#code").value = "";
+    $("#code").focus();
+  } catch {
+    showStatus("error", "error.network", undefined, "#code-status");
   }
 }
 
@@ -212,6 +270,9 @@ $("#link-back").addEventListener("click", backToSignIn);
 $("#sso-open").addEventListener("click", openSso);
 $("#sso-back").addEventListener("click", backToSignIn);
 $("#sso-form").addEventListener("submit", ssoStart);
+$("#code-form").addEventListener("submit", sendCode);
+$("#code-mode").addEventListener("click", () => setCodeMode(!recoveryMode));
+$("#code-back").addEventListener("click", backToSignIn);
 const LINK = /^#(invite|reset)=([A-Za-z0-9_-]{20,100})$/;
 const link = LINK.exec(location.hash);
 if (link) openLink(link[1], link[2]);

@@ -28,6 +28,7 @@ from functools import wraps
 from urllib.parse import urlsplit
 
 import requests
+import segno
 from flask import Flask, Response, g, jsonify, redirect, request, send_from_directory, session
 from pymongo.errors import OperationFailure, PyMongoError
 
@@ -64,12 +65,14 @@ import safety
 import sheet
 import sessions
 import sealed
+import secondfactor
 import sso
 import store
 import syntax
 import targets
 import tenants
 import tokens
+import totp
 import users
 import worker
 from gs1 import ValidationError
@@ -387,15 +390,22 @@ def current_user() -> str | None:
         session["was_logged_in"] = True     # the sign-in page explains that the session has ended
         audit.info("user=%s action=session-limit", username)
         return None
-    ended = session.get("was_logged_in")
+    ended, pending = session.get("was_logged_in"), session.get("second")
     session.clear()
     if ended:
         session["was_logged_in"] = True     # keeps the reason for the sign-in page
+    if pending:
+        session["second"] = pending         # a password given, waiting for its second factor (ADR 0072)
     return None
 
 
 # Calls allowed while the account must set a new password (temporary password)
 MUST_CHANGE_ALLOWED = ("/portal/api/config", "/portal/api/password", "/portal/api/logout", "/portal/api/session")
+# Calls allowed while the account must set up a second factor (Documentation/adr/0072-second-factor.md, section 2.4)
+SETUP_ALLOWED = MUST_CHANGE_ALLOWED + ("/portal/api/second-factor", "/portal/api/second-factor/setup",
+                                       "/portal/api/second-factor/confirm")
+SECOND_STEP_SECONDS = 300       # how long a correct password waits for its second factor (ADR 0072, section 2.3)
+MAX_CODE_FAILURES = 5           # wrong codes of one user name in the window before the password is asked again
 
 
 def set_scope(username: str, account: dict, support: str | None = None) -> None:
@@ -438,6 +448,12 @@ def require_login(view):
         g.must_change = bool(account.get("mustChange")) and session.get("via") != "sso"
         if g.must_change and request.path.startswith("/portal/api/") and request.path not in MUST_CHANGE_ALLOWED:
             return message("password.mustChange", 403)
+        # a second factor required and not set up: only its set-up (ADR 0072, section 2.4); single sign-on keeps the
+        # provider's factors
+        g.must_setup = (session.get("via") != "sso" and secondfactor.required(account)
+                        and not secondfactor.enabled(account))
+        if g.must_setup and request.path.startswith("/portal/api/") and request.path not in SETUP_ALLOWED:
+            return message("secondFactor.setupRequired", 403)
         return view(*args, **kwargs)
     return wrapper
 
@@ -1300,8 +1316,61 @@ def login():
                   tenant=tenant, actor_tenant=tenant)
         return message("auth.ssoRequired", 403)
     throttle.clear(pair, by_user)
+    if secondfactor.enabled(account):
+        # the password was right; the session opens only with the second factor (ADR 0072, section 2.3)
+        session.clear()
+        session["second"] = {"user": username, "fp": users.fingerprint(username), "at": int(time.time()),
+                             "language": str(data.get("language") or "")[:16]}
+        audit.info("user=%s action=login-password-ok addr=%s", username, client_address())
+        return message("secondFactor.codeNeeded", 200, user=username, secondStep=True)
     open_session(username, data.get("language"), client_address(), "password")
     return message("auth.welcome", 200, user=username, mustChange=bool((users.get(username) or {}).get("mustChange")))
+
+
+@app.post("/portal/api/login/code")
+def login_code():
+    """{code}: the second step of a sign-in (Documentation/adr/0072-second-factor.md, section 2.3): a code of the
+    authenticator app, or a recovery code, for the user whose password this browser has just given. The pending
+    sign-in lasts SECOND_STEP_SECONDS and ends with the password's fingerprint (a password changed meanwhile); after
+    MAX_CODE_FAILURES wrong codes of the user name in the window the password must be typed again, and the account's
+    owner is told."""
+    pending = session.get("second") or {}
+    username = pending.get("user")
+    if (not username or time.time() - int(pending.get("at") or 0) > SECOND_STEP_SECONDS
+            or not users.fingerprint_matches(username, pending.get("fp"))):
+        session.pop("second", None)
+        return message("secondFactor.expired", 401)
+    by_addr, by_code = f"addr:{client_address()}", f"code-user:{username.lower()}"
+    wait = throttle.retry_after(by_addr, limit=MAX_ADDRESS_FAILURES)
+    if wait:
+        return wait_answer(wait)
+    account = users.get(username)
+    tenant = (account or {}).get("tenant")
+    if tenant_blocked(account):
+        session.pop("second", None)
+        return message("auth.tenantDisabled", 403)
+    data = request.get_json(silent=True) or {}
+    kind, left = secondfactor.verify(username, data.get("code"))
+    if not kind:
+        throttle.fail(by_addr, by_code)
+        audit.info("user=%s action=login-failed addr=%s reason=second-factor", username, client_address())
+        log_event("login-failed", user=username, detail=f"{client_address()} second factor", tenant=tenant,
+                  actor_tenant=tenant)
+        time.sleep(FAILURE_PAUSE)
+        if throttle.count(by_code) >= MAX_CODE_FAILURES:
+            session.pop("second", None)
+            if throttle.count(by_code) == MAX_CODE_FAILURES:    # tell the owner, once in the window
+                notify.send(username, "sign-in-failures", when=notify.now_text(), minutes=LOCKOUT_SECONDS // 60)
+            return message("secondFactor.tooMany", 401)
+        return message("secondFactor.codeWrong", 401)
+    throttle.clear(by_code)
+    language = pending.get("language") or None
+    detail = f"{client_address()} {'recovery code' if kind == 'recovery' else 'second factor'}"
+    open_session(username, language, detail, "password")
+    if kind == "recovery":
+        notify.send(username, "recovery-code-used", when=notify.now_text(), left=left)
+    return message("auth.welcome", 200, user=username, mustChange=bool((account or {}).get("mustChange")),
+                   recoveryLeft=left if kind == "recovery" else None)
 
 
 def new_session_id(username: str, via: str) -> str:
@@ -1410,6 +1479,149 @@ def end_other_sessions():
     audit.info("user=%s action=sessions-end count=%d", g.user, count)
     log_event("sessions-end", tenant=g.account_tenant, detail=str(count))
     return message("sessions.endedOthers", 200, params={"count": count}, count=count)
+
+
+# --------------------------------------------------------------------------- the second factor (ADR 0072)
+@app.errorhandler(secondfactor.SecondFactorError)
+def on_second_factor_error(err):
+    """A second factor request refused: 422 with the message code."""
+    return message(err.code, 422, params=err.params)
+
+
+def second_factor_view() -> dict:
+    """The signed-in user's second factor as the Options show it."""
+    account = users.get(g.user) or {}
+    return {**secondfactor.state(account), "required": secondfactor.required(account),
+            "sso": session.get("via") == "sso"}
+
+
+@app.get("/portal/api/second-factor")
+@require_login
+def second_factor():
+    """The signed-in user's second factor: on, since, recovery codes left, whether it is required."""
+    return jsonify(second_factor_view())
+
+
+@app.post("/portal/api/second-factor/setup")
+@require_login
+def second_factor_setup():
+    """A new secret, pending until confirmed (secondfactor.begin): its otpauth address, its QR code (SVG) and the
+    secret in groups of four for typing."""
+    secret = secondfactor.begin(g.user)
+    address = totp.uri(secret, g.user, appearance.title_of(appearance.current()))
+    svg = io.BytesIO()
+    segno.make(address, error="m").save(svg, kind="svg", scale=5, border=2, xmldecl=False, svgns=True)
+    return jsonify(secret=totp.grouped(secret), uri=address,
+                   qr="data:image/svg+xml;base64," + base64.b64encode(svg.getvalue()).decode("ascii"),
+                   minutes=secondfactor.PENDING_MINUTES)
+
+
+@app.post("/portal/api/second-factor/confirm")
+@require_login
+def second_factor_confirm():
+    """{code}: confirms the pending secret; answers the recovery codes, once. The user's other sessions end (as after a
+    password change), the journal records it and the user is told by e-mail."""
+    data = request.get_json(silent=True) or {}
+    had = secondfactor.enabled(users.get(g.user))
+    codes = secondfactor.confirm(g.user, data.get("code"))
+    count = sessions.end_user(g.user, keep=session.get(sessions.COOKIE_KEY))
+    audit.info("user=%s action=second-factor-on again=%s", g.user, str(had).lower())
+    log_event("second-factor-on", tenant=g.account_tenant, detail="again" if had else None)
+    notify.send(g.user, "second-factor-on", when=notify.now_text())
+    return message("secondFactor.on", 200, recovery=codes, ended=count, secondFactor=second_factor_view())
+
+
+def password_confirmed(password) -> None:
+    """The signed-in user's current password, checked with the password change's own throttle
+    (password.currentWrong, auth.locked)."""
+    keys = (f"password-user:{g.user.lower()}",)
+    if throttle.retry_after(*keys):
+        raise ValidationError("auth.locked", minutes=LOCKOUT_SECONDS // 60)
+    if not users.verify(g.user, str(password or "")):
+        throttle.fail(*keys)
+        raise ValidationError("password.currentWrong")
+
+
+@app.post("/portal/api/second-factor/recovery")
+@require_login
+def second_factor_recovery():
+    """{password}: new recovery codes, answered once; the old ones stop working."""
+    data = request.get_json(silent=True) or {}
+    password_confirmed(data.get("password"))
+    codes = secondfactor.new_recovery_codes(g.user)
+    audit.info("user=%s action=second-factor-codes", g.user)
+    log_event("second-factor-codes", tenant=g.account_tenant)
+    return message("secondFactor.newCodes", 200, recovery=codes, secondFactor=second_factor_view())
+
+
+@app.delete("/portal/api/second-factor")
+@require_login
+def second_factor_off():
+    """{password, code}: turns the signed-in user's second factor off, with the current password and a code (or a
+    recovery code); refused while it is required of the account."""
+    account = users.get(g.user) or {}
+    if not secondfactor.enabled(account):
+        raise secondfactor.SecondFactorError("secondFactor.notOn")
+    if secondfactor.required(account):
+        raise secondfactor.SecondFactorError("secondFactor.isRequired")
+    data = request.get_json(silent=True) or {}
+    password_confirmed(data.get("password"))
+    kind, _ = secondfactor.verify(g.user, data.get("code"))
+    if not kind:
+        throttle.fail(f"code-user:{g.user.lower()}")
+        raise secondfactor.SecondFactorError("secondFactor.codeWrong")
+    secondfactor.remove(g.user)
+    audit.info("user=%s action=second-factor-off", g.user)
+    log_event("second-factor-off", tenant=g.account_tenant)
+    notify.send(g.user, "second-factor-off", when=notify.now_text(), by=g.user)
+    return message("secondFactor.off", 200, secondFactor=second_factor_view())
+
+
+@app.delete("/portal/api/users/<username>/second-factor")
+@require_login
+@admin_required
+def reset_second_factor(username):
+    """An administrator removes a user's second factor (lost phone and recovery codes): an organisation's administrator
+    for its users, a server administrator for anyone, never in support access. The user's sessions end; at the next
+    sign-in by password the user sets it up again when it is required."""
+    if g.support:
+        return message("secondFactor.readOnly", 403)
+    if username == g.user:
+        raise users.UserError("users.notSelf")
+    target = managed_account(username)
+    if not secondfactor.remove(username):
+        raise secondfactor.SecondFactorError("secondFactor.notOnUser", user=username)
+    sessions.end_user(username)
+    audit.info("user=%s action=second-factor-reset target=%s", g.user, username)
+    log_event("second-factor-reset", tenant=target.get("tenant"), detail=username)
+    notify.send(username, "second-factor-off", when=notify.now_text(), by=g.user)
+    return message("secondFactor.reset", 200, params={"user": username})
+
+
+@app.put("/portal/api/second-factor/required")
+@require_login
+@admin_required
+def set_second_factor_required():
+    """{"tenant": id or "operator", "enabled": bool}: whether the organisation requires a second factor of its editors
+    and administrators (ADR 0072, section 2.4). An organisation's administrators set their own; a server administrator
+    any, and the operator's scope, outside support access. Journalled."""
+    data = request.get_json(silent=True) or {}
+    if g.support:
+        return message("secondFactor.readOnly", 403)
+    chosen = str(data.get("tenant") or "").strip()
+    if not g.server_admin:
+        if chosen != g.account_tenant:                 # another organisation's: as if it did not exist
+            return message("tenants.unknown", 404)
+    elif chosen != "operator" and not any(t["id"] == chosen for t in g.tenants):
+        return message("tenants.unknown", 404)
+    tenant_id = None if chosen == "operator" else chosen
+    kept, changed = secondfactor.set_required(tenant_id, data.get("enabled"), g.user)
+    if changed:
+        detail = f"required={'on' if kept['required'] else 'off'}"
+        audit.info("user=%s action=second-factor-required tenant=%s %s", g.user, tenant_id or "-", detail)
+        log_event("second-factor-required", tenant=tenant_id, detail=detail)
+    return message("secondFactor.requiredOn" if kept["required"] else "secondFactor.requiredOff", 200,
+                   secondFactor={**kept, "editable": True, "missing": secondfactor.missing(tenant_id)})
 
 
 # --------------------------------------------------------------------------- e-mail: recovery and links
@@ -1543,7 +1755,7 @@ def config():
     with their qualifiers and allowed qualifier shapes, languages, import limits and the data attributes on offer.
     """
     return jsonify(
-        user=g.user, role=g.role, prefixes=g.prefixes, mustChange=g.must_change,
+        user=g.user, role=g.role, prefixes=g.prefixes, mustChange=g.must_change, secondFactorSetup=g.must_setup,
         accountRole=g.account_role, serverAdmin=g.server_admin,
         tenant=tenant_summary(g.account_tenant), support=tenant_summary(g.support),
         resolver=RESOLVER_PUBLIC_URL,
@@ -2801,7 +3013,10 @@ def list_users():
     accounts = sorted(users.load().items())
     if not g.server_admin:
         accounts = [(n, a) for n, a in accounts if a.get("tenant") == g.account_tenant]
-    return jsonify({"users": [{**users.public(name, account), "tenantName": tenant_name(account.get("tenant"))}
+    settings = {t["id"]: secondfactor.required_setting(t["id"])["required"] for t in g.tenants}
+    settings[None] = secondfactor.required_setting(None)["required"]
+    return jsonify({"users": [{**users.public(name, account), "tenantName": tenant_name(account.get("tenant")),
+                               "secondFactorRequired": secondfactor.required(account, settings)}
                               for name, account in accounts],
                     "roles": list(users.ROLES),
                     "tenants": [{"id": t["id"], "name": t["name"], "prefixes": t["prefixes"]} for t in g.tenants]
@@ -3206,6 +3421,8 @@ def organisation_page():
         "exports": {**exportlimits.describe(tenant), "editable": not g.support},
         "resolution": {**resolution.strict(chosen), "editable": not g.support, "lacking": lacking_safety(chosen)},
         "targets": {**targets.hosts(chosen), "editable": not g.support},
+        "secondFactor": {**secondfactor.required_setting(chosen), "editable": not g.support,
+                         "missing": secondfactor.missing(chosen)},
         "prefixChecks": prefix_checks(tenant["prefixes"] if tenant else []),
         "gcpTable": gcp_summary(),
         "canEditPrefixes": bool(g.server_admin and not g.support and tenant),

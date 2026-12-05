@@ -439,6 +439,7 @@ with_log.removeHandler(handler)
 
 # ------------------------------------------------------------------ sign-in throttle (app.LoginThrottle)
 import app  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 
 throttle = app.LoginThrottle()
 keys = (f"user:{uuid.uuid4().hex}", f"addr:{uuid.uuid4().hex}")

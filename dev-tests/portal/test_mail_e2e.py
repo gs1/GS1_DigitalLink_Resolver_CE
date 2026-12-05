@@ -43,6 +43,7 @@ import mock_data_entry  # noqa: E402
 import users  # noqa: E402
 users.create("root", "root-password-long", "admin", must_change=False, email="root@example.org")
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 
 for application, port in [(mock_data_entry.app, DATA_ENTRY_PORT), (portal.app, PORT)]:
     threading.Thread(target=make_server("127.0.0.1", port, application, threaded=True).serve_forever, daemon=True).start()

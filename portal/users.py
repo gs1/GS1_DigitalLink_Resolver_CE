@@ -21,6 +21,9 @@ has no password of its own (an empty hash: no password signs in); "language" is 
 messages (taken from the page at each sign-in until "languageChosen"); "notify" holds the optional categories of
 messages the user switched on (notify.py).
 
+Second factor (Documentation/adr/0072-second-factor.md): "totp" holds the account's sealed TOTP secret, its last step
+and its recovery codes' digests, "totpPending" a set-up not yet confirmed; secondfactor.py reads and writes them.
+
 Single sign-on (Documentation/adr/0025-sso-domain-proof-and-subject.md): "sso" is the provider's issuer and subject the
 account was bound to at its first sign-in through single sign-on (bind_sso()); an administrator forgets it, and a new
 e-mail address drops it.
@@ -51,10 +54,12 @@ EMAIL = re.compile(r"^[^@\s\x00-\x1f\x7f]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}
                    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$")
 EMAIL_MAX = 254
 FIELDS = ("hash", "role", "prefixes", "tenant", "email", "disabled", "mustChange", "created", "lastLogin",
-          "invited", "language", "languageChosen", "notify", "sso", "uid", "sessionsEnded")
+          "invited", "language", "languageChosen", "notify", "sso", "uid", "sessionsEnded", "totp", "totpPending")
 # absent when empty; uid: a random id given at creation (an account removed and made again has another, ADR 0041 §2.4);
-# sessionsEnded: when its sessions were ended other than by signing out (sessions._record_end())
-OPTIONAL_FIELDS = ("tenant", "email", "invited", "language", "languageChosen", "notify", "sso", "uid", "sessionsEnded")
+# sessionsEnded: when its sessions were ended other than by signing out (sessions._record_end()); totp, totpPending:
+# the second factor and a set-up not yet confirmed (secondfactor.py, ADR 0072)
+OPTIONAL_FIELDS = ("tenant", "email", "invited", "language", "languageChosen", "notify", "sso", "uid", "sessionsEnded",
+                   "totp", "totpPending")
 # The languages of the interface and the e-mails (Documentation/adr/0014-interface-languages.md)
 LANGUAGES = ("en-GB", "pt-BR", "es", "fr", "de", "it", "tr", "zh-Hans", "ja", "ko", "hi", "ar")
 # Hash of a random password, checked when the username does not exist so that response
@@ -86,7 +91,8 @@ def _account(value) -> dict:
         value = {"hash": value, "role": "admin"}
     account = {"hash": "", "role": "admin", "prefixes": [], "tenant": None, "email": None, "disabled": False,
                "mustChange": False, "created": None, "lastLogin": None, "invited": None, "language": None,
-               "languageChosen": False, "notify": {}, "sso": None, "uid": None, "sessionsEnded": None}
+               "languageChosen": False, "notify": {}, "sso": None, "uid": None, "sessionsEnded": None,
+               "totp": None, "totpPending": None}
     account.update({k: v for k, v in value.items() if k in FIELDS})
     if account["role"] not in ROLES:
         account["role"] = "reader"
@@ -413,9 +419,11 @@ def bind_sso(username: str, issuer: str, subject: str) -> str:
 
 
 def public(username: str, account: dict) -> dict:
-    """What the administration screen shows (never the hash); the single sign-on binding, if any."""
+    """What the administration screen shows (never the hash nor the second factor's secret); the single sign-on
+    binding, if any; whether the account has a second factor."""
     bound = account.get("sso") or None
     return {"username": username, **{k: account[k] for k in
                                      ("role", "prefixes", "tenant", "email", "disabled", "mustChange", "created",
                                       "lastLogin", "invited")},
-            "sso": {"issuer": bound.get("iss"), "subject": bound.get("sub"), "at": bound.get("at")} if bound else None}
+            "sso": {"issuer": bound.get("iss"), "subject": bound.get("sub"), "at": bound.get("at")} if bound else None,
+            "secondFactor": bool(isinstance(account.get("totp"), dict) and account["totp"].get("secret"))}

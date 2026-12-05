@@ -47,6 +47,7 @@ import store  # noqa: E402
 import users  # noqa: E402
 users.create("root", "root-password-long", "admin", must_change=False, email="root@example.org")
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 import jobs  # noqa: E402
 import journal  # noqa: E402
 import linkcheck  # noqa: E402

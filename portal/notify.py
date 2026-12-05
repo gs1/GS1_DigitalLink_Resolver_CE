@@ -47,6 +47,7 @@ TEMPLATES = {
     "alert-settings-stale": "alerts", "alert-settings-current": "alerts",
     "forwarding-on": "alerts", "forwarding-off": "alerts", "forwarding-covered": "alerts",
     "support-open": "alerts",
+    "second-factor-on": "security", "second-factor-off": "security", "recovery-code-used": "security",
 }
 # Waits before each new try after a temporary failure, in minutes; after the last, the message has failed.
 RETRY_MINUTES = (1, 5, 15, 60, 120)

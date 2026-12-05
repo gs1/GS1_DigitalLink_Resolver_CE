@@ -576,6 +576,63 @@
     </div>
   </dialog>
 
+  <!-- Setting up the second factor, its recovery codes, and the password asked to turn it off or make new codes
+       (Documentation/adr/0072-second-factor.md) -->
+  <dialog id="tf-dialog" class="tf-dialog" aria-labelledby="tf-dialog-title">
+    <div class="dialog-head">
+      <h2 id="tf-dialog-title"></h2>
+      <button type="button" class="dialog-close" id="tf-close" data-i18n-attr="aria-label:options.close">×</button>
+    </div>
+    <form class="dialog-body" id="tf-setup" novalidate hidden>
+      <div class="status is-error" id="tf-setup-required" hidden data-i18n="tf.requiredSetup"></div>
+      <div class="tf-setup-grid">
+        <img id="tf-qr" alt="" width="200" height="200">
+        <div>
+          <ol class="tf-steps">
+            <li data-i18n="tf.step1"></li>
+            <li><span data-i18n="tf.step2"></span><br><code class="tf-secret" id="tf-secret"></code></li>
+            <li data-i18n="tf.step3"></li>
+          </ol>
+          <label for="tf-setup-code" data-i18n="tf.appCode"></label>
+          <input id="tf-setup-code" class="otp-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+        </div>
+      </div>
+      <p class="field-msg" data-i18n="tf.setupNote"></p>
+      <div id="tf-setup-status" class="status" role="status" aria-live="polite" hidden></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="tf-setup-cancel" data-i18n="options.cancel"></button>
+        <button type="button" class="btn btn-ghost" id="tf-setup-logout" hidden data-i18n="menu.logout"></button>
+        <button type="submit" class="btn btn-primary" id="tf-setup-confirm" data-i18n="tf.confirmOn"></button>
+      </div>
+    </form>
+    <section class="dialog-body" id="tf-codes" hidden>
+      <h3 data-i18n="tf.codesTitle"></h3>
+      <p class="field-msg" data-i18n="tf.codesLede"></p>
+      <ul class="tf-codes" id="tf-codes-list"></ul>
+      <div id="tf-codes-status" class="status" role="status" aria-live="polite" hidden></div>
+      <div class="dialog-actions tf-codes-actions">
+        <span><button type="button" class="btn btn-secondary" id="tf-codes-copy" data-i18n="tf.copy"></button>
+          <button type="button" class="btn btn-secondary" id="tf-codes-download" data-i18n="tf.download"></button></span>
+        <button type="button" class="btn btn-primary" id="tf-codes-done" data-i18n="tf.saved"></button>
+      </div>
+    </section>
+    <form class="dialog-body" id="tf-confirm" novalidate hidden>
+      <p class="field-msg" id="tf-confirm-lede"></p>
+      <input type="text" name="username" id="tf-confirm-username" autocomplete="username" hidden>
+      <label for="tf-confirm-password" data-i18n="password.current"></label>
+      <input id="tf-confirm-password" type="password" autocomplete="current-password" required>
+      <div id="tf-confirm-code-field">
+        <label for="tf-confirm-code" data-i18n="tf.codeOrRecovery"></label>
+        <input id="tf-confirm-code" autocomplete="one-time-code" maxlength="13" required>
+      </div>
+      <div id="tf-confirm-status" class="status" role="status" aria-live="polite" hidden></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="tf-confirm-cancel" data-i18n="options.cancel"></button>
+        <button type="submit" class="btn btn-primary" id="tf-confirm-ok" data-i18n="tf.confirm"></button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="options-dialog" aria-labelledby="options-title">
     <div class="dialog-head">
       <h2 id="options-title" data-i18n="options.title"></h2>
@@ -598,6 +655,22 @@
         <button type="submit" class="btn btn-primary" id="password-save" data-i18n="password.save"></button>
       </div>
     </form>
+    <!-- The user's second factor (Documentation/adr/0072-second-factor.md) -->
+    <section class="dialog-body tf-section" id="tf-section" aria-labelledby="tf-title">
+      <h3 id="tf-title" data-i18n="tf.title"></h3>
+      <div class="tf-state"><span class="tf-badge" id="tf-badge"></span> <span class="field-msg" id="tf-since"></span></div>
+      <p class="field-msg" data-i18n="tf.lede"></p>
+      <p class="status is-warn" id="tf-few" hidden></p>
+      <p class="field-msg" id="tf-required-note" hidden data-i18n="tf.requiredNote"></p>
+      <p class="field-msg" id="tf-sso-note" hidden data-i18n="tf.ssoNote"></p>
+      <div id="tf-status" class="status" role="status" aria-live="polite" hidden></div>
+      <div class="dialog-actions tf-actions">
+        <button type="button" class="btn btn-primary" id="tf-turn-on" data-i18n="tf.turnOn"></button>
+        <button type="button" class="btn btn-secondary" id="tf-again" data-i18n="tf.again"></button>
+        <button type="button" class="btn btn-secondary" id="tf-new-codes" data-i18n="tf.newCodes"></button>
+        <button type="button" class="btn btn-ghost" id="tf-turn-off" data-i18n="tf.turnOff"></button>
+      </div>
+    </section>
     <!-- The user's e-mail preferences (shown when the installation has e-mail; Documentation/adr/0004-e-mail.md) -->
     <form class="dialog-body prefs-form needs-mail" id="prefs-form" novalidate>
       <h3 data-i18n="prefs.title"></h3>
@@ -877,6 +950,7 @@
         <button type="button" role="tab" data-tab="alerts" id="org-tab-alerts" data-i18n="org.tab.alerts"></button>
         <button type="button" role="tab" data-tab="resolution" id="org-tab-resolution" data-i18n="org.tab.resolution"></button>
         <button type="button" role="tab" data-tab="targets" id="org-tab-targets" data-i18n="org.tab.targets"></button>
+        <button type="button" role="tab" data-tab="security" id="org-tab-security" data-i18n="org.tab.security"></button>
       </div>
       <div class="org-panel" role="tabpanel" id="org-panel" aria-live="polite"></div>
     </section>

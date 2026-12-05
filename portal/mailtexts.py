@@ -501,6 +501,24 @@ TEXTS = {
                   "O acesso de suporte é somente leitura: o administrador vê os dados da sua organização como um leitor os vê e pode exportá-los, mas não pode alterar nada. Ele termina quando o administrador o encerra ou sai do portal, o que também fica registrado. Se vocês não esperavam por isso, procurem o operador do portal. O acesso está na sua trilha de auditoria.\n\n"
                   "Você recebe esta mensagem como administrador; pode desligar os alertas em Opções → E-mail."),
     },
+    "second-factor-on": {
+        "en-GB": ("Two-step verification was turned on",
+                  "Hello,\n\nTwo-step verification was turned on for the user {user} in the link management portal on {when} (UTC). From now on, signing in with the password also asks for a code from the authenticator app. Every other open session of the account was ended.\n\nIf it was you, keep the recovery codes in a safe place. If it was not, change your password at once and tell your administrator."),
+        "pt-BR": ("A verificação em duas etapas foi ativada",
+                  "Olá,\n\nA verificação em duas etapas foi ativada para o usuário {user} no portal de gestão de links em {when} (UTC). A partir de agora, a entrada com senha também pede um código do aplicativo autenticador. Todas as outras sessões abertas da conta foram encerradas.\n\nSe foi você, guarde os códigos de recuperação num lugar seguro. Se não foi, troque a sua senha imediatamente e avise o seu administrador."),
+    },
+    "second-factor-off": {
+        "en-GB": ("Two-step verification was turned off",
+                  "Hello,\n\nTwo-step verification was turned off for the user {user} in the link management portal on {when} (UTC), by {by}. Signing in with the password no longer asks for a code; if it is required of your account, the portal will ask you to set it up again at your next sign-in. Every session of the account opened before was ended when an administrator did it.\n\nIf you did not expect this, change your password at once and tell your administrator."),
+        "pt-BR": ("A verificação em duas etapas foi desativada",
+                  "Olá,\n\nA verificação em duas etapas foi desativada para o usuário {user} no portal de gestão de links em {when} (UTC), por {by}. A entrada com senha não pede mais um código; se ela for exigida da sua conta, o portal pedirá que você a configure de novo na próxima entrada. Quando um administrador a desativa, todas as sessões da conta abertas antes são encerradas.\n\nSe você não esperava isso, troque a sua senha imediatamente e avise o seu administrador."),
+    },
+    "recovery-code-used": {
+        "en-GB": ("A recovery code was used to sign in",
+                  "Hello,\n\nThe user {user} signed in to the link management portal on {when} (UTC) with a recovery code instead of a code from the authenticator app. Each recovery code works once; {left} remain.\n\nIf you lost your phone, set up two-step verification again in Options. If it was not you, change your password at once and tell your administrator."),
+        "pt-BR": ("Um código de recuperação foi usado para entrar",
+                  "Olá,\n\nO usuário {user} entrou no portal de gestão de links em {when} (UTC) com um código de recuperação no lugar de um código do aplicativo autenticador. Cada código de recuperação funciona uma vez; restam {left}.\n\nSe você perdeu o celular, configure de novo a verificação em duas etapas em Opções. Se não foi você, troque a sua senha imediatamente e avise o seu administrador."),
+    },
     "test": {
         "en-GB": ("Test message from the link management portal",
                   "Hello,\n\n"

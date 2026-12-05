@@ -45,6 +45,7 @@ users.create("root", "root-password-long", "admin", must_change=False)
 acme = tenants.create("Acme Pharma", ["7891234"], "root")
 gamma = tenants.create("Gamma Labs", ["7895555"], "root")
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 import apikeys  # noqa: E402
 import bodies  # noqa: E402
 

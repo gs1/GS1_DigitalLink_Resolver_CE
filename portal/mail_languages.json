@@ -153,6 +153,18 @@
    "test": [
     "Mensaje de prueba del portal de gestión de enlaces",
     "Hola:\n\nEste es un mensaje de prueba enviado el {when} (UTC) para comprobar la configuración de correo electrónico del portal. Si puede leerlo, el servidor de envío aceptó el mensaje y lo entregó."
+   ],
+   "second-factor-on": [
+    "Se ha activado la verificación en dos pasos",
+    "Hola:\n\nSe ha activado la verificación en dos pasos para el usuario {user} en el portal de gestión de enlaces el {when} (UTC). A partir de ahora, iniciar sesión con la contraseña también pide un código de la aplicación de autenticación. Se han cerrado todas las demás sesiones abiertas de la cuenta.\n\nSi ha sido usted, guarde los códigos de recuperación en un lugar seguro. Si no, cambie su contraseña de inmediato y avise a su administrador."
+   ],
+   "second-factor-off": [
+    "Se ha desactivado la verificación en dos pasos",
+    "Hola:\n\nSe ha desactivado la verificación en dos pasos para el usuario {user} en el portal de gestión de enlaces el {when} (UTC), por {by}. Iniciar sesión con la contraseña ya no pide un código; si su cuenta la exige, el portal le pedirá que la configure de nuevo en el próximo inicio de sesión. Cuando lo hace un administrador, se cierran todas las sesiones de la cuenta abiertas antes.\n\nSi no lo esperaba, cambie su contraseña de inmediato y avise a su administrador."
+   ],
+   "recovery-code-used": [
+    "Se ha usado un código de recuperación para iniciar sesión",
+    "Hola:\n\nEl usuario {user} inició sesión en el portal de gestión de enlaces el {when} (UTC) con un código de recuperación en lugar de un código de la aplicación de autenticación. Cada código de recuperación funciona una sola vez; quedan {left}.\n\nSi ha perdido el teléfono, vuelva a configurar la verificación en dos pasos en Opciones. Si no ha sido usted, cambie su contraseña de inmediato y avise a su administrador."
    ]
   }
  },
@@ -310,6 +322,18 @@
    "test": [
     "Message de test du portail de gestion des liens",
     "Bonjour,\n\nCeci est un message de test envoyé le {when} (UTC) pour vérifier les paramètres e-mail du portail. Si vous pouvez le lire, le relais a accepté et distribué le message."
+   ],
+   "second-factor-on": [
+    "La validation en deux étapes a été activée",
+    "Bonjour,\n\nLa validation en deux étapes a été activée pour l'utilisateur {user} dans le portail de gestion des liens le {when} (UTC). Désormais, la connexion par mot de passe demande aussi un code de l'application d'authentification. Toutes les autres sessions ouvertes du compte ont été fermées.\n\nSi c'était vous, conservez les codes de récupération en lieu sûr. Sinon, changez votre mot de passe immédiatement et prévenez votre administrateur."
+   ],
+   "second-factor-off": [
+    "La validation en deux étapes a été désactivée",
+    "Bonjour,\n\nLa validation en deux étapes a été désactivée pour l'utilisateur {user} dans le portail de gestion des liens le {when} (UTC), par {by}. La connexion par mot de passe ne demande plus de code ; si votre compte l'exige, le portail vous demandera de la configurer à nouveau à votre prochaine connexion. Lorsqu'un administrateur la désactive, toutes les sessions du compte ouvertes auparavant sont fermées.\n\nSi vous ne vous y attendiez pas, changez votre mot de passe immédiatement et prévenez votre administrateur."
+   ],
+   "recovery-code-used": [
+    "Un code de récupération a servi à se connecter",
+    "Bonjour,\n\nL'utilisateur {user} s'est connecté au portail de gestion des liens le {when} (UTC) avec un code de récupération au lieu d'un code de l'application d'authentification. Chaque code de récupération ne sert qu'une fois ; il en reste {left}.\n\nSi vous avez perdu votre téléphone, configurez à nouveau la validation en deux étapes dans Options. Si ce n'était pas vous, changez votre mot de passe immédiatement et prévenez votre administrateur."
    ]
   }
  },
@@ -467,6 +491,18 @@
    "test": [
     "Testnachricht des Linkverwaltungsportals",
     "Guten Tag,\n\ndies ist eine Testnachricht, die am {when} (UTC) gesendet wurde, um die E-Mail-Einstellungen des Portals zu prüfen. Wenn Sie sie lesen können, hat der Mailserver die Nachricht angenommen und zugestellt."
+   ],
+   "second-factor-on": [
+    "Die Bestätigung in zwei Schritten wurde aktiviert",
+    "Guten Tag,\n\nfür den Benutzer {user} im Portal zur Linkverwaltung wurde am {when} (UTC) die Bestätigung in zwei Schritten aktiviert. Ab jetzt verlangt die Anmeldung mit Passwort zusätzlich einen Code aus der Authenticator-App. Alle anderen offenen Sitzungen des Kontos wurden beendet.\n\nWenn Sie das waren, bewahren Sie die Wiederherstellungscodes sicher auf. Wenn nicht, ändern Sie sofort Ihr Passwort und informieren Sie Ihren Administrator."
+   ],
+   "second-factor-off": [
+    "Die Bestätigung in zwei Schritten wurde deaktiviert",
+    "Guten Tag,\n\nfür den Benutzer {user} im Portal zur Linkverwaltung wurde die Bestätigung in zwei Schritten am {when} (UTC) von {by} deaktiviert. Die Anmeldung mit Passwort verlangt keinen Code mehr; ist sie für Ihr Konto vorgeschrieben, fordert das Portal Sie bei der nächsten Anmeldung auf, sie wieder einzurichten. Wenn ein Administrator sie deaktiviert, werden alle vorher geöffneten Sitzungen des Kontos beendet.\n\nWenn Sie das nicht erwartet haben, ändern Sie sofort Ihr Passwort und informieren Sie Ihren Administrator."
+   ],
+   "recovery-code-used": [
+    "Für eine Anmeldung wurde ein Wiederherstellungscode verwendet",
+    "Guten Tag,\n\nder Benutzer {user} hat sich am {when} (UTC) mit einem Wiederherstellungscode statt mit einem Code aus der Authenticator-App im Portal zur Linkverwaltung angemeldet. Jeder Wiederherstellungscode funktioniert nur einmal; es bleiben {left}.\n\nWenn Sie Ihr Telefon verloren haben, richten Sie die Bestätigung in zwei Schritten unter Optionen neu ein. Wenn Sie das nicht waren, ändern Sie sofort Ihr Passwort und informieren Sie Ihren Administrator."
    ]
   }
  },
@@ -624,6 +660,18 @@
    "test": [
     "Messaggio di prova dal portale di gestione dei link",
     "Buongiorno,\n\nquesto è un messaggio di prova inviato il {when} (UTC) per verificare le impostazioni e-mail del portale. Se riesce a leggerlo, il server di inoltro ha accettato il messaggio e lo ha consegnato."
+   ],
+   "second-factor-on": [
+    "La verifica in due passaggi è stata attivata",
+    "Gentile utente,\n\nla verifica in due passaggi è stata attivata per l'utente {user} nel portale di gestione dei link il {when} (UTC). D'ora in poi l'accesso con la password chiede anche un codice dell'app di autenticazione. Tutte le altre sessioni aperte dell'account sono state chiuse.\n\nSe è stato Lei, conservi i codici di recupero in un luogo sicuro. Se non è stato Lei, cambi subito la password e avvisi il Suo amministratore."
+   ],
+   "second-factor-off": [
+    "La verifica in due passaggi è stata disattivata",
+    "Gentile utente,\n\nla verifica in due passaggi è stata disattivata per l'utente {user} nel portale di gestione dei link il {when} (UTC), da {by}. L'accesso con la password non chiede più un codice; se il Suo account la richiede, il portale Le chiederà di configurarla di nuovo al prossimo accesso. Quando la disattiva un amministratore, tutte le sessioni dell'account aperte prima vengono chiuse.\n\nSe non se lo aspettava, cambi subito la password e avvisi il Suo amministratore."
+   ],
+   "recovery-code-used": [
+    "È stato usato un codice di recupero per accedere",
+    "Gentile utente,\n\nl'utente {user} ha effettuato l'accesso al portale di gestione dei link il {when} (UTC) con un codice di recupero invece di un codice dell'app di autenticazione. Ogni codice di recupero funziona una sola volta; ne restano {left}.\n\nSe ha perso il telefono, configuri di nuovo la verifica in due passaggi in Opzioni. Se non è stato Lei, cambi subito la password e avvisi il Suo amministratore."
    ]
   }
  },
@@ -781,6 +829,18 @@
    "test": [
     "Bağlantı yönetim portalından deneme iletisi",
     "Merhaba,\n\nBu, portalın e-posta ayarlarını kontrol etmek için {when} (UTC) tarihinde gönderilmiş bir deneme iletisidir. Okuyabiliyorsanız aktarıcı iletiyi kabul etti ve teslim etti."
+   ],
+   "second-factor-on": [
+    "İki adımlı doğrulama açıldı",
+    "Merhaba,\n\nBağlantı yönetim portalındaki {user} kullanıcısı için iki adımlı doğrulama {when} (UTC) tarihinde açıldı. Bundan sonra parolayla girişte doğrulayıcı uygulamadan bir kod da istenecek. Hesabın diğer tüm açık oturumları kapatıldı.\n\nBunu siz yaptıysanız kurtarma kodlarını güvenli bir yerde saklayın. Siz yapmadıysanız parolanızı hemen değiştirin ve yöneticinize bildirin."
+   ],
+   "second-factor-off": [
+    "İki adımlı doğrulama kapatıldı",
+    "Merhaba,\n\nBağlantı yönetim portalındaki {user} kullanıcısı için iki adımlı doğrulama {when} (UTC) tarihinde {by} tarafından kapatıldı. Parolayla giriş artık kod istemiyor; hesabınız için zorunluysa portal bir sonraki girişinizde yeniden kurmanızı isteyecek. Bunu bir yönetici yaptığında hesabın önceden açılmış tüm oturumları kapatılır.\n\nBunu beklemiyorsanız parolanızı hemen değiştirin ve yöneticinize bildirin."
+   ],
+   "recovery-code-used": [
+    "Giriş için bir kurtarma kodu kullanıldı",
+    "Merhaba,\n\n{user} kullanıcısı {when} (UTC) tarihinde bağlantı yönetim portalına doğrulayıcı uygulamanın kodu yerine bir kurtarma koduyla giriş yaptı. Her kurtarma kodu bir kez çalışır; {left} kod kaldı.\n\nTelefonunuzu kaybettiyseniz iki adımlı doğrulamayı Seçenekler'den yeniden kurun. Siz değilseniz parolanızı hemen değiştirin ve yöneticinize bildirin."
    ]
   }
  },
@@ -938,6 +998,18 @@
    "test": [
     "来自链接管理门户的测试邮件",
     "您好：\n\n这是一封于{when}（UTC）发送的测试邮件，用于检查门户的电子邮件设置。如果您能阅读此邮件，说明邮件中继已接收并投递了该邮件。"
+   ],
+   "second-factor-on": [
+    "已开启两步验证",
+    "您好：\n\n链接管理门户中用户 {user} 的两步验证已于 {when}（UTC）开启。今后使用密码登录时，还需要输入身份验证器应用中的验证码。该账户的其他所有已打开会话均已结束。\n\n如果是您本人操作，请将恢复码保存在安全的地方。如果不是，请立即更改密码并告知您的管理员。"
+   ],
+   "second-factor-off": [
+    "已关闭两步验证",
+    "您好：\n\n链接管理门户中用户 {user} 的两步验证已于 {when}（UTC）由 {by} 关闭。使用密码登录将不再需要验证码；如果您的账户要求两步验证，门户会在您下次登录时要求您重新设置。由管理员关闭时，该账户此前打开的所有会话均会结束。\n\n如果这出乎您的意料，请立即更改密码并告知您的管理员。"
+   ],
+   "recovery-code-used": [
+    "有人使用恢复码登录",
+    "您好：\n\n用户 {user} 于 {when}（UTC）使用恢复码而非身份验证器应用的验证码登录了链接管理门户。每个恢复码只能使用一次；还剩 {left} 个。\n\n如果您丢失了手机，请在“选项”中重新设置两步验证。如果不是您本人，请立即更改密码并告知您的管理员。"
    ]
   }
  },
@@ -1095,6 +1167,18 @@
    "test": [
     "リンク管理ポータルからのテストメッセージ",
     "こんにちは。\n\nこれは、ポータルのメール設定を確認するために {when}（UTC）に送信されたテストメッセージです。このメッセージが読めれば、リレーがメッセージを受け付けて配信しています。"
+   ],
+   "second-factor-on": [
+    "2段階認証がオンになりました",
+    "こんにちは。\n\nリンク管理ポータルのユーザー {user} の2段階認証が {when}（UTC）にオンになりました。今後、パスワードでのサインインでは認証アプリのコードも求められます。このアカウントの他の開いているセッションはすべて終了しました。\n\nご本人による操作であれば、リカバリーコードを安全な場所に保管してください。そうでない場合は、すぐにパスワードを変更し、管理者に連絡してください。"
+   ],
+   "second-factor-off": [
+    "2段階認証がオフになりました",
+    "こんにちは。\n\nリンク管理ポータルのユーザー {user} の2段階認証が {when}（UTC）に {by} によってオフになりました。パスワードでのサインインでコードは求められなくなります。アカウントで必須の場合は、次回のサインイン時に再設定を求められます。管理者がオフにした場合、それ以前に開かれていたアカウントのセッションはすべて終了します。\n\n心当たりがない場合は、すぐにパスワードを変更し、管理者に連絡してください。"
+   ],
+   "recovery-code-used": [
+    "リカバリーコードでサインインがありました",
+    "こんにちは。\n\nユーザー {user} が {when}（UTC）に、認証アプリのコードではなくリカバリーコードでリンク管理ポータルにサインインしました。各リカバリーコードは1回だけ使えます。残りは {left} 個です。\n\n携帯電話をなくした場合は、［オプション］で2段階認証を再設定してください。ご本人でない場合は、すぐにパスワードを変更し、管理者に連絡してください。"
    ]
   }
  },
@@ -1252,6 +1336,18 @@
    "test": [
     "링크 관리 포털 테스트 메시지",
     "안녕하십니까?\n\n포털의 이메일 설정을 확인하기 위해 {when}(UTC)에 보낸 테스트 메시지입니다. 이 메시지를 읽으실 수 있다면 릴레이가 메시지를 수락하고 전달한 것입니다."
+   ],
+   "second-factor-on": [
+    "2단계 인증이 켜졌습니다",
+    "안녕하십니까.\n\n링크 관리 포털의 사용자 {user}에 대해 {when}(UTC)에 2단계 인증이 켜졌습니다. 이제 비밀번호로 로그인할 때 인증 앱의 코드도 요청됩니다. 계정의 다른 모든 열린 세션은 종료되었습니다.\n\n본인이 한 것이라면 복구 코드를 안전한 곳에 보관하십시오. 본인이 아니라면 즉시 비밀번호를 변경하고 관리자에게 알리십시오."
+   ],
+   "second-factor-off": [
+    "2단계 인증이 꺼졌습니다",
+    "안녕하십니까.\n\n링크 관리 포털의 사용자 {user}에 대한 2단계 인증이 {when}(UTC)에 {by}에 의해 꺼졌습니다. 이제 비밀번호로 로그인할 때 코드를 요청하지 않습니다. 계정에 필수인 경우 다음 로그인 때 다시 설정하라는 요청을 받게 됩니다. 관리자가 끈 경우 그 전에 열린 계정의 모든 세션이 종료됩니다.\n\n예상하지 못한 일이라면 즉시 비밀번호를 변경하고 관리자에게 알리십시오."
+   ],
+   "recovery-code-used": [
+    "복구 코드로 로그인했습니다",
+    "안녕하십니까.\n\n사용자 {user}이(가) {when}(UTC)에 인증 앱의 코드 대신 복구 코드로 링크 관리 포털에 로그인했습니다. 각 복구 코드는 한 번만 사용할 수 있으며 {left}개가 남아 있습니다.\n\n휴대전화를 잃어버렸다면 옵션에서 2단계 인증을 다시 설정하십시오. 본인이 아니라면 즉시 비밀번호를 변경하고 관리자에게 알리십시오."
    ]
   }
  },
@@ -1409,6 +1505,18 @@
    "test": [
     "लिंक प्रबंधन पोर्टल से परीक्षण संदेश",
     "नमस्ते,\n\nयह पोर्टल की ईमेल सेटिंग जाँचने के लिए {when} (UTC) को भेजा गया एक परीक्षण संदेश है। यदि आप इसे पढ़ पा रहे हैं, तो रिले ने संदेश स्वीकार किया और उसे पहुँचा दिया।"
+   ],
+   "second-factor-on": [
+    "दो-चरणीय सत्यापन चालू किया गया",
+    "नमस्ते,\n\nलिंक प्रबंधन पोर्टल में उपयोगकर्ता {user} के लिए दो-चरणीय सत्यापन {when} (UTC) को चालू किया गया। अब से पासवर्ड से साइन इन करने पर ऑथेंटिकेटर ऐप का कोड भी माँगा जाएगा। खाते के अन्य सभी खुले सत्र समाप्त कर दिए गए।\n\nयदि यह आपने किया है, तो रिकवरी कोड किसी सुरक्षित स्थान पर रखें। यदि नहीं, तो तुरंत अपना पासवर्ड बदलें और अपने व्यवस्थापक को बताएँ।"
+   ],
+   "second-factor-off": [
+    "दो-चरणीय सत्यापन बंद किया गया",
+    "नमस्ते,\n\nलिंक प्रबंधन पोर्टल में उपयोगकर्ता {user} के लिए दो-चरणीय सत्यापन {when} (UTC) को {by} द्वारा बंद किया गया। अब पासवर्ड से साइन इन करने पर कोड नहीं माँगा जाएगा; यदि आपके खाते के लिए यह अनिवार्य है, तो पोर्टल अगली बार साइन इन करने पर इसे फिर से सेट करने के लिए कहेगा। जब कोई व्यवस्थापक इसे बंद करता है, तो खाते के पहले से खुले सभी सत्र समाप्त कर दिए जाते हैं।\n\nयदि आपको इसकी अपेक्षा नहीं थी, तो तुरंत अपना पासवर्ड बदलें और अपने व्यवस्थापक को बताएँ।"
+   ],
+   "recovery-code-used": [
+    "साइन इन के लिए रिकवरी कोड का उपयोग किया गया",
+    "नमस्ते,\n\nउपयोगकर्ता {user} ने {when} (UTC) को ऑथेंटिकेटर ऐप के कोड के बजाय रिकवरी कोड से लिंक प्रबंधन पोर्टल में साइन इन किया। हर रिकवरी कोड एक बार काम करता है; {left} शेष हैं।\n\nयदि आपका फ़ोन खो गया है, तो विकल्प में दो-चरणीय सत्यापन फिर से सेट करें। यदि यह आप नहीं थे, तो तुरंत अपना पासवर्ड बदलें और अपने व्यवस्थापक को बताएँ।"
    ]
   }
  },
@@ -1566,6 +1674,18 @@
    "test": [
     "رسالة اختبار من بوابة إدارة الروابط",
     "مرحبًا،\n\nهذه رسالة اختبار أُرسلت في {when} ‏(UTC) للتحقق من إعدادات البريد الإلكتروني للبوابة. إذا كنت تستطيع قراءتها، فقد قبل خادم الترحيل الرسالة وسلّمها."
+   ],
+   "second-factor-on": [
+    "تم تشغيل التحقق بخطوتين",
+    "مرحبًا،\n\nتم تشغيل التحقق بخطوتين للمستخدم {user} في بوابة إدارة الروابط في {when} (UTC). من الآن فصاعدًا، سيطلب تسجيل الدخول بكلمة المرور أيضًا رمزًا من تطبيق المصادقة. تم إنهاء جميع الجلسات المفتوحة الأخرى للحساب.\n\nإذا كنت أنت من فعل ذلك، فاحفظ رموز الاسترداد في مكان آمن. وإن لم تكن أنت، فغيّر كلمة المرور فورًا وأبلغ المسؤول."
+   ],
+   "second-factor-off": [
+    "تم إيقاف التحقق بخطوتين",
+    "مرحبًا،\n\nتم إيقاف التحقق بخطوتين للمستخدم {user} في بوابة إدارة الروابط في {when} (UTC) بواسطة {by}. لم يعد تسجيل الدخول بكلمة المرور يطلب رمزًا؛ وإذا كان مطلوبًا لحسابك، فستطلب منك البوابة إعداده من جديد عند تسجيل دخولك التالي. عندما يوقفه أحد المسؤولين، تُنهى جميع جلسات الحساب المفتوحة قبل ذلك.\n\nإذا لم تكن تتوقع ذلك، فغيّر كلمة المرور فورًا وأبلغ المسؤول."
+   ],
+   "recovery-code-used": [
+    "تم استخدام رمز استرداد لتسجيل الدخول",
+    "مرحبًا،\n\nسجّل المستخدم {user} الدخول إلى بوابة إدارة الروابط في {when} (UTC) برمز استرداد بدلًا من رمز تطبيق المصادقة. كل رمز استرداد يعمل مرة واحدة؛ ويتبقى {left}.\n\nإذا فقدت هاتفك، فأعد إعداد التحقق بخطوتين من الخيارات. وإن لم تكن أنت، فغيّر كلمة المرور فورًا وأبلغ المسؤول."
    ]
   }
  }

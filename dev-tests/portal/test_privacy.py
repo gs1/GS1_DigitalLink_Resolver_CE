@@ -38,6 +38,7 @@ import users  # noqa: E402
 import tenants  # noqa: E402
 users.create("root", "root-password-long", "admin", must_change=False)
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 import privacy  # noqa: E402
 
 threading.Thread(target=make_server("127.0.0.1", DATA_ENTRY_PORT, mock_data_entry.app, threaded=True).serve_forever,

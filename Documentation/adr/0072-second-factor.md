@@ -112,8 +112,23 @@ fields is the reset; nothing to migrate.
 
 ## 5. Delivery
 
-To be completed with the code: `portal/totp.py` (the algorithm, the secrets, the recovery codes), `portal/users.py`,
-`portal/app.py` (routes, the pending sign-in, the requirement in `require_login`), `portal/create_user.py`, the
-messages in `portal/notify.py`, `portal/mailtexts.py`, `portal/mail_languages.json`, the page
-(`portal/static/login.js`, `app.js`, `index.html`, `login.html`), its texts in the twelve languages, `portal/openapi.json`
-where a route is described, and the tests.
+`portal/totp.py` (the algorithm and the recovery codes, standard library only) and `portal/secondfactor.py` (the
+account's second factor under the users lock, the requirement); `portal/users.py` (`totp`, `totpPending` among the
+account's fields, `secondFactor` in the users list); `portal/app.py` (`POST /login` answers `secondStep`, the pending
+sign-in in the signed cookie, kept when the page asks for its configuration meanwhile, `POST /login/code`, the routes
+`/second-factor`, `/second-factor/setup`, `/confirm`, `/recovery`, `DELETE /second-factor`,
+`DELETE /users/<name>/second-factor`, `PUT /second-factor/required`, the requirement in `require_login`, the
+organisation's page and the users list); `portal/create_user.py` (`--reset-second-factor`); the messages
+`second-factor-on`, `second-factor-off` and `recovery-code-used` in *security* (`portal/notify.py`) in the twelve
+languages (`portal/mailtexts.py`, `portal/mail_languages.json`); the page: the code step (`login.html`, `login.js`),
+the Options' section, the set-up dialog with the QR code and the recovery codes, the Organisation page's *Security* tab
+and the users list's state and reset (`index.html`, `app.js`, `app.css`), its texts in the twelve languages
+(`i18n.js`, `locales/`). The routes are the portal's own, not the tenant API's: nothing in `openapi.json`.
+
+Tests: `dev-tests/portal/test_second_factor.py` (59 checks) and `test_second_factor_e2e.py` (18, in Chromium);
+`test_authz_matrix.py` gives the eight routes their rows. The other programs import
+`dev-tests/portal/second_factor_off.py`, which lifts only the requirement for server administrators in their process.
+16 mutations (the window, each step once, the step remembered, a recovery code used up, the pending set-up's age, the
+rule for server administrators, the sealed place, the second step skipped, the fingerprint, the limit of wrong codes,
+the requirement's gate, turning off while required, the reset's organisation check, the other sessions ended, Escape
+on a required set-up, the code step of the page), all caught.

@@ -38,6 +38,7 @@ import users  # noqa: E402
 users.set_password("tester", "a-long-test-password")
 users.create("newcomer", "a-temporary-password", "reader")      # must change the password at sign-in
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 
 for application, port in [(mock_data_entry.app, DATA_ENTRY_PORT), (portal.app, PORT)]:
     threading.Thread(target=make_server("127.0.0.1", port, application, threaded=True).serve_forever, daemon=True).start()

@@ -32,6 +32,7 @@ os.environ["PORTAL_MONITOR_MINUTES"] = "0"
 
 import about  # noqa: E402
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 
 failures = []
 LANGS = ("pt-BR", "en-GB", "es", "fr", "de", "it", "tr", "zh-Hans", "ja", "ko", "hi", "ar")

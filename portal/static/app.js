@@ -67,6 +67,9 @@ async function api(method, path, body, headers = {}) {
     location.replace("login?reason=expired");   // session ended (timeout, sign-out elsewhere, password changed)
     throw new ApiError("auth.required");
   }
+  if (res.status === 403 && data && data.code === "secondFactor.setupRequired") {
+    setTimeout(() => openSecondFactorSetup(true), 0);   // the account must set up a second factor first (ADR 0072)
+  }
   if (!res.ok) {
     if (data && data.code) throw new ApiError(data.code, data.params || {});
     throw new ApiError("error.unexpected", { status: res.status });
@@ -2173,6 +2176,7 @@ function orgPanel(d, tab) {
   if (tab === "exports") return orgExports(d);
   if (tab === "resolution") return orgResolution(d);
   if (tab === "targets") return orgTargets(d);
+  if (tab === "security") return orgSecurity(d);
   const link = el("p", "org-manage");
   const a = el("a", "", t("org.allAlerts"));
   a.href = "#alerts" + (CONFIG.serverAdmin && !CONFIG.support ? "?tenant=" + encodeURIComponent(d.operator ? "-" : d.id) : "");
@@ -2292,6 +2296,54 @@ function orgResolution(d) {
   }
   out.push(el("p", "field-msg", t("resolution.journalNote")));
   return out;
+}
+
+/* Whether the organisation requires a second factor of its editors and administrators (ADR 0072, section 2.4): set
+   by its administrators and the server administrators (the operator's for its own editors); read only in support
+   access. Lists who has not set it up yet. */
+function orgSecurity(d) {
+  const x = d.secondFactor;
+  const out = [el("h3", "", t("tf.title")), el("p", "field-msg", t(d.operator ? "tf.orgIntroOperator" : "tf.orgIntro"))];
+  const label = el("label", "choice");
+  const box = el("input");
+  Object.assign(box, { type: "checkbox", id: "org-tf-required", checked: x.required, disabled: !x.editable });
+  label.append(box, el("span", "", t("tf.requireLabel")));
+  out.push(label);
+  const state = el("p", "field-msg", t(x.required ? "tf.requiredStateOn" : "tf.requiredStateOff")
+    + (x.updated ? " · " + t("tf.updated", { when: formatWhen(x.updated), user: x.updatedBy || "—" }) : ""));
+  state.id = "org-tf-state";
+  out.push(state);
+  if (x.required || d.operator) {
+    const missing = el("p", x.missing.length ? "status is-warn" : "field-msg",
+                       x.missing.length ? t("tf.missingSome", { count: x.missing.length, names: x.missing.join(", ") })
+                                        : t("tf.missingNone"));
+    missing.id = "org-tf-missing";
+    out.push(missing);
+  }
+  out.push(el("p", "field-msg", t("tf.orgSso")));
+  if (x.editable) {
+    const save = el("button", "btn btn-primary", t("tf.save"));
+    save.type = "button";
+    save.id = "org-save-tf";
+    save.addEventListener("click", saveOrgSecurity);
+    out.push(save);
+  } else {
+    out.push(el("p", "field-msg", t("secondFactor.readOnly")));
+  }
+  out.push(el("p", "field-msg", t("tf.journalNote")));
+  return out;
+}
+
+async function saveOrgSecurity() {
+  const d = orgState.data, enabled = $("#org-tf-required").checked;
+  try {
+    const result = await api("PUT", "second-factor/required", { tenant: d.id, enabled });
+    d.secondFactor = { ...d.secondFactor, ...result.secondFactor };
+    renderOrganisation();
+    orgStatus("ok", result.code, result.params);
+  } catch (e) {
+    orgStatus("error", e.code, e.params);
+  }
 }
 
 /* The hosts the organisation's targets may point to (ADR 0037, section 2.2): set by the organisation's administrators
@@ -2640,6 +2692,12 @@ function userRow(u) {
   cell("users.email", email);
   const state = cell("users.state", t(u.disabled ? "users.disabled" : u.invited ? "users.invitedState"
                                       : u.mustChange ? "users.mustChange" : "users.active"));
+  const tf = document.createElement("div");           // the second factor (ADR 0072)
+  tf.className = "user-tf";
+  const badge = el("span", "tf-badge " + (u.secondFactor ? "tf-on" : u.secondFactorRequired ? "tf-missing" : "tf-off"),
+                   t(u.secondFactor ? "tf.stateOn" : u.secondFactorRequired ? "tf.stateMissing" : "tf.stateOff"));
+  tf.append(el("small", "muted", t("users.tf")), " ", badge);
+  state.append(tf);
   if (u.sso) {                                       // bound to the provider's subject at the first sign-in (ADR 0025)
     const bound = el("small", "muted user-sso", t("users.ssoBound"));
     bound.title = `${u.sso.issuer} · ${u.sso.subject}`;
@@ -2660,6 +2718,7 @@ function userRow(u) {
   if (u.username !== CONFIG.user) {                // your own password: user menu → Options
     button(mailLink(u) && u.invited ? "users.resendInvite" : "users.resetPassword", () => resetUser(u));
     button(u.disabled ? "users.enable" : "users.disable", () => saveUser(u.username, { disabled: !u.disabled }));
+    if (u.secondFactor) button("users.tfReset", () => resetSecondFactor(u.username));
     if (u.sso) button("users.ssoForget", async () => {
       if (await ask(t("users.confirmSsoForget", { user: u.username }))) saveUser(u.username, { ssoForget: true });
     });
@@ -2700,6 +2759,17 @@ async function createUser(event) {
 async function saveUser(username, changes) {
   try {
     const result = await api("PUT", "users/" + encodeURIComponent(username), changes);
+    usersStatus("ok", result.code, result.params);
+    loadUsers();
+  } catch (e) {
+    usersStatus("error", e.code, e.params);
+  }
+}
+
+async function resetSecondFactor(username) {
+  if (!await ask(t("users.tfResetConfirm", { user: username }), { danger: true })) return;
+  try {
+    const result = await api("DELETE", `users/${encodeURIComponent(username)}/second-factor`);
     usersStatus("ok", result.code, result.params);
     loadUsers();
   } catch (e) {
@@ -5970,6 +6040,208 @@ async function signOut() {
   location.replace("login?reason=signedOut");
 }
 
+/* ------------------------------------------------------------------ options: the second factor (ADR 0072)
+   The Options show the account's state; one dialog holds the set-up (QR code, key, a code to confirm), the recovery
+   codes shown once, and the password (and code) asked to make new codes or turn it off. A required set-up cannot be
+   cancelled: only confirmed, or left by signing out. */
+const secondFactor = { state: null, codes: [], required: false, confirm: null };
+
+function tfStatus(box, kind, code, params) {
+  const el = $(box);
+  el.hidden = !code;
+  if (!code) return;
+  el.className = "status is-" + kind;
+  I18N.set(el, code, params);
+}
+
+async function loadSecondFactor() {
+  tfStatus("#tf-status", null, null);
+  try {
+    renderSecondFactor(await api("GET", "second-factor"));
+  } catch (e) {
+    tfStatus("#tf-status", "error", e.code, e.params);
+  }
+}
+
+function renderSecondFactor(s) {
+  secondFactor.state = s;
+  const badge = $("#tf-badge");
+  badge.className = "tf-badge " + (s.on ? "tf-on" : s.required && !s.sso ? "tf-missing" : "tf-off");
+  I18N.set(badge, s.on ? "tf.stateOn" : s.required && !s.sso ? "tf.stateMissing" : "tf.stateOff");
+  const since = $("#tf-since");
+  since.textContent = s.on ? t("tf.since", { when: formatWhen(s.since), count: s.recoveryLeft }) : "";
+  $("#tf-few").hidden = !s.fewRecovery;
+  if (s.fewRecovery) I18N.set($("#tf-few"), "tf.fewCodes", { count: s.recoveryLeft });
+  $("#tf-required-note").hidden = !(s.on && s.required);
+  $("#tf-sso-note").hidden = !s.sso;
+  $("#tf-turn-on").hidden = s.on;
+  $("#tf-again").hidden = !s.on;
+  $("#tf-new-codes").hidden = !s.on;
+  $("#tf-turn-off").hidden = !s.on;
+  $("#tf-turn-off").disabled = s.required;
+}
+
+function showTfPane(id, titleKey) {
+  ["#tf-setup", "#tf-codes", "#tf-confirm"].forEach(sel => { $(sel).hidden = sel !== id; });
+  I18N.set($("#tf-dialog-title"), titleKey);
+}
+
+async function openSecondFactorSetup(required = false) {
+  const dialog = $("#tf-dialog");
+  if (dialog.open && secondFactor.required) return;     // already open for a required set-up
+  secondFactor.required = required;
+  if ($("#options-dialog").open) $("#options-dialog").close();
+  $("#tf-setup").reset();
+  tfStatus("#tf-setup-status", null, null);
+  $("#tf-setup-required").hidden = !required;
+  $("#tf-setup-cancel").hidden = required;
+  $("#tf-setup-logout").hidden = !required;
+  $("#tf-close").hidden = required;
+  $("#tf-qr").removeAttribute("src");
+  $("#tf-secret").textContent = "";
+  showTfPane("#tf-setup", "tf.setupTitle");
+  if (!dialog.open) dialog.showModal();
+  try {
+    const data = await api("POST", "second-factor/setup", {});
+    $("#tf-qr").src = data.qr;
+    $("#tf-secret").textContent = data.secret;
+    $("#tf-setup-code").focus();
+  } catch (e) {
+    tfStatus("#tf-setup-status", "error", e.code, e.params);
+  }
+}
+
+async function confirmSecondFactor(event) {
+  event.preventDefault();
+  const code = $("#tf-setup-code").value.trim();
+  if (!code) return $("#tf-setup-code").focus();
+  const button = $("#tf-setup-confirm");
+  button.disabled = true;
+  try {
+    const result = await api("POST", "second-factor/confirm", { code });
+    secondFactor.state = result.secondFactor;
+    if (CONFIG) CONFIG.secondFactorSetup = false;
+    secondFactor.required = false;
+    $("#tf-close").hidden = false;
+    showCodes(result.recovery, "tf.onTitle");
+  } catch (e) {
+    tfStatus("#tf-setup-status", "error", e.code, e.params);
+    $("#tf-setup-code").value = "";
+    $("#tf-setup-code").focus();
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function showCodes(codes, titleKey) {
+  secondFactor.codes = codes;
+  $("#tf-codes-list").replaceChildren(...codes.map(c => el("li", "", c)));
+  tfStatus("#tf-codes-status", null, null);
+  showTfPane("#tf-codes", titleKey);
+  $("#tf-codes-done").focus();
+}
+
+function codesText() {
+  return `${CONFIG?.user || ""}\n${location.origin}${BASE}\n\n${secondFactor.codes.join("\n")}\n`;
+}
+
+async function copyCodes() {
+  try {
+    await navigator.clipboard.writeText(codesText());
+    tfStatus("#tf-codes-status", "ok", "tf.copied");
+  } catch {
+    tfStatus("#tf-codes-status", "error", "error.unexpected", { status: "clipboard" });
+  }
+}
+
+function downloadCodes() {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([codesText()], { type: "text/plain" }));
+  a.download = `recovery-codes-${CONFIG?.user || "portal"}.txt`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function closeSecondFactor() {
+  if (secondFactor.required) return;
+  secondFactor.codes = [];
+  $("#tf-codes-list").replaceChildren();
+  $("#tf-dialog").close();
+  openOptions();
+}
+
+function openSecondFactorConfirm(kind) {
+  secondFactor.confirm = kind;
+  $("#tf-confirm").reset();
+  $("#tf-confirm-username").value = CONFIG?.user || "";
+  tfStatus("#tf-confirm-status", null, null);
+  I18N.set($("#tf-confirm-lede"), kind === "off" ? "tf.offLede" : "tf.codesPasswordLede");
+  $("#tf-confirm-code-field").hidden = kind !== "off";
+  $("#tf-confirm-code").required = kind === "off";
+  I18N.set($("#tf-confirm-ok"), kind === "off" ? "tf.turnOff" : "tf.confirm");
+  $("#tf-confirm-ok").className = "btn " + (kind === "off" ? "btn-danger" : "btn-primary");
+  showTfPane("#tf-confirm", kind === "off" ? "tf.offTitle" : "tf.codesTitleNew");
+  secondFactor.required = false;
+  $("#tf-close").hidden = false;
+  $("#options-dialog").close();
+  $("#tf-dialog").showModal();
+  $("#tf-confirm-password").focus();
+}
+
+async function sendSecondFactorConfirm(event) {
+  event.preventDefault();
+  const password = $("#tf-confirm-password").value;
+  const code = $("#tf-confirm-code").value.trim();
+  if (!password || (secondFactor.confirm === "off" && !code)) return;
+  const button = $("#tf-confirm-ok");
+  button.disabled = true;
+  try {
+    if (secondFactor.confirm === "off") {
+      const result = await api("DELETE", "second-factor", { password, code });
+      $("#tf-dialog").close();
+      openOptions();
+      tfStatus("#tf-status", "ok", result.code);
+    } else {
+      const result = await api("POST", "second-factor/recovery", { password });
+      showCodes(result.recovery, "tf.codesTitleNew");
+    }
+  } catch (e) {
+    tfStatus("#tf-confirm-status", "error", e.code, e.params);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+/* After a sign-in with a recovery code (login.js keeps how many are left for this page). */
+function recoveryCodeNotice() {
+  let left = null;
+  try {
+    left = sessionStorage.getItem("recoveryLeft");
+    sessionStorage.removeItem("recoveryLeft");
+  } catch { /* storage blocked: the e-mail says it */ }
+  if (left !== null) ask(t("tf.recoveryUsed", { count: Number(left) }));
+}
+
+$("#tf-turn-on").addEventListener("click", () => openSecondFactorSetup(false));
+$("#tf-again").addEventListener("click", () => openSecondFactorSetup(false));
+$("#tf-new-codes").addEventListener("click", () => openSecondFactorConfirm("codes"));
+$("#tf-turn-off").addEventListener("click", () => openSecondFactorConfirm("off"));
+$("#tf-setup").addEventListener("submit", confirmSecondFactor);
+$("#tf-setup-cancel").addEventListener("click", closeSecondFactor);
+$("#tf-setup-logout").addEventListener("click", () => signOut());
+$("#tf-codes-copy").addEventListener("click", copyCodes);
+$("#tf-codes-download").addEventListener("click", downloadCodes);
+$("#tf-codes-done").addEventListener("click", () => { secondFactor.required = false; closeSecondFactor(); });
+$("#tf-confirm").addEventListener("submit", sendSecondFactorConfirm);
+$("#tf-confirm-cancel").addEventListener("click", closeSecondFactor);
+$("#tf-close").addEventListener("click", closeSecondFactor);
+$("#tf-dialog").addEventListener("cancel", event => {    // Escape: not while a required set-up is open
+  if (secondFactor.required) event.preventDefault();
+  else { event.preventDefault(); closeSecondFactor(); }
+});
+
 /* ------------------------------------------------------------------ options: change password */
 function openOptions(mustChange = false) {
   const form = $("#password-form");
@@ -5980,6 +6252,7 @@ function openOptions(mustChange = false) {
   fillPreferences();
   sessionsStatus(null, null);
   loadSessions();
+  loadSecondFactor();
   $("#options-dialog").showModal();
   $("#current-password").focus();
 }
@@ -6007,6 +6280,10 @@ async function changePassword(event) {
     if (CONFIG?.mustChange) {                   // temporary password replaced: the portal is now usable
       CONFIG.mustChange = false;
       $("#must-change-note").hidden = true;
+      if (CONFIG.secondFactorSetup) {            // … once a required second factor is set up (ADR 0072)
+        $("#options-dialog").close();
+        openSecondFactorSetup(true);
+      }
     }
     I18N.set($("#password-cancel"), "options.close");
   } catch (e) {
@@ -6367,6 +6644,8 @@ async function init() {
   onKeyTypeChange();
   applyView();                                   // administrator views need the role
   if (CONFIG.mustChange) openOptions(true);
+  else if (CONFIG.secondFactorSetup) openSecondFactorSetup(true);
+  else recoveryCodeNotice();
   $("#user-name").textContent = CONFIG.user;
   $("#password-username").value = CONFIG.user;   // lets password managers pair the new password with the account
   onIdentityChange();

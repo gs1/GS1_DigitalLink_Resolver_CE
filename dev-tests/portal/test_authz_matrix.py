@@ -60,6 +60,7 @@ import users  # noqa: E402
 users.create("root", "root-password-long", "admin", must_change=False)       # server administrator
 users.create("root-two", "root-two-password-long", "admin", must_change=False)   # the one in support access
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 import api_v1  # noqa: E402,F401
 import domains  # noqa: E402
 import fake_oidc  # noqa: E402
@@ -327,6 +328,7 @@ ROUTES = [
     Route("GET", "/portal/api/privacy", ("public",), "/portal/api/privacy"),
     Route("GET", "/portal/api/login/options", ("public",), "/portal/api/login/options"),
     Route("POST", "/portal/api/login", ("public",), "/portal/api/login", {}, disruptive=True),
+    Route("POST", "/portal/api/login/code", ("public",), "/portal/api/login/code", {}, disruptive=True),
     Route("POST", "/portal/api/logout", ("public",), "/portal/api/logout", disruptive=True),
     Route("POST", "/portal/api/password/forgot", ("public",), "/portal/api/password/forgot", {}),
     Route("POST", "/portal/api/password/link/check", ("public",), "/portal/api/password/link/check", {}),
@@ -343,6 +345,11 @@ ROUTES = [
     Route("GET", "/portal/api/sessions", S, "/portal/api/sessions"),
     Route("DELETE", "/portal/api/sessions/<ref>", S, "/portal/api/sessions/{ref}", other="session"),
     Route("POST", "/portal/api/sessions/end-others", S, "/portal/api/sessions/end-others", disruptive=True),
+    Route("GET", "/portal/api/second-factor", S, "/portal/api/second-factor"),
+    Route("POST", "/portal/api/second-factor/setup", S, "/portal/api/second-factor/setup", {}),
+    Route("POST", "/portal/api/second-factor/confirm", S, "/portal/api/second-factor/confirm", {}),
+    Route("POST", "/portal/api/second-factor/recovery", S, "/portal/api/second-factor/recovery", {}),
+    Route("DELETE", "/portal/api/second-factor", S, "/portal/api/second-factor", {}),
     # ---------------------------------------------------------------- records
     Route("GET", "/portal/api/records", S, "/portal/api/records"),
     Route("GET", "/portal/api/record", S, "/portal/api/record?key=01&value={gtin}", other=REC),
@@ -383,6 +390,8 @@ ROUTES = [
     Route("POST", "/portal/api/users/<username>/reset", AD, "/portal/api/users/{user}/reset", other="user",
           server="reach"),
     Route("DELETE", "/portal/api/users/<username>", AD, "/portal/api/users/{user}", other="user", server="reach"),
+    Route("DELETE", "/portal/api/users/<username>/second-factor", AD, "/portal/api/users/{user}/second-factor",
+          other="user", server="reach"),
     Route("GET", "/portal/api/keys", AD, "/portal/api/keys"),
     Route("POST", "/portal/api/keys", AD, "/portal/api/keys", {}),
     Route("DELETE", "/portal/api/keys/<key_id>", AD, "/portal/api/keys/{key}", other="key"),
@@ -391,6 +400,7 @@ ROUTES = [
           expect="ignored", server="reach"),
     Route("PUT", "/portal/api/exports/limits", AD, "/portal/api/exports/limits", {}),
     Route("PUT", "/portal/api/resolution/strict", AD, "/portal/api/resolution/strict", {}),
+    Route("PUT", "/portal/api/second-factor/required", AD, "/portal/api/second-factor/required", {}),
     Route("PUT", "/portal/api/targets/hosts", AD, "/portal/api/targets/hosts", {}),
     Route("GET", "/portal/api/alerts", AD, "/portal/api/alerts?tenant={tenant}", other="tenant", expect="ignored",
           server="reach"),
