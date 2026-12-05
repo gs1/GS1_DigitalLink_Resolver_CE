@@ -2301,3 +2301,5 @@ target rules accepted, inside a host name, characters that browsers drop from it
 `127.0.0.1` led there (F-041); Unicode's default-ignorable characters are now refused. And a NUL in a link type, a field
 name of the stored document, made the data entry API answer 500 (F-042). Ten mutations of the four fixes were tried;
 all were caught.
+With the second pass the security assessment's phases 1 and 2 are done: items 10.1 (every finding of the code review fixed
+with a test that fails without its fix, released in 3.2.0) and 10.2 left the README's open backlog.
