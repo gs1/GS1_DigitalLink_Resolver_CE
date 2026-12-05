@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased (branch gs1br/develop)
+
+### A second factor at sign-in (session 87)
+- **Added: two-step verification** (backlog item 10.3, gap G-5 of the [threat model](../threat-model.md);
+  [ADR 0072](../adr/0072-second-factor.md); code `1fb3f5b`): besides the password, signing in asks for a 6-digit code from
+  an authenticator app on the phone (Google Authenticator, Microsoft Authenticator, 1Password and others). **Options →
+  Two-step verification** turns it on with a QR code (or a key to type) and a code to confirm, and shows ten recovery
+  codes once, each signing in once in place of the app's code; it can be set up again for a new phone, the recovery
+  codes made again, or turned off with the password and a code. The secret is sealed in the database, each code works
+  once, five wrong codes ask for the password again and tell the account's owner; turning it on or off and using a
+  recovery code are told by e-mail (security messages) and recorded in the audit trail.
+- **Changed, deliberately: every server administrator must use it.** A server administrator without it is signed in
+  only to set it up (the portal allows nothing else but signing out) — at the next sign-in, or at the next action of a
+  session already open.
+- **Added: an organisation can require it** of its editors and administrators (**Organisation management →
+  Security**, set by its administrators; the operator's page for the operator's own editors); the tab lists who has
+  not set it up yet. Readers may turn it on. Sign-ins through the organisation's single sign-on keep its provider's
+  factors.
+- **Added: an administrator resets it** for a user who lost the phone and the recovery codes (**Users → Reset
+  two-step**; an organisation's administrator for its users, a server administrator for anyone): the user's sessions
+  end and the user sets it up again at the next sign-in when it is required. The last server administrator uses the
+  command line: `docker compose exec portal-service python create_user.py <name> --reset-second-factor`.
+- **Operators:** `git pull`, then `docker compose up -d --build` (the portal's image changes); nothing to add to `.env`.
+  Every server administrator sets up two-step verification at the next sign-in: have a phone with an authenticator app
+  at hand and keep the recovery codes away from it. **Integrators:** nothing changes; API keys of the tenant API are
+  not affected. **Translators:** the new texts of the portal and the three new e-mail messages are drafts in the ten
+  languages other than Portuguese and English.
+
 ## 3.5.0 — 5 December 2026
 
 Phase 2 of the security assessment, the adversarial verification ([ADR 0071](../adr/0071-adversarial-verification.md),

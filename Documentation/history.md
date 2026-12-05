@@ -2319,3 +2319,19 @@ was green in every job; the tag `v3.5.0` and its GitHub release by the owner, on
 The `upstream` branch received the release (`e324efd`): the fork's own files kept deleted, the branch's own wording
 kept in the features' lead, the upgrade script and its test, with the new name, and the inventory rebuilt on that tree
 (7,958 checks in 92 programs); every group but the database's passed there.
+
+The owner opened the pull request to the official repository from `upstream` (gs1/GS1_DigitalLink_Resolver_CE#134),
+with the body updated for 3.5.0.
+
+Backlog item 10.3 began right after, the owner choosing its controls: a second factor first (G-5), then the
+safety-critical link types as a class (G-6), the rest of G-12 and G-7, and G-25 with G-26. The second factor
+(`1fb3f5b`; [ADR 0072](adr/0072-second-factor.md)) is TOTP, the owner's choice over WebAuthn: codes from an authenticator
+app, the algorithm written with the standard library and checked against RFC 6238's vectors, the secret sealed with the
+data key for its account, each step used once, recovery codes kept as keyed digests. A right password no longer opens a
+session for an account that has one: the browser holds a pending sign-in for five minutes and the code opens it. It is
+mandatory for server administrators, as the owner decided, and an organisation chooses it for its editors and
+administrators; a required account without it may only set it up. Mock-ups of the eight screens went to the owner first
+and were approved. Making it mandatory for server administrators broke thirty test programs that sign in as one; they
+now import a helper that lifts that rule alone in their process, and two new programs test the real one. A pending
+sign-in was lost when the page asked for its configuration in between — found by the new program and fixed. Sixteen
+mutations were tried; all were caught.
