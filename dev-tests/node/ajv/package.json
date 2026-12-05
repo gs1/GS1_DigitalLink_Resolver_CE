@@ -1,0 +1,8 @@
+{
+  "name": "dev-tests-ajv-dist",
+  "private": true,
+  "description": "The JSON schema validator GS1's resolver test suite loads in the browser",
+  "dependencies": {
+    "ajv-dist": "8.17.1"
+  }
+}

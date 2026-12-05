@@ -1,0 +1,192 @@
+# Prepares a GitHub-hosted Ubuntu runner for the development tests (dev-tests/README.md) and exports
+# the variables the test programs read. Each job of .github/workflows/dev-tests.yml asks only for the
+# pieces its programs need. The versions are pinned here, in one place, so that a result does not change
+# without a deliberate update:
+#   * Python 3.12 and Node.js 24, as in the service images (web_server/Dockerfile, portal/Dockerfile);
+#   * the Python packages of dev-tests/requirements.txt, with their file hashes (ADR 0033);
+#   * gs1encoder (the resolver's GS1 Barcode Syntax Engine) and the portal's build of the engine, both on
+#     the release written in docker-compose.yml (x-gs1-syntax-engine), read from there; the build checks the
+#     release's source files against their digest (portal/tools/build-syntax-engine.sh);
+#   * epc-tds, the independent EPC library test_epc_binary.py compares with;
+#   * ajv-dist, the JSON schema validator GS1's resolver test suite loads in the browser;
+#   * the three npm packages from the lock files of dev-tests/node/ (npm ci: each package's sha512 integrity);
+#   * GS1's resolver test suite at the commit the conformance review was made with;
+#   * Docker Compose v2, for the installer test's "docker compose config", checked against its SHA-256;
+#   * nginx from nginx.org on the stable branch of the proxy image (frontend_proxy_server/Dockerfile), for
+#     the proxy test: "resolve" in upstream blocks needs 1.27.3 or later, and Ubuntu 24.04 ships 1.24.
+name: Development test environment
+description: Python, Node.js, engines, browsers and tools for the development tests
+
+inputs:
+  npm:
+    description: Install gs1encoder, epc-tds and ajv-dist (sets GS1_SYNTAX_ENGINE, EPC_TDS, AJV_DIST)
+    default: "false"
+  syntax-engine:
+    description: Build the portal's GS1 Barcode Syntax Engine (sets GS1_SYNTAX_ENGINE_DIR)
+    default: "false"
+  playwright:
+    description: Install Chromium for Playwright, with its system libraries
+    default: "false"
+  gs1-suite:
+    description: Fetch GS1's resolver test suite at the pinned commit (sets GS1_RESOLVER_TESTSUITE)
+    default: "false"
+  web-vocabulary:
+    description: Fetch the GS1 Web Vocabulary at the pinned commit (sets GS1_WEB_VOCABULARY, the link types' source)
+    default: "false"
+  nginx:
+    description: Install Ubuntu's nginx (the service itself is stopped; the tests start their own)
+    default: "false"
+  nginx-org:
+    description: Install nginx from nginx.org at the pinned version, for the proxy configuration (service stopped)
+    default: "false"
+  compose:
+    description: Download a Docker Compose v2 binary (sets COMPOSE_BIN)
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Pinned versions and tool folder
+      shell: bash
+      run: |
+        {
+          echo "DEV_TOOLS=$HOME/.cache/dev-tests"
+          # The GS1 Barcode Syntax Engine's release, written once in docker-compose.yml (ADR 0003)
+          release=$(sed -n 's/^x-gs1-syntax-engine: *&gs1-syntax-engine *"\([^"]*\)".*/\1/p' docker-compose.yml)
+          [[ -n $release ]] || { echo "::error::x-gs1-syntax-engine not found in docker-compose.yml"; exit 1; }
+          echo "GS1ENCODER_VERSION=$release"
+          echo "GS1_TESTSUITE_COMMIT=32597c108ac1ecb9e90ce0081bb3a16e5a61e616"
+          echo "GS1_WEBVOC_COMMIT=f8f407bf717233c871dca2f62f4e45b0940e8cad"   # GS1 Web Vocabulary 1.16
+          echo "COMPOSE_VERSION=v2.29.7"
+          # its SHA-256, as GitHub's release lists it (docker-compose-linux-x86_64.sha256)
+          echo "COMPOSE_SHA256=383ce6698cd5d5bbf958d2c8489ed75094e34a77d340404d9f32c4ae9e12baf0"
+          echo "NGINX_VERSION=1.30.7"
+        } >> "$GITHUB_ENV"
+
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+      with:
+        python-version: "3.12"
+        cache: pip
+        cache-dependency-path: dev-tests/requirements.txt
+
+    - name: Python packages
+      shell: bash
+      # The three services and the test tools at the versions and file hashes of the development tests' lock file
+      # (dev-tests/requirements.in, written by dev-tests/lock-dependencies.sh; Documentation/adr/0033-supply-chain.md)
+      run: |
+        python -m pip install -q --require-hashes --no-deps -r dev-tests/requirements.txt
+        python -m pip check
+        echo "PLAYWRIGHT_VERSION=$(python -m pip show playwright | sed -n 's/^Version: //p')" >> "$GITHUB_ENV"
+
+    - if: inputs.npm == 'true' || inputs.gs1-suite == 'true'
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+      with:
+        node-version: "24"
+
+    - if: inputs.npm == 'true'
+      id: npm-cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: |
+          ~/.cache/dev-tests/se
+          ~/.cache/dev-tests/et
+          ~/.cache/dev-tests/ajv
+        key: npm-${{ runner.os }}-node24-${{ hashFiles('dev-tests/node/*/package-lock.json') }}
+
+    - if: inputs.npm == 'true' && steps.npm-cache.outputs.cache-hit != 'true'
+      name: npm packages
+      shell: bash
+      # From the lock files of dev-tests/node/: npm ci refuses a package whose sha512 differs from its lock's
+      # integrity, and runs no install script (Documentation/adr/0033-supply-chain.md §2.11)
+      run: |
+        for tool in se et ajv; do
+          rm -rf "${DEV_TOOLS:?}/$tool" && mkdir -p "$DEV_TOOLS/$tool"
+          cp "dev-tests/node/$tool/package.json" "dev-tests/node/$tool/package-lock.json" "$DEV_TOOLS/$tool/"
+          (cd "$DEV_TOOLS/$tool" && npm ci --ignore-scripts --no-fund --no-audit)
+        done
+
+    - if: inputs.npm == 'true'
+      shell: bash
+      run: |
+        {
+          echo "GS1_SYNTAX_ENGINE=$DEV_TOOLS/se"
+          echo "EPC_TDS=$DEV_TOOLS/et"
+          echo "AJV_DIST=$DEV_TOOLS/ajv/node_modules/ajv-dist"
+        } >> "$GITHUB_ENV"
+
+    - if: inputs.syntax-engine == 'true'
+      id: engine-cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: ~/.cache/dev-tests/gs1se
+        # A change of the release or of the script builds the engine again.
+        key: gs1se-${{ runner.os }}-${{ env.GS1ENCODER_VERSION }}-${{ hashFiles('portal/tools/build-syntax-engine.sh') }}
+
+    - if: inputs.syntax-engine == 'true' && steps.engine-cache.outputs.cache-hit != 'true'
+      name: Build the portal's GS1 Barcode Syntax Engine
+      shell: bash
+      run: bash portal/tools/build-syntax-engine.sh "$DEV_TOOLS/gs1se" "$GS1ENCODER_VERSION"
+
+    - if: inputs.syntax-engine == 'true'
+      shell: bash
+      run: echo "GS1_SYNTAX_ENGINE_DIR=$DEV_TOOLS/gs1se" >> "$GITHUB_ENV"
+
+    - if: inputs.playwright == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}-chromium
+
+    - if: inputs.playwright == 'true'
+      name: Chromium for Playwright
+      shell: bash
+      # Downloads the browser only when the cache did not bring it; the system libraries are always installed.
+      run: python -m playwright install --with-deps chromium
+
+    - if: inputs.gs1-suite == 'true'
+      name: GS1's resolver test suite
+      shell: bash
+      run: |
+        git clone -q https://github.com/gs1/GS1DL-resolver-testsuite "$DEV_TOOLS/gs1-testsuite"
+        git -C "$DEV_TOOLS/gs1-testsuite" checkout -q "$GS1_TESTSUITE_COMMIT"
+        echo "GS1_RESOLVER_TESTSUITE=$DEV_TOOLS/gs1-testsuite" >> "$GITHUB_ENV"
+
+    - if: inputs.web-vocabulary == 'true'
+      name: GS1 Web Vocabulary
+      shell: bash
+      run: |
+        git clone -q https://github.com/gs1/WebVoc "$DEV_TOOLS/gs1-webvoc"
+        git -C "$DEV_TOOLS/gs1-webvoc" checkout -q "$GS1_WEBVOC_COMMIT"
+        echo "GS1_WEB_VOCABULARY=$DEV_TOOLS/gs1-webvoc/v1.16/gs1Voc.jsonld" >> "$GITHUB_ENV"
+
+    - if: inputs.nginx == 'true'
+      name: nginx (and age, which the backup's test encrypts with)
+      shell: bash
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -y -q nginx age
+        sudo systemctl stop nginx || true
+
+    - if: inputs.nginx-org == 'true'
+      name: nginx from nginx.org
+      shell: bash
+      run: |
+        curl -fsSL https://nginx.org/keys/nginx_signing.key | gpg --dearmor \
+          | sudo tee /usr/share/keyrings/nginx-archive-keyring.gpg >/dev/null
+        echo "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] https://nginx.org/packages/ubuntu $(lsb_release -cs) nginx" \
+          | sudo tee /etc/apt/sources.list.d/nginx.list >/dev/null
+        sudo apt-get update -q
+        sudo apt-get install -y -q "nginx=$NGINX_VERSION-1~$(lsb_release -cs)"
+        sudo systemctl stop nginx || true
+        nginx -v
+
+    - if: inputs.compose == 'true'
+      name: Docker Compose v2
+      shell: bash
+      run: |
+        mkdir -p "$DEV_TOOLS/bin"
+        curl -fsSL -o "$DEV_TOOLS/bin/docker-compose" \
+          "https://github.com/docker/compose/releases/download/$COMPOSE_VERSION/docker-compose-linux-x86_64"
+        echo "$COMPOSE_SHA256  $DEV_TOOLS/bin/docker-compose" | sha256sum -c --quiet
+        chmod +x "$DEV_TOOLS/bin/docker-compose"
+        echo "COMPOSE_BIN=$DEV_TOOLS/bin/docker-compose" >> "$GITHUB_ENV"
