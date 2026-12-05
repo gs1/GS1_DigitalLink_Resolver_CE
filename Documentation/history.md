@@ -2335,3 +2335,14 @@ and were approved. Making it mandatory for server administrators broke thirty te
 now import a helper that lifts that rule alone in their process, and two new programs test the real one. A pending
 sign-in was lost when the page asked for its configuration in between — found by the new program and fixed. Sixteen
 mutations were tried; all were caught.
+
+The second control of 10.3, safety-critical link types as a class (G-6;
+[ADR 0073](adr/0073-safety-critical-links.md)), was split in two by the owner: first every change told and the
+scheduled checks (`e167f5a`), then the approval by a second person. A change is found by comparing a record's
+safety-critical links before and after each write, by the record's own link identity, so a title or the order of links
+is not one; the organisation's administrators receive one message per record, and an import gathers its changes into
+one summary per organisation. The checks reuse the link checker and the daily budget of link checks, and the monitor's
+alerts, kept per organisation like the spikes of 404; a scope seen for the first time waits an hour, so that an
+installation just started sends no requests at once. The owner chose the frequency to be each organisation's: daily,
+weekly or off. The mock-up of the Resolution tab's section was approved before the code. Thirteen mutations were tried;
+all were caught, one after a check was added for the first hour.

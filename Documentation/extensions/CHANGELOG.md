@@ -2,6 +2,25 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### Safety-critical links: every change told, scheduled checks (session 87)
+- **Added: every change of a safety-critical link is told to the organisation's administrators** (backlog item 10.3,
+  gap G-6; [ADR 0073](../adr/0073-safety-critical-links.md); code `e167f5a`): when a recall status, safety information,
+  patient leaflet, summary of product characteristics or instructions for use is added, removed or given another
+  address — in the editor, by deleting a record, through the tenant API or by an import — the organisation's
+  administrators (the server administrators for the codes no organisation holds) receive an e-mail with the record,
+  who saved it, when and each change (`+`, `−`, `~` before → after). An import sends one summary when it ends. The
+  messages are alerts: each administrator may switch them off in Options.
+- **Added: scheduled checks of the safety-critical links**: the portal checks by itself whether their addresses answer,
+  daily by default, or weekly, or never, as each organisation chooses on the Organisation page's **Resolution** tab,
+  which also shows the last check and the addresses failing. An address that fails in two checks in a row raises an
+  alert to the organisation's administrators (repeated daily while it lasts, shown on the overview and the Alerts
+  screen), and a message tells when every address answers again. The checks count against the organisation's daily
+  budget of link checks; the first one runs an hour or more after the update.
+- **Operators:** `git pull`, then `docker compose up -d --build` (the portal's and the worker's image change); nothing
+  to add to `.env`. Expect the first scheduled checks within the next hours. **Integrators:** nothing changes.
+  **Translators:** the new texts of the portal and the four new e-mail messages are drafts in the ten languages other
+  than Portuguese and English.
+
 ### A second factor at sign-in (session 87)
 - **Added: two-step verification** (backlog item 10.3, gap G-5 of the [threat model](../threat-model.md);
   [ADR 0072](../adr/0072-second-factor.md); code `1fb3f5b`): besides the password, signing in asks for a 6-digit code from

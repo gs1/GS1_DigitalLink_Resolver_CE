@@ -1086,6 +1086,17 @@ in with the organisation's account use the second step of its provider, where it
 trail records each change (*Two-step verification requirement changed*). On the operator's page it applies to the
 operator's editors; server administrators always need it. Read only in support access.
 
+Under the table, **Scheduled checks of safety-critical links** ([ADR 0073](adr/0073-safety-critical-links.md)): the
+portal checks by itself whether the addresses of the five safety-critical types answer — **Daily** (as it starts),
+**Weekly** or **Off**; choose and **Save** (the audit trail records it). When an address fails in two checks in a row,
+the organisation's administrators receive an alert listing it with its records, repeated each day while it lasts and
+shown on the overview and the Alerts screen; another message says when every address answers again. The section shows
+the last check, how many addresses it covered and those failing. The checks count against the organisation's daily
+budget of link checks (section 13). Whatever the setting, every change of a safety-critical link — added, given another
+address or removed, in the editor, by an import, through the API or by deleting the record — is told by e-mail to the
+organisation's administrators, an import in one summary; these messages are alerts, which each administrator may switch
+off in Options.
+
 **Targets** lists the **hosts the organisation's links may point to**, also changed on the tab itself
 ([ADR 0037](adr/0037-target-addresses.md)). Empty, as it starts, any public site is accepted. Type the sites one per
 line — the name only, such as `example.com`, without `https://`, a path or a port — and **Save hosts**: from then on a
