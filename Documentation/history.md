@@ -2313,3 +2313,9 @@ Resolver Suite CE*. A lead paragraph says what an update asks of operators (rebu
 outside the rules*) and what integrators of the data entry API and apps may notice. It is a minor release rather than a
 patch because it changes the default name and refuses values that were accepted before. The assessment record's
 *Release* column gives 3.5.0 for the nine findings it had marked unreleased.
+
+The owner authorised `master`, which was fast-forwarded to the release commit (`310b29f`); its continuous integration
+was green in every job; the tag `v3.5.0` and its GitHub release by the owner, on that commit, with the images' SBOMs.
+The `upstream` branch received the release (`e324efd`): the fork's own files kept deleted, the branch's own wording
+kept in the features' lead, the upgrade script and its test, with the new name, and the inventory rebuilt on that tree
+(7,958 checks in 92 programs); every group but the database's passed there.
