@@ -766,8 +766,10 @@ def normalise_url(raw: str, position: int) -> str:
     # Spaces, line breaks, tabs, invisible characters and backslashes are never part of an address that
     # was copied correctly; a line break would even make the resolver fail when it sends the redirect.
     # Other non-ASCII characters (accented paths, internationalised domain names) are kept: the resolver
-    # sends them percent-encoded and in Punycode.
-    if any(c.isspace() or c == "\\" or unicodedata.category(c) in ("Cc", "Cf") for c in url):
+    # sends them percent-encoded and in Punycode. Invisible characters are the default-ignorable ones, the
+    # format characters (Cf) among them: a browser and the resolver's Punycode drop them from a host, so
+    # 127.0.0.1 followed by a variation selector reached 127.0.0.1 (finding F-041).
+    if any(c.isspace() or c == "\\" or unicodedata.category(c) in ("Cc", "Cf") or invisible(c) for c in url):
         raise ValidationError("link.urlChars", position=position, url=url.encode("unicode_escape").decode("ascii"))
     parsed = urlparse(url)
     if parsed.scheme != "https" or not parsed.netloc or " " in url:
@@ -790,6 +792,20 @@ PRIVATE_TOP_NAMES = frozenset(("localhost", "local", "localdomain", "internal", 
 # "ends in a number": 2130706433, 0x7f.1, 0177.0.0.1 and 127.1 all reach 127.0.0.1).
 _NUMERIC_LABEL = re.compile(r"(?:0x[0-9a-f]*|[0-9]+)")
 _HOST_LABEL = re.compile(r"[a-z0-9_-]+")
+# Unicode's default-ignorable code points (DerivedCoreProperties.txt, Default_Ignorable_Code_Point): characters that
+# show nothing and that IDNA (UTS #46, which browsers follow, and Python's idna codec, with which the resolver writes a
+# target's host) maps to nothing or refuses. Inside a host they hid an address from the rule: 127.0.0.1 followed by
+# U+FE00 is 127.0.0.1 to a browser (finding F-041). The data entry API holds the same ranges (target_rule.py).
+DEFAULT_IGNORABLE = ((0x00AD, 0x00AD), (0x034F, 0x034F), (0x061C, 0x061C), (0x115F, 0x1160), (0x17B4, 0x17B5),
+                     (0x180B, 0x180F), (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x206F), (0x3164, 0x3164),
+                     (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF), (0xFFA0, 0xFFA0), (0xFFF0, 0xFFF8), (0x1BCA0, 0x1BCA3),
+                     (0x1D173, 0x1D17A), (0xE0000, 0xE0FFF))
+
+
+def invisible(character: str) -> bool:
+    """Whether a character is one of Unicode's default-ignorable code points (DEFAULT_IGNORABLE)."""
+    code = ord(character)
+    return any(low <= code <= high for low, high in DEFAULT_IGNORABLE)
 
 # Names an installation's own network answers (an intranet under a public domain, say intra.example.com), refused like
 # the names above, the host itself and every name under it: TARGET_PRIVATE_NAMES, separated by spaces or commas
@@ -827,6 +843,8 @@ def host_problem(host: str) -> str | None:
     a name that is not a public one), or None. The host as urlsplit() gives it: lower case, without brackets."""
     # As a browser reads it (UTS #46): compatibility forms folded (a full-width １ is a 1) and the ideographic full
     # stops taken as dots, so that 127。0。0。１ is refused like 127.0.0.1.
+    if any(invisible(c) or unicodedata.category(c) in ("Cc", "Cf") for c in host or ""):
+        return "link.urlHost"                           # dropped by IDNA: the name would be another (F-041)
     host = unicodedata.normalize("NFKC", host or "").lower()
     host = host.replace("\u3002", ".").replace("\uff0e", ".").replace("\uff61", ".")
     if ":" in host:                                     # IPv6, written in brackets

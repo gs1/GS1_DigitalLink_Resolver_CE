@@ -152,6 +152,25 @@ try:
 except ValidationError as exc:
     check("…the message carries the target's position and the address", exc.params == {
         "position": 4, "url": "https://user@example.org/x"}, exc.params)
+# Characters IDNA drops from a host (Unicode's default-ignorable code points, finding F-041): a browser and the
+# resolver's Punycode read https://127.0.0.1<U+FE00>/ as https://127.0.0.1/
+IGNORABLE = ["­", "͏", "᠋", "᠏", "​", "⁠", "︀", "️", "﻿", "\U000e0100",
+             "\U000e01ef"]
+hidden = {}
+for host in ("127.0.0.1", "192.168.1.1", "router.local", "metadata.google.internal", "example.org"):
+    for ch in IGNORABLE:
+        for url in (f"https://{host}{ch}/x", f"https://{host[:3]}{ch}{host[3:]}/x", f"https://example.org/x{ch}"):
+            got = outcome(lambda: gs1.normalise_url(url, 1))
+            if got != "link.urlChars":
+                hidden[url.encode("unicode_escape").decode()] = got
+check("refused: a target holding a character that IDNA drops (a variation selector, a soft hyphen, a joiner…) "
+      "→ link.urlChars, wherever it stands", not hidden, list(hidden.items())[:5])
+check("…the host rule refuses them too, for the callers that check a host alone (forwarding, the lists of hosts)",
+      gs1.host_problem("127.0.0.1︀") == "link.urlHost" and gs1.host_problem("exa͏mple.org") == "link.urlHost"
+      and gs1.target_host_problem("https://router.local\U000e0100/") == "link.urlHost")
+check("…the ranges are Unicode's default-ignorable code points, Cf characters among them",
+      gs1.invisible("­") and gs1.invisible("\U000e0fff") and not gs1.invisible("a") and not gs1.invisible("é")
+      and not gs1.invisible("́"))
 ACCEPTED = ["https://example.org/x", "https://shop.example.co.uk/p?q=1#a", "https://example.org:8443/x",
             "https://example.org./x", "https://bücher.de/x", "https://xn--bcher-kva.de/x", "https://my_site.example.org/",
             "https://1.example.org/x", "https://EXAMPLE.ORG/x", "https://id.acme.example/01/1"]
@@ -170,7 +189,9 @@ check("…nothing was written", "01_" + ACME_A not in mock_data_entry.DB)
 own = {"id.example.org"}
 for name, url, expected in [("an address literal", "https://10.1.2.3/", "link.urlAddress"),
                             ("user information (its own rule before)", "https://u:p@resolver.example.net", "forwarding.urlInvalid"),
-                            ("a private name", "https://resolver.internal", "link.urlHost")]:
+                            ("a private name", "https://resolver.internal", "link.urlHost"),
+                            ("an address hidden by a variation selector (F-041)", "https://10.1.2.3\ufe00/",
+                             "link.urlHost")]:
     try:
         forwarding.check_target(url, own)
         got = "accepted"

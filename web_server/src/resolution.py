@@ -88,10 +88,21 @@ class StrictMode:
 STRICT = StrictMode()
 
 
+def safety_term(linktype: str | None) -> str | None:
+    """The safety-critical term a bare link type names (web_logic.normalise_linktype()), whatever its case, or None. The
+    resolver finds a link type in a record without regard to case (web_logic._find_linktype_key()), so the safety
+    controls compare it the same way: gs1:recallstatus asked for the recall status like gs1:recallStatus, and escaped
+    the strict mode and the browser's choice (finding F-039, Documentation/adr/0071-adversarial-verification.md)."""
+    if not linktype:
+        return None
+    wanted = linktype.strip().lower()
+    return next((term for term in SAFETY_CRITICAL if term.lower() == wanted), None)
+
+
 def applies(linktype: str | None, path_qualifiers: list[dict[str, str]]) -> bool:
     """Whether a request falls under the strict mode: it asks for a safety-critical link type (the bare term,
-    web_logic.normalise_linktype()) and names a batch or a serial number."""
-    return bool(linktype in SAFETY_CRITICAL and any(k in STRICT_QUALIFIERS for q in path_qualifiers for k in q))
+    web_logic.normalise_linktype(), in any case) and names a batch or a serial number."""
+    return bool(safety_term(linktype) and any(k in STRICT_QUALIFIERS for q in path_qualifiers for k in q))
 
 
 def may_answer(path_qualifiers: list[dict[str, str]], doc_qualifiers: list[dict[str, str]]) -> bool:

@@ -129,7 +129,8 @@ class LabelOptions:
     size: int = 100                             # percentage of the target X-dimensions, one of SIZES
     linear: tuple[str, str] | None = None       # ("ean13" | "upca" | "upce" | "ean8", digits)
     symbol: str = "qr"                          # one of SYMBOLS
-    element_string: str = ""                    # the element string with brackets, for "gs1dm"
+    element_string: str = ""                    # the element string with brackets, for "gs1dm", as people read it
+    elements: tuple[tuple[str, str], ...] = ()  # its (AI, value) pairs: the GS1 DataMatrix is built from them
     environment: str = "retail"                 # one of ENVIRONMENTS
     hri_text: bool = False                      # the SVG's HRI as text (needs the fonts) instead of outlines
     linear_size: int | None = None              # the EAN/UPC's percentage of its target, one of SIZES; None: size
@@ -221,12 +222,15 @@ class DataMatrixError(ValueError):
     """libzint refused the data (too long for the largest symbol, or an element string it does not accept)."""
 
 
-def data_matrix(data: str, gs1_mode: bool) -> DataMatrix:
-    """A square ECC 200 Data Matrix: GS1 mode for an element string with brackets ("(01)…(10)…": FNC1 first and
-    between variable-length fields), plain data for a URI."""
+def data_matrix(data: str, gs1_mode: bool, square: bool = False) -> DataMatrix:
+    """A square ECC 200 Data Matrix: GS1 mode for an element string with brackets ("(01)…(10)…", or with square
+    brackets "[01]…[10]…" when square: FNC1 first and between variable-length fields), plain data for a URI."""
     sym = zint.Symbol()
     sym.symbology = zint.Symbology.DATAMATRIX
-    sym.input_mode = (zint.InputMode.GS1 | zint.InputMode.GS1PARENS) if gs1_mode else zint.InputMode.DATA
+    if not gs1_mode:
+        sym.input_mode = zint.InputMode.DATA
+    else:
+        sym.input_mode = zint.InputMode.GS1 if square else zint.InputMode.GS1 | zint.InputMode.GS1PARENS
     sym.option_3 = zint.DataMatrixOptions.SQUARE
     try:
         sym.encode(data)
@@ -244,6 +248,11 @@ def symbol(options: LabelOptions):
     """The 2D symbol for the label. QR: the level is never raised automatically (segno's boost_error), so
     the code is exactly what the user chose; Micro QR is never used. Data Matrix: square, ECC 200."""
     if options.symbol == "gs1dm":
+        if options.elements:
+            # Square brackets around each AI: GS1's sets 82 and 39 hold "(" and ")" but neither "[" nor "]", so a value
+            # can never open an AI. With parentheses, an attribute 99 = "x(17)261231" became AI 99 "x" and an expiry
+            # date in the symbol while the QR code and the engine read one value (finding F-040).
+            return data_matrix("".join(f"[{ai}]{value}" for ai, value in options.elements), True, square=True)
         return data_matrix(options.element_string, True)
     if options.symbol == "dm":
         return data_matrix(options.uri, False)

@@ -178,6 +178,21 @@ for term in ("safetyInfo", "epil", "smpc", "eifu"):
     check(f"…{term} is safety-critical: withheld", where(r) == (404, None, "withheld"), where(r))
 r, _ = ask(G + "/10/LOTB?linkType=https://gs1.org/voc/recallStatus")
 check("…the link type in its URI form too", where(r)[0] == 404, where(r))
+# The resolver finds a link type without regard to case, so the strict mode reads it the same way (finding F-039):
+# gs1:recallstatus was answered by the product's "not recalled" link
+spelt = {}
+for term in resolution.SAFETY_CRITICAL:
+    for written in (f"gs1:{term.lower()}", f"gs1:{term.upper()}", term.lower(), f"https://gs1.org/voc/{term.lower()}",
+                    f"HTTPS://REF.GS1.ORG/VOC/{term.upper()}"):
+        spelt[written] = where(ask(G + "/10/LOTB?linkType=" + written)[0])
+check("…a safety-critical type in another case (lower, upper, its URI forms) is withheld as well",
+      all(answer == (404, None, "withheld") for answer in spelt.values()),
+      {k: v for k, v in spelt.items() if v != (404, None, "withheld")})
+check("…while the batch's own record still answers in any case",
+      where(ask(G + "/10/LOTA?linkType=gs1:RECALLSTATUS")[0]) == (307, "https://pharma.example.com/recall-lota", "exact"))
+check("…and safety_term() gives the vocabulary's own spelling, or None for another type",
+      resolution.safety_term("RECALLSTATUS") == "recallStatus" and resolution.safety_term(" Epil ") == "epil"
+      and resolution.safety_term("certificationInfo") is None and resolution.safety_term(None) is None)
 r, _ = ask(G + "/22/V1/10/LOTB?linkType=gs1:smpc")
 check("…a variant's record does not name the batch: withheld", where(r) == (404, None, "withheld"), where(r))
 r, _ = ask(G + "/10/LOTB?linkType=gs1:certificationInfo")

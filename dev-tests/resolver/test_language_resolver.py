@@ -191,6 +191,10 @@ r, _ = ask(G + EPIL, accept=HTML, language="pt-BR")
 page = r.get_data(as_text=True)
 check("…the leaflet: every leaflet of the level offered (English and French)",
       r.status_code == 300 and "leaflet-en" in page and "leaflet-fr" in page, r.status_code)
+# The link type found without regard to case, the choice made the same way (finding F-039): gs1:EPIL was redirected
+spelt = {written: ask(G + "?linkType=" + written, accept=HTML, language="pt-BR")[0].status_code
+         for written in ("gs1:EPIL", "gs1:Epil", "https://GS1.org/voc/EPIL", "gs1:RECALLSTATUS", "recallstatus")}
+check("…a safety-critical type written in another case: the choice as well", set(spelt.values()) == {300}, spelt)
 r, _ = ask(G + EPIL + "&context=BR", accept=HTML, language="en-GB")
 page = r.get_data(as_text=True)
 check("…a market not served: the choice, the notice naming the market", r.status_code == 300

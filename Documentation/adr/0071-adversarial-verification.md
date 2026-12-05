@@ -144,5 +144,31 @@ asked for a second, independent pass that tries to refute each finding.
     expiry date while its printed lines showed it — and a character that is not ASCII made the engine's binding fail
     on its own error markup (500). *Fixed*: such a value is refused, in the engine's words and with its markup, before
     the element string is built (`syntax.Engine.digital_link`).
-- Part **C**, the second pass over every finding, follows.
+- **C — the second pass** (this delivery): every finding, F-001 to F-038 and U-001 to U-006, attacked again by a path
+  other than the one its own test covers, grouped by area — the resolver (other spellings of what a request names,
+  each database read failing in turn, the real PyMongo with nothing listening, `HEAD` and `OPTIONS`, every form of
+  `X-Forwarded-Host`), data entry and integrity (the official data entry API's other fields and routes, path variants
+  on the real nginx, other content types and encodings of a body, what IDNA does to a target's host, the label's
+  other symbol), authentication and sessions (user names in other cases, the answers to an existing and a missing
+  name, the e-mail addresses single sign-on matches), requests the server makes, domains, availability and the
+  journal, and the infrastructure (every kind of the resolver's answers for the browser's rules). Thirty-eight held;
+  each is a line in the private register. Six did not, and gave four new findings, each fixed here with checks that
+  fail without its fix (10 mutations, all caught):
+  - **F-039** (F-003, F-010): the resolver finds a link type in a record without regard to case, but the strict mode
+    and the choice offered to a browser compared the safety-critical terms exactly, so `linkType=gs1:recallstatus`
+    for a batch with no record was answered by the product's recall status despite the strict mode, and
+    `linkType=gs1:EPIL` in a browser was redirected instead of offered the choice. *Fixed*: the terms compared without
+    regard to case (`resolution.safety_term()`, used by `applies()` and by `web_logic._handle_link_type()`).
+  - **F-040** (F-038): the label's GS1 DataMatrix was built from its human-readable lines with parentheses as the AI
+    delimiters, so a `(` inside a data attribute — GS1's set 82 has it, and the engine and the QR code read the value
+    whole — opened another AI in the symbol: `99 = x(17)261231` carried an expiry date nobody set. *Fixed*: the symbol
+    is built from the (AI, value) pairs with square brackets, which neither set 82 nor set 39 holds.
+  - **F-041** (F-020, U-003): both target rules accepted, in a host, characters that IDNA maps to nothing (Unicode's
+    default-ignorable code points, such as the variation selectors), and a browser — and the resolver, writing the
+    host in Punycode — read the host without them: `https://127.0.0.1` followed by U+FE00 reached `127.0.0.1`.
+    *Fixed*: those characters refused anywhere in a target by both rules (`link.urlChars`), and in a host by the
+    portal's host rule, which forwarding and the lists of hosts use.
+  - **F-042** (F-035): a NUL in a link type, which becomes a field name of the stored document, made the database
+    refuse the document and the data entry API answer 500. *Fixed*: a link type must be printable ASCII without
+    spaces (400 naming it).
 

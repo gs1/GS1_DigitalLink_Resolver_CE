@@ -519,8 +519,26 @@ if mongomock:
     missing = real_db.read_document("8004_A_C")
     check("database layer: a missing document named by its own anchor", missing["response_status"] == 404
           and "/8004/A_C" in missing["error"] and "/8004/A/C" not in missing["error"], missing)
+    # a link type is a field name of the stored document: the database refuses one holding a NUL (finding F-042)
+    refused = real_db.create_document({"_id": "01_2", "data": [{"linkset": [{"https://gs1.org/voc/pip\x00": []}]}]})
+    check("database layer: a field name holding a NUL is refused by the database (its 500, which the API's own check "
+          "now prevents)", refused["response_status"] == 500 and coll.find_one({"_id": "01_2"}) is None, refused)
 else:
     print("SKIP the database layer on mongomock (pip install mongomock)")
+STORE.clear()
+link_types = [post(entry(defaultLinktype="gs1:pip\x00", links=[{**PIP[0], "linktype": "gs1:pip\x00"}])),
+              post(entry(links=[*PIP, {**PIP[0], "linktype": "gs1:epil\n", "href": "https://example.com/l"}])),
+              post(entry(links=[*PIP, {**PIP[0], "linktype": "gs1:e pil", "href": "https://example.com/l"}])),
+              post(entry(links=[*PIP, {**PIP[0], "linktype": "gs1:épil", "href": "https://example.com/l"}]))]
+post(entry())
+written = copy.deepcopy(STORE)
+link_types.append(client.put("/api/01/09506000134352", json={"qualifiers": [], "links": [
+    {**PIP[0], "linktype": "gs1:x\x00", "href": "https://example.com/x"}]}, headers=AUTH))
+check("a link type holding a NUL, a line break, a space or a character outside ASCII → 400 naming it, nothing written "
+      "(POST /new, PUT; finding F-042: the NUL answered 500)", [r.status_code for r in link_types] == [400] * 5
+      and all("printable ASCII" in (r.get_json(silent=True) or {}).get("error", "") for r in link_types)
+      and STORE == written, [(r.status_code, r.get_data(as_text=True)[:120]) for r in link_types])
+STORE.clear()
 
 # ---------------------------------------------------------------- a record's revision: If-Match / If-None-Match (ADR 0058)
 # A save from a record opened minutes before replaced another user's save in between (the residual of F-009 that ADR
@@ -891,7 +909,11 @@ SAME = ["https://example.com/p", "http://example.com/p", "javascript:alert(1)", 
         "https://exämple.com/", "https://１２７.0.0.1/", "https://127。0。0。1/", "https://example.example/",
         "https://example.invalid/", "https://exa mple.com/", "https://example.com/\u200b", "https://example.com\\@x.com/",
         "https://example.com/p\tq", "https:///p", "https://example.com/{gtin}", "https://{host}.example.com/",
-        "https://xn--exmple-cua.com/", "https://example.com./p"]
+        "https://xn--exmple-cua.com/", "https://example.com./p",
+        # characters IDNA drops from a host, which hid an address or a private name from both rules (finding F-041)
+        "https://127.0.0.1\ufe00/", "https://192.168.1.1\u034f/", "https://169.254.169.254\u180b/",
+        "https://router.local\ufe0f/", "https://metadata.google.internal\U000e0100/", "https://exa\u00admple.com/",
+        "https://example.com/p\ufe00"]
 
 
 def portal_code(url):
@@ -908,6 +930,9 @@ check(f"targets: the API's rule refuses the {len(SAME)} sample addresses as the 
       not differ, differ)
 check("targets: …the same private top-level names", target_rule.PRIVATE_TOP_NAMES == portal_gs1.PRIVATE_TOP_NAMES,
       target_rule.PRIVATE_TOP_NAMES ^ portal_gs1.PRIVATE_TOP_NAMES)
+check("targets: …a character IDNA drops from a host refused by the API (urlChars), never stored as a link to the "
+      "address it hides (finding F-041)", all(target_rule.target_problem(u) == "urlChars" for u in SAME[-7:])
+      and target_rule.DEFAULT_IGNORABLE == portal_gs1.DEFAULT_IGNORABLE, [target_rule.target_problem(u) for u in SAME[-7:]])
 check("targets: …a target with spaces around it refused, not trimmed (the portal trims what a person typed)",
       target_rule.target_problem(" https://example.com/p") == "urlChars")
 # ADR 0037 §2.4 (F-020's residual 5): the installation's own private names, TARGET_PRIVATE_NAMES, read by both rules

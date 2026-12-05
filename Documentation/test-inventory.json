@@ -213,7 +213,7 @@
     "no key: 401 api.keyMissing with a Bearer challenge",
     "a wrong key is refused (rk_nothing…)",
     "a wrong key is refused (Basic abc…)",
-    "a wrong key is refused (rk_2493deb267c…)",
+    "a wrong key is refused (rk_8a2c3d37faa…)",
     "a wrong key is refused (rk_00000000000…)",
     "who am I: the key, its organisation, the limit",
     "GET /portal/api/v1 (no slash) goes to the same place",
@@ -953,6 +953,8 @@
     "database layer: an anchor's id and back, a value's '_' kept",
     "database layer: /8004/A_B reads its document",
     "database layer: a missing document named by its own anchor",
+    "database layer: a field name holding a NUL is refused by the database (its 500, which the API's own check now prevents)",
+    "a link type holding a NUL, a line break, a space or a character outside ASCII → 400 naming it, nothing written (POST /new, PUT; finding F-042: the NUL answered 500)",
     "revision: the data entry API's and the portal's functions give the same value for every record",
     "revision: 20 hexadecimal digits; none for a record that does not exist",
     "revision: the key's default link type and the anchor are not part of it; the description and links are",
@@ -1036,8 +1038,9 @@
     "targets: POST /new of another record of the key with that target → accepted (the portal's rewrites)",
     "targets: POST /validate accepts the target its key holds and names it for another key",
     "targets: …but not another http target on the same key → 400",
-    "targets: the API's rule refuses the 47 sample addresses as the portal's does, with the same codes",
+    "targets: the API's rule refuses the 54 sample addresses as the portal's does, with the same codes",
     "targets: …the same private top-level names",
+    "targets: …a character IDNA drops from a host refused by the API (urlChars), never stored as a link to the address it hides (finding F-041)",
     "targets: …a target with spaces around it refused, not trimmed (the portal trims what a person typed)",
     "targets: TARGET_PRIVATE_NAMES: each name and every name under it refused by both rules (urlHost), others not",
     "targets: …a value that is not a host name ignored; without the variable those names are public again",
@@ -1097,7 +1100,7 @@
     "Chromium: the Swagger UI starts under its policy and reads the description",
     "Chromium: the policy refused nothing on the Swagger UI"
    ],
-   "count": 255,
+   "count": 258,
    "ciOnly": false
   },
   "data_entry_bodies": {
@@ -1107,7 +1110,7 @@
     "valid: every route's own body is accepted (2xx)",
     "not JSON, nested past the parser, or not an object where one is needed: 400 on every route (76 requests)",
     "…an entry of a list that is not an object: 400 naming it, nothing stored",
-    "a field of another kind: 400 naming its place, nothing changed (25 cases)",
+    "a field of another kind: 400 naming its place, nothing changed (28 cases)",
     "…a record's removal keeps its own refusal (ADR 0023)",
     "…a target that is not a text keeps the target rule's answer, naming the link (ADR 0048)",
     "…fields the API does not read are still ignored",
@@ -1163,6 +1166,9 @@
     "…outlines by default (no <text>, no font needed)",
     "…the symbol's modules the same either way",
     "portal: a GS1 DataMatrix of the record with its batch and a data attribute, whatever the HRI",
+    "…an attribute 99:x(17)261231 holding '(AI)': one value in the GS1 DataMatrix, as in the QR code",
+    "…an attribute 99:a(10)ZZ holding '(AI)': one value in the GS1 DataMatrix, as in the QR code",
+    "…and the QR code of the same attributes carries the same single value",
     "…its headers: the symbol, its modules, the X-dimension",
     "…a file name saying what it is",
     "…a Data Matrix with the URI in healthcare at 120 %",
@@ -1188,7 +1194,7 @@
     "texts in both languages",
     "the tenant API's description lists the new options"
    ],
-   "count": 66,
+   "count": 69,
    "ciOnly": false
   },
   "datamatrix_e2e": {
@@ -1508,9 +1514,9 @@
   "docs": {
    "area": "The documents",
    "checks": [
-    "features.md: every table has a Checks column (299 features)",
+    "features.md: every table has a Checks column (303 features)",
     "…every feature cites at least one check",
-    "…each reference names a program of the inventory (784 references)",
+    "…each reference names a program of the inventory (789 references)",
     "…and words found in one of its checks",
     "every test program is in the inventory (92)",
     "…and the inventory holds no program that no longer exists",
@@ -4204,6 +4210,7 @@
     "…the notice in the visitor's language, naming the type",
     "…the request log: outcome choice",
     "…the leaflet: every leaflet of the level offered (English and French)",
+    "…a safety-critical type written in another case: the choice as well",
     "…a market not served: the choice, the notice naming the market",
     "…a language served: the redirect, as before",
     "…another link type: the redirect, with the header",
@@ -4216,7 +4223,7 @@
     "…a link marked only 'und' is neutral",
     "…a context given as text, not a list, is compared whole (no substring match)"
    ],
-   "count": 32,
+   "count": 33,
    "ciOnly": false
   },
   "languages_e2e": {
@@ -4500,7 +4507,7 @@
     "internal address refused: https://[::ffff:10.0.0.1]/",
     "internal address refused: https://100.64.0.1/",
     "internal address refused: https://0.0.0.0/",
-    "http:// address reported without a request (insecureAddress): http://127.0.0.1:32777/ok",
+    "http:// address reported without a request (insecureAddress): http://127.0.0.1:35809/ok",
     "http:// address reported without a request (insecureAddress): http://example.org/",
     "an address with user information is invalid, not requested",
     "nothing reached the local server without ALLOW_PRIVATE",
@@ -6233,7 +6240,7 @@
     "saving with mode target creates the key's record with that target, the default link type and language",
     "an invalid target for the key's record stops the save",
     "import preview lists the keys left without a record of their own, once",
-    "applying with createKeyRecords adds the keys' records to the plan",
+    "applying with createKeyRecords adds the keys' records to the plan2026-12-05 01:02:31,103 INFO portal.worker Job aa1e97c20c89400a96360089ac3e67dd (import of maria) started, attempt 1, from item 0 of 5.",
     "the key's record is created with the targets of its first qualified record in the file",
     "without createKeyRecords the import writes only its own rows"
    ],
@@ -7575,7 +7582,7 @@
     "Bandit is the release of the tests' lock (1.9.4)",
     "ShellCheck is the release of the tests' lock (shellcheck-py 0.11.0.1)",
     "Bandit: no finding of any severity in the Python code, and every file read",
-    "…Bandit read the code (20738 lines)",
+    "…Bandit read the code (20777 lines)",
     "ShellCheck: no finding down to the 'info' level in the shell scripts",
     "every '# nosec' names the checks it silences and says why ('# nosec B<nnn>  # <reason>')",
     "every '# shellcheck disable=' names the checks and says why ('# shellcheck disable=SC<nnnn>  # <reason>')",
@@ -7760,6 +7767,9 @@
     "…smpc is safety-critical: withheld",
     "…eifu is safety-critical: withheld",
     "…the link type in its URI form too",
+    "…a safety-critical type in another case (lower, upper, its URI forms) is withheld as well",
+    "…while the batch's own record still answers in any case",
+    "…and safety_term() gives the vocabulary's own spelling, or None for another type",
     "…a variant's record does not name the batch: withheld",
     "…another link type walks up as before",
     "…the default link (a plain scan) walks up as before",
@@ -7783,7 +7793,7 @@
     "a database that does not answer: the last settings kept",
     "the five safety-critical types of ADR 0022, read at most every minute"
    ],
-   "count": 37,
+   "count": 40,
    "ciOnly": false
   },
   "supply_chain": {
@@ -8084,6 +8094,9 @@
     "refused for every organisation: a percent-encoded host → link.urlHost",
     "refused for every organisation: a port that is not a number → link.urlInvalid",
     "…the message carries the target's position and the address",
+    "refused: a target holding a character that IDNA drops (a variation selector, a soft hyphen, a joiner…) → link.urlChars, wherever it stands",
+    "…the host rule refuses them too, for the callers that check a host alone (forwarding, the lists of hosts)",
+    "…the ranges are Unicode's default-ignorable code points, Cf characters among them",
     "accepted: https://example.org/x",
     "accepted: https://shop.example.co.uk/p?q=1#a",
     "accepted: https://example.org:8443/x",
@@ -8101,6 +8114,7 @@
     "a forwarding destination refuses an address literal → link.urlAddress",
     "a forwarding destination refuses user information (its own rule before) → forwarding.urlInvalid",
     "a forwarding destination refuses a private name → link.urlHost",
+    "a forwarding destination refuses an address hidden by a variation selector (F-041) → link.urlHost",
     "…a public resolver is accepted",
     "the organisation's page shows the list: empty by default, editable, at most 50",
     "with an empty list any public host is saved",
@@ -8150,7 +8164,7 @@
     "…the limit read from the setting, 1 to 1000, else the default 50",
     "TARGET_PRIVATE_NAMES: a name under one is no target (link.urlHost) and cannot be listed (targets.hostInvalid)"
    ],
-   "count": 97,
+   "count": 101,
    "ciOnly": false
   },
   "tenants": {
