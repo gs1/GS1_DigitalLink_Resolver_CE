@@ -2,6 +2,34 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### The second pass over every finding; four more fixed (session 86)
+- **Fixed: the strict mode and the browser's choice depended on how a link type was spelt** (finding F-039, found by
+  the second pass; [ADR 0071](../adr/0071-adversarial-verification.md) §6; code `4722401`): the resolver finds a link
+  type without regard to case, but its safety controls compared the five safety-critical types exactly, so
+  `linkType=gs1:recallstatus` for a batch without a record of its own was answered by the product's recall status
+  although the organisation had switched the strict mode on, and a browser asking `gs1:EPIL` in a language no leaflet
+  serves was redirected instead of offered the choice. The types are now recognised in any case.
+- **Fixed: a parenthesis in a data attribute changed the label's GS1 DataMatrix** (finding F-040): the symbol was
+  built with parentheses around the AIs, so an attribute such as `99` = `x(17)261231` — one value for the QR code and
+  the syntax engine — carried an expiry date in the GS1 DataMatrix, and `(10)` a second batch. The symbol is now built
+  from the attributes themselves, a parenthesis inside a value kept as data.
+- **Fixed: an invisible character could hide an address in a target** (finding F-041): characters that show nothing
+  and that browsers drop from a host name (variation selectors, joiners, a soft hyphen) let a target such as
+  `https://127.0.0.1` followed by one of them pass the rule that refuses IP addresses and private names, in the portal
+  and in the data entry API, while a browser — and the resolver's redirect — went to `127.0.0.1`. Such characters are
+  refused anywhere in a target (`link.urlChars`), and in a forwarding destination; *Records outside the rules* reports
+  any target stored with one.
+- **Fixed: a NUL in a link type answered an error 500** (finding F-042): the data entry API now refuses a link type
+  that is not printable ASCII without spaces (400, naming it). The portal never sent one.
+- **Added: the second pass of the security assessment's phase 2** (backlog item 10.2): every earlier finding, F-001 to
+  F-038 and U-001 to U-006, was attacked again by a path its own test does not cover; thirty-eight held, six gave the
+  four findings above.
+- **Operators:** `git pull`, then `docker compose up -d --build` (the portal's, the resolver's and the data entry API's
+  images change); nothing to add to `.env`, no stored data changes; *Records outside the rules* may list a target
+  stored with an invisible character. **Integrators** of the data entry API: a link type with a character outside
+  printable ASCII, or a target with an invisible character, is refused with 400; nothing valid changes. **Apps**: a
+  safety-critical link type in another case now follows the organisation's strict mode.
+
 ### The three validators compared; four values that were read wrongly (session 85)
 - **Fixed: a QR code's data attributes could differ from the lines printed with them** (finding F-038, found by the
   comparison below; [ADR 0071](../adr/0071-adversarial-verification.md) §6; code `0b009c4`): an attribute whose value ended

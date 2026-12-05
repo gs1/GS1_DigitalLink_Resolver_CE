@@ -2283,3 +2283,21 @@ followed while the printed lines still showed it, and where an accented letter m
 own error markup (F-038). Values outside GS1's sets are now refused before any element string is built. 11 mutations
 of the three validators were tried; all were caught, one of them by `test_data_entry_api.py`, since a second defence
 also covers it.
+
+## Session 86 — the second pass over every finding
+
+Phase 2 ended with its third part (`4722401`): every finding of the assessment, F-001 to F-038 and U-001 to U-006,
+was attacked again by a path its own test does not take, area by area — the resolver through other spellings of what a
+request names, each database read failing in turn, the real PyMongo with nothing listening, `HEAD` and `OPTIONS` and
+every form of `X-Forwarded-Host`; data entry through the official API's other fields and routes, path variants on the
+real nginx, other encodings of a body and the label's other symbol; sign-in, sessions and single sign-on through other
+spellings of names and addresses; and the infrastructure through every kind of the resolver's answers. Thirty-eight
+held, each recorded in the private register with how it was attacked. Six did not, and gave four findings, each put in
+the register before it was fixed. The strict mode and the browser's choice compared the safety-critical link types
+exactly while the resolver finds a link type in any case, so `gs1:recallstatus` escaped both (F-039). The label's GS1
+DataMatrix was built with parentheses around the AIs, so a parenthesis inside a data attribute opened another AI in the
+symbol, an expiry date nobody set (F-040); it is now built from the values themselves, with square brackets. Both
+target rules accepted, inside a host name, characters that browsers drop from it — a variation selector after
+`127.0.0.1` led there (F-041); Unicode's default-ignorable characters are now refused. And a NUL in a link type, a field
+name of the stored document, made the data entry API answer 500 (F-042). Ten mutations of the four fixes were tried;
+all were caught.

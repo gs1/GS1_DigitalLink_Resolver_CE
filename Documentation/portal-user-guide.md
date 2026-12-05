@@ -1043,7 +1043,8 @@ or registered with its value typed differently — can receive the product's *no
 on, the batch or serial number must hold its own link of that type (a serial within a batch may use the batch's);
 otherwise the resolver answers that the information is not available for that batch (404) and, in a browser, shows
 the product's links under a notice that they may not apply to it. Other link types, a plain scan without a link type
-and the item's page are not affected. The table on the tab shows four requests with the mode off and on. Tick
+and the item's page are not affected; an app that writes the link type in other letters
+(`gs1:recallstatus`) is treated the same. The table on the tab shows four requests with the mode off and on. Tick
 **Switch on the strict mode for this organisation**, confirm, and **Save**; the resolver applies the change within a
 minute, and the audit trail records it (*Strict mode changed*). Before switching it on, register a record (or at least
 these links) for every batch that should answer; *Requests* then shows the requests kept back as *Withheld by the

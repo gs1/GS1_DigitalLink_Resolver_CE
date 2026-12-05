@@ -4,7 +4,7 @@ Every finding of the assessment is fixed and released in **3.2.0** (23 November 
 added (F-001 to F-033) and 6 in code that came from the official GS1 Resolver CE (U-001 to U-006). The residuals
 worth doing that their fixes left are released in **3.3.0** (1 December 2026); of the others, two are released in
 **3.4.0** (4 December 2026) and the rest are accepted as limits an operator should know (§5). Phase 2, the
-adversarial verification, found five more, F-034 to F-038, fixed and not yet released. This page says what was assessed, how, what was fixed and with what proof. It is
+adversarial verification, found nine more, F-034 to F-042, fixed and not yet released. This page says what was assessed, how, what was fixed and with what proof. It is
 kept in step by each fix ([ADR 0055](adr/0055-public-assessment-record.md)).
 
 ## 1. Why, and what it covers
@@ -32,8 +32,8 @@ another, a user beyond their role, wrong data registered, wrong routing, and the
 | A private register | each weakness — where, how, its consequence — kept outside the repository until fixed; never described in a public document before its fix |
 | One fix per delivery | one finding (or one residual) at a time, with its own ADR where it changes a decision, its code and technical documents in one commit, the changelog and the user documents in the next |
 | Proof | a development test that fails on the code before the fix and passes after it; it stays in the suite as a regression test. Each new check is proved able to fail by mutating the code it guards (mutation checks); the files are restored and compared by checksum |
-| Adversarial verification | phase 2 ([ADR 0071](adr/0071-adversarial-verification.md)): an authorisation matrix that calls every route of the portal and of the tenant API as every kind of actor, with its own scope's objects and with another organisation's, and fails on a route that has no row; fuzzing of the resolver's paths, seeded, on every push (it found F-034); the portal's, the data entry API's and the resolver's validators compared on the same values, on every push (it found F-035 to F-038); a second pass over every finding follows |
-| Continuous integration | every push runs the development tests in six jobs (portal, resolver and data entry API with GS1's conformance suite, the portal in a real browser, the home page and proxy on the real nginx, the installer and deployment, and the portal on a real MongoDB); a second workflow looks for known vulnerabilities in lock files and images and attaches an SBOM to each release. The suite holds 7,953 checks in 92 programs ([test-inventory.md](test-inventory.md)) |
+| Adversarial verification | phase 2 ([ADR 0071](adr/0071-adversarial-verification.md)): an authorisation matrix that calls every route of the portal and of the tenant API as every kind of actor, with its own scope's objects and with another organisation's, and fails on a route that has no row; fuzzing of the resolver's paths, seeded, on every push (it found F-034); the portal's, the data entry API's and the resolver's validators compared on the same values, on every push (it found F-035 to F-038); a second pass that attacked every finding again by a path its own test does not take (it found F-039 to F-042) |
+| Continuous integration | every push runs the development tests in six jobs (portal, resolver and data entry API with GS1's conformance suite, the portal in a real browser, the home page and proxy on the real nginx, the installer and deployment, and the portal on a real MongoDB); a second workflow looks for known vulnerabilities in lock files and images and attaches an SBOM to each release. The suite holds 7,967 checks in 92 programs ([test-inventory.md](test-inventory.md)) |
 | Staging | each delivery comes with a test plan of steps and expected results that the operator runs on a staging installation |
 
 **What it is not.** It is a review by the maintainers with an AI reviewer, not an independent penetration test; a
@@ -85,6 +85,10 @@ branch; the ADR says what was decided and why, and the [changelog](extensions/CH
 | F-036 | A key's value checked whole by the resolver, a slash at its end included | Resolver | Low | [0071](adr/0071-adversarial-verification.md) | `0b009c4` | unreleased |
 | F-037 | Values outside GS1's character sets refused by the data entry API before its syntax check reads them | Data entry | Low | [0071](adr/0071-adversarial-verification.md) | `0b009c4` | unreleased |
 | F-038 | A QR code's data attributes outside GS1's character sets refused before the code is built | Portal | Low | [0071](adr/0071-adversarial-verification.md) | `0b009c4` | unreleased |
+| F-039 | Safety-critical link types recognised in any case by the strict mode and the browser's choice (found by the second pass of phase 2) | Routing | Low | [0071](adr/0071-adversarial-verification.md) | `4722401` | unreleased |
+| F-040 | A GS1 DataMatrix built from the data attributes' own values | Portal | Low | [0071](adr/0071-adversarial-verification.md) | `4722401` | unreleased |
+| F-041 | Invisible characters refused in target addresses, by the portal and the data entry API | Data entry | Low | [0071](adr/0071-adversarial-verification.md) | `4722401` | unreleased |
+| F-042 | Link types of printable ASCII only in the data entry API | Data entry | Low | [0071](adr/0071-adversarial-verification.md) | `4722401` | unreleased |
 | U-001 | Template values can no longer change a redirect's target | Official resolver | Medium | — | `8c06f72` | 3.2.0 |
 | U-002 | Compressed links decompressed within limits that are settings, by toolkit processes kept between requests | Official resolver | Medium | [0047](adr/0047-toolkit-processes.md) | `642839d`, `a416d35`, `ad2b350` | 3.2.0; processes kept and settings: 3.3.0 |
 | U-003 | Targets sent to the data entry API follow the portal's rule; targets stored before reported to the operator | Official data entry API | Medium | [0048](adr/0048-data-entry-target-rule.md), [0056](adr/0056-records-outside-the-rules.md) | `af12fac` | 3.2.0; report: 3.3.0 |
