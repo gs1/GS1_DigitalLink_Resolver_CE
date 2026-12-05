@@ -226,6 +226,24 @@ found = read(r.data)
 check("portal: a GS1 DataMatrix of the record with its batch and a data attribute, whatever the HRI",
       r.status_code == 200 and ("Data Matrix", "]d2", f"(01){GTIN}(17)261231(10)L1") in found
       or ("Data Matrix", "]d2", f"(01){GTIN}(10)L1(17)261231") in found, (r.status_code, found))
+
+
+def raw(png: bytes) -> list:
+    """The data of every Data Matrix in a PNG as the scanner sends it (FNC1 between fields as a group separator)."""
+    image = Image.open(io.BytesIO(png)).convert("L")
+    return [bytes(r.bytes) for r in zxingcpp.read_barcodes(image) if str(r.format) == "Data Matrix"]
+
+
+# A "(" in a data attribute is data (GS1's set 82 has it): with parentheses as the AI delimiters, 99 = "x(17)261231"
+# became AI 99 "x" and an expiry date in the symbol, while the QR code carried one value (finding F-040)
+for attr, extra, expected in (("99:x(17)261231", "", b"0109506000134352" + b"99x(17)261231"),
+                              ("99:a(10)ZZ", "&qualifiers=/10/L1", b"010950600013435210L1\x1d99a(10)ZZ")):
+    found = raw(get(f"key=01&value={GTIN}{extra}&attr={attr}&symbol=gs1dm&format=png").data)
+    check(f"…an attribute {attr} holding '(AI)': one value in the GS1 DataMatrix, as in the QR code",
+          found == [expected], found)
+qr = read(get(f"key=01&value={GTIN}&attr=99:x(17)261231&format=png").data)
+check("…and the QR code of the same attributes carries the same single value", any(
+    f[2] == f"https://id.example.org/01/{GTIN}?99=x%2817%29261231" for f in qr), qr)
 check("…its headers: the symbol, its modules, the X-dimension", r.headers.get("X-Symbol") == "gs1dm"
       and re.fullmatch(r"\d+x\d+", r.headers.get("X-DM-Modules", "")) and r.headers.get("X-Dimension") == "0.495"
       and "X-QR-Version" not in r.headers, dict(r.headers))

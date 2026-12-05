@@ -122,6 +122,12 @@ REQUIRED_QUALIFIERS: dict[str, str] = {'415': '8020'}
 INFORMATIVE_QUALIFIERS: dict[str, set[str]] = {'01': {'22', '10'}, '8006': {'22', '10'}}
 
 
+# Control characters are never GS1 data (character sets 82, 39 and 64 are printable ASCII). A NUL cannot even be passed to
+# the toolkit's script as an argument (subprocess refuses it: the API answered 500, finding F-035), and a C library reads
+# a string only up to it; the others are refused here too, before the engine, with the same message.
+_CONTROL = re.compile(r'[\x00-\x1f\x7f]')
+
+
 def _qualifier_ais(qualifiers: Any, field: str) -> list[str]:
     """The AIs of a qualifier list ([{AI: value}, ...]); raises ValueError when the list is malformed."""
     if qualifiers is None:
@@ -135,6 +141,8 @@ def _qualifier_ais(qualifiers: Any, field: str) -> list[str]:
         (ai, value), = item.items()
         if not isinstance(ai, str) or not isinstance(value, str) or not value:
             raise ValueError(f'{field}: each entry needs an AI and a non-empty value')
+        if _CONTROL.search(value):
+            raise ValueError(f'{field}: the value of AI {ai[:8]} holds a control character')
         if ai in ais:
             raise ValueError(f'{field}: AI {ai} appears twice')
         ais.append(ai)
@@ -181,6 +189,8 @@ def registration_problem(entry: dict[str, Any]) -> str | None:
 # called through the toolkit's script with the element string as one argument (no shell). A value written as a
 # template, e.g. {lotnumber}, is left out of the check: records made by other tools use them.
 TOOLKIT = os.environ.get("DATA_ENTRY_TOOLKIT", "/app/gs1-digitallink-toolkit/callGS1encoder.js")
+# GS1's character sets 82 and 39 (GS1 General Specifications, 7.11): the values of every key and qualifier
+_GS1_CHARS = frozenset("!\"%&'()*+,-./0123456789:;<=>?ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz#")
 _TEMPLATE = re.compile(r'^\{[^{}]*\}$')
 _toolkit_missing_noted = False
 
@@ -201,6 +211,8 @@ def _engine_accepts(element_string: str) -> tuple[bool | None, str]:
     except subprocess.TimeoutExpired:
         logger.error("GS1 Barcode Syntax Engine: no answer for %s", element_string)
         return False, "the GS1 Barcode Syntax Engine did not answer"
+    except ValueError:      # a character no argument can hold (registration_problem refuses them first; F-035)
+        return False, "a value holds a character that cannot be checked"
     if run.returncode == 0:
         return True, ""
     text = (run.stdout or run.stderr or b"").decode("utf-8", errors="replace").strip().splitlines()
@@ -225,6 +237,12 @@ def value_problem(entry: dict[str, Any]) -> str | None:
                 pairs.append((ai, qualifier_value))
     # in a bracketed element string a "(" inside a value is written "\("
     element_string = ''.join(f'({ai}){v.replace("(", chr(92) + "(")}' for ai, v in pairs)
+    # The element string gives a meaning to characters outside GS1's sets: a value ending in "\" escapes the next AI's
+    # bracket, one ending in "|" is read without it, so the engine checked another reading than the value stored
+    # (finding F-037). Every key and qualifier is of set 82 or set 39; anything else is refused before the engine.
+    for ai, v in pairs:
+        if not _GS1_CHARS.issuperset(v):
+            return f"{element_string} is not valid GS1 data: AI ({ai}): a character outside GS1's character sets 82 and 39"
     accepted, message = _engine_accepts(element_string)
     if accepted is False:
         return f'{element_string} is not valid GS1 data: {message}'

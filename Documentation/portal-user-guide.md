@@ -1,6 +1,6 @@
 # Link management portal — user guide
 
-This guide explains how to use the link management portal of the GS1 Digital Link Resolver Suite,
+This guide explains how to use the link management portal of the GS1 Digital Link Resolver Suite CE,
 task by task. It is written for the people who register products, places, documents and
 other identified items, and for the administrators who manage their accounts. No technical knowledge is
 needed. The portal is available in Brazilian Portuguese and British English; the screenshots show the
@@ -605,7 +605,9 @@ price, … — to the QR code being drawn, for example
 4. **+ Add attribute** adds another; the arrows change the order; **×** removes one.
 
 The GS1 Barcode Syntax Engine checks every attribute and the combination (some attributes require
-others, some cannot appear together) and the portal explains any refusal. A qualifier of the record
+others, some cannot appear together) and the portal explains any refusal. A value may hold only the
+characters of GS1's sets (letters without accents, digits and a few symbols); any other is refused and
+marked. A qualifier of the record
 (batch, serial, variant) is never an attribute: open or create the record with that qualifier instead.
 
 > **Attributes are not saved.** They go only into the QR code drawn now and its downloads, and are
@@ -1041,7 +1043,8 @@ or registered with its value typed differently — can receive the product's *no
 on, the batch or serial number must hold its own link of that type (a serial within a batch may use the batch's);
 otherwise the resolver answers that the information is not available for that batch (404) and, in a browser, shows
 the product's links under a notice that they may not apply to it. Other link types, a plain scan without a link type
-and the item's page are not affected. The table on the tab shows four requests with the mode off and on. Tick
+and the item's page are not affected; an app that writes the link type in other letters
+(`gs1:recallstatus`) is treated the same. The table on the tab shows four requests with the mode off and on. Tick
 **Switch on the strict mode for this organisation**, confirm, and **Save**; the resolver applies the change within a
 minute, and the audit trail records it (*Strict mode changed*). Before switching it on, register a record (or at least
 these links) for every batch that should answer; *Requests* then shows the requests kept back as *Withheld by the
@@ -1072,7 +1075,7 @@ organisation's spikes. Alerts are listed from this version on (kept 400 days); e
 ### About
 
 **About** in the user menu (also a link at the foot of the sign-in page and of the resolver's home page) opens a page
-anyone can read, signed in or not: what the software is (the *GS1 Digital Link Resolver Suite*) and who operates this installation, the **version** running
+anyone can read, signed in or not: what the software is (the *GS1 Digital Link Resolver Suite CE*) and who operates this installation, the **version** running
 (its commit, linked to the code, and the date), where the source code is and its licence (Apache 2.0), the manuals
 for exactly that version, where the software comes from (the official GS1 Digital Link Resolver CE), every component
 and data source it is made of with its licence, and the trademark notice. *Version unknown* means the installation
@@ -1200,7 +1203,7 @@ minute. During support access the list is read only.
 ![Appearance](images/guide/appearance.png)
 
 **Appearance** (user menu, server administrators) gives the whole installation its operator's look
-([ADR 0019](adr/0019-appearance.md)): a **title** in place of *GS1 Digital Link Resolver Suite* (up to 60 characters; it
+([ADR 0019](adr/0019-appearance.md)): a **title** in place of *GS1 Digital Link Resolver Suite CE* (up to 60 characters; it
 also replaces the product's name in the browsers' tab titles), a **logo** (PNG, JPEG or WebP, up to 200 KB; SVG is not
 accepted), an **icon for the browsers' tabs** (the favicon, also in bookmarks: a square image, preferably 32 × 32 or
 64 × 64 pixels, in the same formats) and three colours: the **main colour** of the header's title, the coloured band under it, the headings and

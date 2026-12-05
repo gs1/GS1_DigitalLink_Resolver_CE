@@ -22,6 +22,17 @@ PRIVATE_TOP_NAMES = frozenset(("localhost", "local", "localdomain", "internal", 
 # "ends in a number").
 _NUMERIC_LABEL = re.compile(r"(?:0x[0-9a-f]*|[0-9]+)")
 _HOST_LABEL = re.compile(r"[a-z0-9_-]+")
+# portal/gs1.py's DEFAULT_IGNORABLE: Unicode's default-ignorable code points, which IDNA drops from a host name, so that
+# 127.0.0.1 followed by U+FE00 reached 127.0.0.1 (finding F-041).
+DEFAULT_IGNORABLE = ((0x00AD, 0x00AD), (0x034F, 0x034F), (0x061C, 0x061C), (0x115F, 0x1160), (0x17B4, 0x17B5),
+                     (0x180B, 0x180F), (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x206F), (0x3164, 0x3164),
+                     (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF), (0xFFA0, 0xFFA0), (0xFFF0, 0xFFF8), (0x1BCA0, 0x1BCA3),
+                     (0x1D173, 0x1D17A), (0xE0000, 0xE0FFF))
+
+
+def _invisible(character: str) -> bool:
+    code = ord(character)
+    return any(low <= code <= high for low, high in DEFAULT_IGNORABLE)
 
 # What the API answers for each problem; the codes are the portal's message codes without "link.".
 REASONS = {
@@ -86,7 +97,7 @@ def target_problem(href) -> str | None:
     around it is refused here rather than changed."""
     if not isinstance(href, str) or not href.strip():
         return "urlRequired"
-    if any(c.isspace() or c == "\\" or unicodedata.category(c) in ("Cc", "Cf") for c in href):
+    if any(c.isspace() or c == "\\" or unicodedata.category(c) in ("Cc", "Cf") or _invisible(c) for c in href):
         return "urlChars"
     parsed = urlparse(href)
     if parsed.scheme != "https" or not parsed.netloc:

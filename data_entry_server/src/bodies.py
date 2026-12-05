@@ -52,11 +52,16 @@ def _required(body: dict, field: str, kind: str, path: list) -> None:
 
 
 def _link_type(value: Any, path: list) -> None:
-    """A link type with its prefix, as the API stores it under https://gs1.org/voc/<name>: "gs1:pip"."""
+    """A link type with its prefix, as the API stores it under https://gs1.org/voc/<name>: "gs1:pip". Printable ASCII
+    without spaces, as the vocabulary's terms are: the name becomes a field name of the stored document, and a NUL in
+    it made the database refuse the document, answered 500 (finding F-042, Documentation/adr/0071-adversarial-
+    verification.md section 6)."""
     _kind(value, TEXT, path)
     prefix, _, name = value.partition(":")
     if not prefix or not name:
         raise Problem(f"{_name(path)} must be a link type with its prefix, such as gs1:pip")
+    if not all("!" <= c <= "~" for c in value):
+        raise Problem(f"{_name(path)} must be a link type of printable ASCII characters without spaces, such as gs1:pip")
 
 
 def _context(link: dict, path: list) -> None:

@@ -1,6 +1,6 @@
 # Security policy
 
-The GS1 Digital Link Resolver Suite answers the scans of printed codes, some of them on medicines and medical devices,
+The GS1 Digital Link Resolver Suite CE answers the scans of printed codes, some of them on medicines and medical devices,
 so a weakness can lead a person to wrong or missing information. Please report one privately, as below, and give us the
 time to correct it before it is made public.
 

@@ -195,7 +195,7 @@ for language, cookie, expected in cases:
     r = get(G + "?linkType=gs1:recallStatus", "text/html", language, cookie)
     html = r.get_data(as_text=True)
     check(f"HTML 404 lang={language} cookie={cookie}", r.status_code == 404 and f'<html lang="{expected}"' in html
-          and "GS1 Digital Link Resolver Suite" in html and 'id="lang"' in html, r.status_code)
+          and "GS1 Digital Link Resolver Suite CE" in html and 'id="lang"' in html, r.status_code)
 r = get(G + "?linkType=linkset", "text/html")
 check("HTML linkset page", r.status_code == 200 and r.content_type.startswith("text/html"))
 html = r.get_data(as_text=True)
@@ -686,6 +686,13 @@ r = get("/8004/0950600013A%2FB")
 check("…the value A/B (a %2F) does not read the record of A_B (the official code turned every '/' into '_')",
       r.status_code != 307 and "brand.example/a_b" not in r.headers.get("Location", ""),
       f"{r.status_code} {r.headers.get('Location')}")
+answers = [get(p, accept="application/json") for p in (G + "%2F", G + "%2F%2F", "/8013/9506000ABR7%2F", "/8013/9506000ABR7",
+                                                        "/401/9506000ABC-1%2F")]
+check("a key's value ending in %2F is checked whole by the syntax engine: a GTIN or a GMN that the slash makes invalid "
+      "→ 400, not an unknown key; a GINC whose set allows the '/' → syntax accepted (finding F-036)",
+      [r.status_code for r in answers] == [400, 400, 400, 404, 404]
+      and "401_9506000ABC-1/" in answers[4].get_data(as_text=True),
+      [(r.status_code, r.get_data(as_text=True)[:80]) for r in answers])
 check("web_db: an anchor's id keeps the value's '_' and turns only the slash after the AI",
       [real_web_db._reformat_id(a) for a in ("/01/09506000134352", "01/09506000134352", "8004_A_B", "/8004/A_B",
                                              "8004_A/B", "/8004/A/B")]
@@ -851,7 +858,8 @@ if saved is not None:
     os.environ[db_budget.SETTING] = saved
 check("…the budget wraps the whole application, the domains' middleware included",
       isinstance(client.application.wsgi_app, db_budget.Budget)
-      and type(client.application.wsgi_app.app).__name__ == "Middleware", type(client.application.wsgi_app))
+      and type(client.application.wsgi_app.app).__name__ == "CollapsedSlashes"      # repeated slashes (F-034)
+      and type(client.application.wsgi_app.app.app).__name__ == "Middleware", type(client.application.wsgi_app))
 
 OUTAGE = r"""
 import json, logging, os, sys, time

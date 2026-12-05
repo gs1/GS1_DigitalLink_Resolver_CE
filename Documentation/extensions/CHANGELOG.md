@@ -1,5 +1,117 @@
 # Changelog
 
+## 3.5.0 — 5 December 2026
+
+Phase 2 of the security assessment, the adversarial verification ([ADR 0071](../adr/0071-adversarial-verification.md),
+sessions 84 to 86): an authorisation matrix, fuzzing of the resolver's paths and a comparison of the portal's, the data
+entry API's and the resolver's validators now run on every push, and a second pass attacked every earlier finding
+again by another path. They found nine more findings, F-034 to F-042, all fixed here and listed in the
+[assessment record](../security-assessment.md); and the project is now called *GS1 Digital Link Resolver Suite CE*.
+A minor release of v3: the same architecture and services, an installation of 3.4.0 upgraded in place, no stored data
+to migrate and nothing to add to `.env`. It is minor rather than a patch because it changes the name shown by default
+and refuses values that were accepted before.
+
+To update an installation: `git pull`; `docker compose up -d --build` (the portal's, the resolver's and the data entry
+API's images change). *Records outside the rules* may then list a target stored with an invisible character; correct
+it. **Integrators** of the data entry API: a value with a character outside GS1's character sets or a control
+character, a link type that is not printable ASCII, or a target with an invisible character is refused with 400;
+nothing valid changes. **Apps**: a scan of an address with a doubled slash is answered as the address with single
+slashes, and a safety-critical link type written in another case follows the organisation's strict mode.
+
+### The second pass over every finding; four more fixed (session 86)
+- **Fixed: the strict mode and the browser's choice depended on how a link type was spelt** (finding F-039, found by
+  the second pass; [ADR 0071](../adr/0071-adversarial-verification.md) §6; code `4722401`): the resolver finds a link
+  type without regard to case, but its safety controls compared the five safety-critical types exactly, so
+  `linkType=gs1:recallstatus` for a batch without a record of its own was answered by the product's recall status
+  although the organisation had switched the strict mode on, and a browser asking `gs1:EPIL` in a language no leaflet
+  serves was redirected instead of offered the choice. The types are now recognised in any case.
+- **Fixed: a parenthesis in a data attribute changed the label's GS1 DataMatrix** (finding F-040): the symbol was
+  built with parentheses around the AIs, so an attribute such as `99` = `x(17)261231` — one value for the QR code and
+  the syntax engine — carried an expiry date in the GS1 DataMatrix, and `(10)` a second batch. The symbol is now built
+  from the attributes themselves, a parenthesis inside a value kept as data.
+- **Fixed: an invisible character could hide an address in a target** (finding F-041): characters that show nothing
+  and that browsers drop from a host name (variation selectors, joiners, a soft hyphen) let a target such as
+  `https://127.0.0.1` followed by one of them pass the rule that refuses IP addresses and private names, in the portal
+  and in the data entry API, while a browser — and the resolver's redirect — went to `127.0.0.1`. Such characters are
+  refused anywhere in a target (`link.urlChars`), and in a forwarding destination; *Records outside the rules* reports
+  any target stored with one.
+- **Fixed: a NUL in a link type answered an error 500** (finding F-042): the data entry API now refuses a link type
+  that is not printable ASCII without spaces (400, naming it). The portal never sent one.
+- **Added: the second pass of the security assessment's phase 2** (backlog item 10.2): every earlier finding, F-001 to
+  F-038 and U-001 to U-006, was attacked again by a path its own test does not cover; thirty-eight held, six gave the
+  four findings above.
+- **Operators:** `git pull`, then `docker compose up -d --build` (the portal's, the resolver's and the data entry API's
+  images change); nothing to add to `.env`, no stored data changes; *Records outside the rules* may list a target
+  stored with an invisible character. **Integrators** of the data entry API: a link type with a character outside
+  printable ASCII, or a target with an invisible character, is refused with 400; nothing valid changes. **Apps**: a
+  safety-critical link type in another case now follows the organisation's strict mode.
+
+### The three validators compared; four values that were read wrongly (session 85)
+- **Fixed: a QR code's data attributes could differ from the lines printed with them** (finding F-038, found by the
+  comparison below; [ADR 0071](../adr/0071-adversarial-verification.md) §6; code `0b009c4`): an attribute whose value ended
+  in `\` or `|`, followed by another attribute, was read by the GS1 Barcode Syntax Engine as something else — `99`
+  ending in `\` swallowed the expiry date `17` that followed, so the code carried no expiry while the label's
+  human-readable lines showed it — and a character that is not ASCII (`é`, `€`) answered an error 500. Such a value is
+  now refused with the engine's own message, the character marked, as any character outside GS1's sets.
+- **Fixed: a key ending in an encoded slash was answered as unknown instead of invalid** (finding F-036): the resolver
+  checked `/01/<GTIN>%2F` without its last slash and then looked it up with it, so an invalid code went to the
+  forwarding rules and the resolver of last resort instead of being answered 400. The whole value is checked now.
+- **Fixed: the data entry API stored values its check had read otherwise** (findings F-035 and F-037): a value ending
+  in `\` or `|` was checked as another element string and stored as sent, so no request could ever resolve it; a value
+  holding a NUL character answered an error 500. Values with characters outside GS1's character sets 82 and 39, or
+  with control characters, are refused (400, naming the AI) before the engine is asked. The portal never sent them.
+- **Added: the portal's, the data entry API's and the resolver's validators compared, on every push** (backlog item
+  10.2, phase 2 of the security assessment): a development test gives the same generated values — keys of the sixteen
+  kinds, valid or bent, qualifiers allowed or not, values in and outside GS1's sets — to the three, and fails when
+  what the portal accepts is not stored and resolved, when what the data entry API stores is not resolved, when the
+  resolver and the syntax engine disagree, or when the validators differ in a way not listed in the test with its
+  reason.
+- **Operators:** `git pull`, then `docker compose up -d --build` (the portal's, the resolver's and the data entry API's
+  images change); nothing to add to `.env`, no stored data changes. **Integrators** of the data entry API: a value with
+  a character outside GS1's sets is refused with 400 before the syntax engine; nothing valid changes.
+
+### Repeated slashes in a scanned address; the fuzzing of the resolver's paths (session 84)
+- **Fixed: an address with a doubled slash led nowhere** (finding F-034, found by the fuzzing below;
+  [ADR 0071](../adr/0071-adversarial-verification.md) §6; code `6a94ce3`): a scan of `https://<your resolver>//01/<GTIN>`,
+  `/01//<GTIN>` or `/01/<GTIN>//` — a slash doubled by a label generator or a typing mistake — was answered with a
+  redirect to the resolver's internal service name (`http://resolver-web/api/…`), which no phone can reach, and a `%2F`
+  inside a batch number was lost on the way. Repeated slashes are now read as one, as they already were among the
+  qualifiers: the scan is answered as the address with single slashes, on an organisation's own domain too.
+- **Added: fuzzing of the resolver's paths, on every push** (backlog item 10.2, phase 2 of the security assessment): a
+  development test sends thousands of requests built from the grammar of GS1 Digital Link and then bent — keys and
+  qualifiers in every order, values encoded in every way, too long, empty or outside GS1's character sets, compressed
+  and EPC forms, odd query strings and headers — to the resolver with the real GS1 Barcode Syntax Engine, as the
+  installation's proxy passes them on. It fails on an error 500, a redirect to anything but a target registered for the
+  key asked for, an answer from another level than the one that applies, another key's data, a host name the
+  installation does not know or its internal one, two different answers to the same request, or a request that takes
+  too long. `FUZZ_SEED` and `FUZZ_CASES` choose a longer run.
+- **Operators:** `git pull`, then `docker compose up -d --build` (the resolver's image changes); nothing to add to
+  `.env`, no stored data changes.
+
+### The authorisation matrix (session 84)
+- **Added: who may call each route, checked on every push** ([ADR 0071](../adr/0071-adversarial-verification.md),
+  backlog item 10.2, phase 2 of the security assessment; code `4cebd20`): a development test calls every route of the
+  portal and of the organisations' API as every kind of user and API key — readers, editors and administrators of two
+  organisations and of the operator, a user limited to one prefix, an account with a temporary password, a disabled
+  account, a server administrator with and without support access, API keys of each scope with and without prefixes,
+  and nobody — with their own objects and with another organisation's records, users, keys, domains, brands, single
+  sign-on, link checks, imports, sessions and audit receipts. It fails when a route lets in someone it should refuse,
+  answers with anything of another organisation or changes it, and when a new route has no row saying who may call
+  it. It found nothing to fix.
+- **Operators, integrators and translators:** nothing changes.
+
+### The name GS1 Digital Link Resolver Suite CE (session 83)
+- **Changed, deliberately: the project is called GS1 Digital Link Resolver Suite CE**
+  ([ADR 0070](../adr/0070-name-suite-ce.md), backlog item 13.1; code `98ab67e`): *CE* for *Community Edition*, as in
+  the official GS1 Digital Link Resolver CE's name — the suite is free, open source and maintained by its community,
+  not by GS1. The pages' default title (the portal, the home page, the resolver's pages and the item's page), the
+  default privacy notice, the About page, the scripts' messages and the documents carry the new name; the user guide's
+  images are regenerated. The resolver's description file and the official services' API descriptions keep the
+  official name, as before.
+- **Operators:** nothing to do. An appearance saved with the title left empty shows the new name; a title of your own
+  is kept as it is.
+- **Translators:** nothing to translate: the name is not translated.
+
 ## 3.4.0 — 4 December 2026
 
 The end of the assessment's residuals: the three entries below (session 82). Of what the fixes of 3.3.0 had left, two

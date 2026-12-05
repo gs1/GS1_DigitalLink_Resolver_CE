@@ -78,7 +78,7 @@ class ItemPageLogo(Resource):
 def _page_linkset(identifiers: str, qualifier_path: str | None) -> list[dict] | None:
     """The linkset of a record, as its page lists it (None when there is none); RecordsUnavailable when the records'
     database could not be read (finding F-031)."""
-    ai, value = identifiers.strip('/').split('/', 1)
+    ai, value = identifiers.lstrip('/').split('/', 1)
     data, _ = web_logic.read_document(identifiers, f'{ai}_{value}', qualifier_path, None, [], None, None, True)
     if data.get('response_status') == 503:
         raise web_logic.RecordsUnavailable(identifiers)

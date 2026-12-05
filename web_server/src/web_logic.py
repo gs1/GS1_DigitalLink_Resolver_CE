@@ -281,8 +281,9 @@ def _substituted(node: Any, replacements: list[tuple[str, str]], key: str | None
 
 
 def _encoded_identifier(identifier: str) -> str:
-    """'/AI/value' with the value percent-encoded."""
-    ai, _, value = identifier.strip('/').partition('/')
+    """'/AI/value' with the value percent-encoded. Only the leading slash goes: a '/' at the end of the value is part of
+    it (a %2F in the request), and the syntax check must see the value the record is looked up with (finding F-036)."""
+    ai, _, value = identifier.lstrip('/').partition('/')
     return f'/{ai}/{_encode(value)}'
 
 
@@ -815,8 +816,9 @@ def _handle_link_type(linktype: str | None, default_linktype: str, linkset: list
         if result.get('_fallback') and offer_choice and result['response_status'] == 307:
             answered = normalise_linktype(linktype) if linktype else normalise_linktype(default_linktype)
             item = with_default_multi(linkset[0], default_linktype)
-            key = _find_linktype_key(item, answered or '') if answered in resolution.SAFETY_CRITICAL else None
-            if key is None and answered in resolution.SAFETY_CRITICAL and linktype is None:
+            safety = resolution.safety_term(answered)        # in any case, as the link is found (finding F-039)
+            key = _find_linktype_key(item, safety) if safety else None
+            if key is None and safety and linktype is None:
                 key = _find_linktype_key(item, 'defaultLinkMulti') or _find_linktype_key(item, 'defaultLink')
             if key:
                 links = item[key] if isinstance(item[key], list) else [item[key]]

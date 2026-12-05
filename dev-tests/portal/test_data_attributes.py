@@ -12,6 +12,7 @@ import os
 import sys
 import tempfile
 import threading
+import urllib.parse
 
 import cv2
 import numpy as np
@@ -155,6 +156,21 @@ for attrs, expected in [
     check(f"decimal value {attrs} → {expected}", isinstance(result, tuple) and isinstance(result[0], str)
           and result[0].endswith(expected), result)
 check("HRI of a converted attribute", E.digital_link(STEM, GTIN, [], [("310n", "123,45")])[1] == ["(3102)012345"])
+# A value ending in "\" or "|" changed the element string the engine read: 99 = x\ then 17 gave a code without the
+# expiry date, while the lines printed with it showed (17)261231 (finding F-038)
+results = [outcome(lambda: E.digital_link(STEM, GTIN, [], attrs)) for attrs in
+           ([("99", "x\\"), ("17", "261231")], [("99", "x|"), ("17", "261231")], [("98", "S1\\"), ("17", "261231")],
+            [("17", "261231"), ("99", "é")])]
+check("an attribute with a character outside GS1's sets (a '\\' or '|' before another attribute) refused with the "
+      "engine's own message, naming its AI; no code whose data differ from its printed lines",
+      [r[0] for r in results] == ["attr.invalid"] * 4
+      and [r[1]["message"]["params"]["p1"] for r in results] == ["99", "99", "98", "99"]
+      and all(r[1]["message"]["params"]["p2"]["code"] == "engine.lint.INVALID_CSET82_CHARACTER" for r in results),
+      results)
+uri, lines = E.digital_link(STEM, GTIN, [], [("99", "A(B)\"%&'*+,-./:;<=>?_z"), ("17", "261231")])
+check("…every character of set 82 still accepted, the code carrying what is printed",
+      uri == STEM + GTIN + "?17=261231&99=" + urllib.parse.quote("A(B)\"%&'*+,-./:;<=>?_z", safe="")
+      and lines == ["(99)A(B)\"%&'*+,-./:;<=>?_z", "(17)261231"], (uri, lines))
 offered = {a["ai"] for a in E.describe()["ais"]}
 check("offered list: families instead of their members", {"310n", "392n", "393n", "17"} <= offered
       and not {"3100", "3103", "3922"} & offered and len(offered) < 250, len(offered))
@@ -218,6 +234,12 @@ check("digital-link: qualifier as attribute refused", r.status_code == 422 and r
 r = other.post("/portal/api/digital-link", json={**body, "attributes": [{"ai": "17", "value": "261231"}]})
 check("digital-link: GS1 Company Prefix of the user checked", r.status_code == 403, r.status_code)
 check("digital-link: sign-in required", portal.app.test_client().post("/portal/api/digital-link", json=body).status_code == 401)
+answers = [root.post("/portal/api/digital-link", json={**body, "attributes": attrs}) for attrs in
+           ([{"ai": "99", "value": "é"}], [{"ai": "99", "value": "x\\"}, {"ai": "17", "value": "261231"}])]
+check("digital-link: an attribute that is not ASCII, or ends in '\\' before another → 422 attr.invalid, never 500 nor a "
+      "code without the expiry (finding F-038)", [r.status_code for r in answers] == [422, 422]
+      and all(r.get_json()["code"] == "attr.invalid" for r in answers), [(r.status_code, r.get_data(as_text=True)[:120])
+                                                                         for r in answers])
 
 query = "key=01&value=09506000134352&qualifiers=/10/L1"
 png = root.get(f"/portal/api/qrcode?{query}&attr=17:261231&attr=3103:000500&format=png")

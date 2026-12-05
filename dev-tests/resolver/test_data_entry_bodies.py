@@ -162,6 +162,12 @@ NAMED = [
     ("post", "/api/new", replaced(ENTRY, ("links", 0, "linktype"), "pip"),
      "links[0].linktype must be a link type with its prefix, such as gs1:pip"),
     ("post", "/api/new", replaced(ENTRY, ("links", 0, "linktype"), None), "links[0].linktype must be a text"),
+    ("post", "/api/new", replaced(ENTRY, ("links", 0, "linktype"), "gs1:pip\x00"),       # a NUL answered 500 (F-042)
+     "links[0].linktype must be a link type of printable ASCII characters without spaces, such as gs1:pip"),
+    ("post", "/api/new", replaced(V2, ("responses", 0, "linkType"), "gs1:p ip"),
+     "responses[0].linkType must be a link type of printable ASCII characters without spaces, such as gs1:pip"),
+    ("put", "/api" + KEY, replaced(PUT_BODY, ("removeLinks", 0, "linktype"), "gs1:\u00e9pil"),
+     "removeLinks[0].linktype must be a link type of printable ASCII characters without spaces, such as gs1:pip"),
     ("post", "/api/new", replaced(ENTRY, ("links", 0, "title"), 3), "links[0].title must be a text"),
     ("post", "/api/new", replaced(ENTRY, ("links", 0, "context"), [1]), "links[0].context must be a list of texts"),
     ("post", "/api/new", replaced(ENTRY, ("links", 0, "fwqs"), "no"), "links[0].fwqs must be true or false"),

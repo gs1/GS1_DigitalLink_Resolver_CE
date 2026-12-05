@@ -70,7 +70,7 @@ with sync_playwright() as p:
     link.click(); visitor.wait_for_timeout(900)
     check("…which opens without signing in, in the reader's language",
           visitor.url == BASE + "about" and visitor.inner_text("h1").strip().startswith("Sobre")
-          and "GS1 Digital Link Resolver Suite" in visitor.inner_text("h1"), visitor.inner_text("h1"))
+          and "GS1 Digital Link Resolver Suite CE" in visitor.inner_text("h1"), visitor.inner_text("h1"))
     check("…operated by the operator", visitor.inner_text("#about-operator").strip() == "Operado por Example Operator")
     commit = visitor.locator("#about-version a")
     check("…the version, with the commit linked to the repository",

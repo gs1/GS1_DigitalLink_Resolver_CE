@@ -1,6 +1,6 @@
 """
 The installation's appearance (Documentation/adr/0019-appearance.md): the title in place of "GS1 Digital Link
-Resolver Suite" (ADR 0024), the logo, the icon of the browsers' tabs (favicon) and three colours, set by server
+Resolver Suite CE" (ADR 0024, ADR 0070), the logo, the icon of the browsers' tabs (favicon) and three colours, set by server
 administrators and shown on every page of the installation — the portal, the home page, the resolver's pages. One
 setting, "appearance", in the portal's database (the resolver reads it too, web_server/src/web_pages.py):
 
@@ -17,10 +17,10 @@ import store
 from users import UserError
 
 SETTING = "appearance"
-ORIGINAL = {"title": "GS1 Digital Link Resolver Suite", "colour": "#002C6C", "action": "#CE3D0D", "accent": "#F26334"}
+ORIGINAL = {"title": "GS1 Digital Link Resolver Suite CE", "colour": "#002C6C", "action": "#CE3D0D", "accent": "#F26334"}
 # Former default titles: save() stored the default when the operator left the title empty, so a stored former default
 # is read as the default of today (ADR 0024 §2.1), not as the operator's choice. web_server/src/web_pages.py has the same.
-FORMER_TITLES = ("GS1 Resolver Community Edition",)
+FORMER_TITLES = ("GS1 Resolver Community Edition", "GS1 Digital Link Resolver Suite")
 COLOURS = ("colour", "action", "accent")
 IMAGES = ("logo", "icon")      # the header's logo and the tabs' icon (favicon), both checked as the brands' logos
 COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")

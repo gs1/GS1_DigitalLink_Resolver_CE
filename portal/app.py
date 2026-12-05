@@ -4414,8 +4414,10 @@ def label_response(anchor: str, args) -> Response:
         linear=linear_symbol,
         linear_size=linear_size,
         symbol=label_choice(args.get("symbol"), label.SYMBOLS, "qr", "label.symbolInvalid"),
-        # the GS1 DataMatrix's element string: every element of the record and the data attributes, whatever the HRI
+        # the GS1 DataMatrix's element string: every element of the record and the data attributes, whatever the HRI;
+        # the symbol is built from the pairs themselves (a "(" inside a value stays data: finding F-040)
         element_string="".join(lines),
+        elements=tuple((line[1:line.index(")")], line[line.index(")") + 1:]) for line in lines),
         environment=label_choice(args.get("env"), label.ENVIRONMENTS, label.environments_for(key_ai)[0],
                                  "label.environmentInvalid"),
         hri_text=label_choice(args.get("hritext"), ("outline", "text"), "outline", "label.hriTextInvalid") == "text",

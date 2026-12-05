@@ -100,7 +100,7 @@ def resolver():
     return web_pages.appearance()
 
 
-ORIGINAL = {"title": "GS1 Digital Link Resolver Suite", "colour": "#002C6C", "action": "#CE3D0D", "accent": "#F26334"}
+ORIGINAL = {"title": "GS1 Digital Link Resolver Suite CE", "colour": "#002C6C", "action": "#CE3D0D", "accent": "#F26334"}
 
 # ================================================================== the original
 data = anyone.get("/portal/api/appearance").get_json()
@@ -307,6 +307,18 @@ check("…saving the colours alone stores the new name, not the former one", r.s
 store.set_setting("appearance", {"title": "GS1 Resolver Community Edition (Acme)"})
 check("…a title that only contains it is the operator's", anyone.get("/portal/api/appearance").get_json()["title"]
       == "GS1 Resolver Community Edition (Acme)" and resolver()[0] == "GS1 Resolver Community Edition (Acme)")
+# The name before ADR 0070, stored the same way, is a former default too; "CE" is in the name of today.
+check("the name of today ends in CE", ORIGINAL["title"] == "GS1 Digital Link Resolver Suite CE")
+store.set_setting("appearance", {"title": "GS1 Digital Link Resolver Suite", "colour": "#1A3D2B"})
+found = anyone.get("/portal/api/appearance").get_json()
+text = anyone.get("/portal/login").get_data(as_text=True)
+check("the former default 'GS1 Digital Link Resolver Suite' stored: the new name, the colours kept",
+      found["title"] == ORIGINAL["title"] and found["colour"] == "#1A3D2B"
+      and f"<title>{ORIGINAL['title']}</title>" in text, found)
+check("…the resolver's pages too", resolver()[0] == ORIGINAL["title"])
+store.set_setting("appearance", {"title": "GS1 Digital Link Resolver Suite (Acme)"})
+check("…a title that only contains it is the operator's", anyone.get("/portal/api/appearance").get_json()["title"]
+      == "GS1 Digital Link Resolver Suite (Acme)" and resolver()[0] == "GS1 Digital Link Resolver Suite (Acme)")
 store.col("settings").delete_one({"_id": "appearance"})
 
 # ================================================================== the resolver's reader

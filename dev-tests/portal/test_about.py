@@ -192,7 +192,7 @@ check("the page /portal/about for anyone, with its own script, the footer's noti
       and 'data-i18n="footer.notice"' in html and '<a href="privacy"' in html, r.status_code)
 check("…its script without signing in", anyone.get("/portal/about.js").status_code == 200)
 check("…the software's own name in the heading, not replaced by an operator's title (no class product there)",
-      '<span class="about-name">GS1 Digital Link Resolver Suite</span>' in html)
+      '<span class="about-name">GS1 Digital Link Resolver Suite CE</span>' in html)
 script = read("portal", "static", "about.js")
 check("…the documents linked at the running commit, else the default branch",
       "/blob/${ref}/" in script and 'data.commit || "master"' in script and "LICENSE" in script
