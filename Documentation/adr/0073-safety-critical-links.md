@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (5 December 2026): §2 and §3 delivered first; §4 (approval) decided here, delivered next |
+| Status | **Accepted** (5 December 2026): §2 and §3 delivered (`e167f5a`); §4 (approval) designed here with its approved mock-ups (6 December), delivered next |
 | Backlog item | 10.3, controls for healthcare chosen by the owner; gap G-6, threat T-D2 and hazards H-3, H-4 of the [threat model](../threat-model.md) |
 | Decided by | the owner, 5 December 2026: (1) every creation, change or removal of a safety-critical link is told to the organisation's administrators, always, as an alert (one message per record saved; an import summarised in one message); (2) scheduled checks of the safety-critical links, chosen by each organisation: daily (the default), weekly or off, an alert after two failures in a row and a message when the link answers again; (3) approval by a second person, switched on by each organisation, off by default: the approver is another editor or administrator of the same organisation, an organisation with a single such person cannot switch it on, a pending change expires after 7 days, and it applies to every way a record changes (the editor, imports, the tenant API — which answers 202 with the pending change's id — and a version restored); (4) in that order: the messages and the checks first, the approval next, one ADR for both. Not taken: a daily digest of the changes (a recall changed by mistake must be seen at once); messages only when approval is off (the approval says *someone* agreed, the message says *what* changed); a fixed weekly check; approval for the portal only (a leaked API key would change a recall notice without anyone's agreement); 30 days for a pending change (a week keeps the queue short and the change current) |
 | Related | [ADR 0022](0022-answering-level.md) (the five safety-critical link types and the strict mode), [ADR 0008](0008-monitoring-and-alerts.md) (alerts), [ADR 0060](0060-link-check-budget.md) (the daily budget of link checks), [ADR 0068](0068-support-access-tells-organisations.md) (messages to an organisation's administrators) |
@@ -61,22 +61,52 @@ by a second person before a change takes effect.
 
 ## 4. Approval by a second person (the next delivery)
 
-Decided by the owner; its screens are shown as mock-ups before the code, and this section is completed with them.
+Decided by the owner (5 and 6 December 2026); the mock-ups of its screens — the *Approvals* screen, the editor after a
+save and on a record with a change waiting, the setting on the Organisation page's *Security* tab and an import's
+result — were approved on 6 December. Delivered in its own commit; this section is the design to follow.
 
-1. Switched on per organisation (off by default) by its administrators; refused while the organisation has fewer than
-   two enabled editors or administrators who sign in to the portal.
-2. With it on, a write that changes a safety-critical link (§2.1) does not reach the data entry API: it is kept as a
-   **pending change** (the whole record as the author saved it, the record's revision when it was read, the author,
-   the way it came), told to the organisation's other editors and administrators, and shown to them for approval.
-3. **Approval** by another editor or administrator of the same organisation (never the author, never a server
-   administrator in support access) writes it with the record's revision as precondition (ADR 0058): a record changed
-   since is refused and the pending change stays for its author to make again. **Rejection** discards it. Either is
-   journalled and told to the author.
-4. A pending change not approved within **7 days** expires and is discarded; its author is told.
-5. Every way a record changes is held the same way: the editor (*waiting for approval*), imports (each such record a
-   pending change; the import's report says so), the tenant API (**202** with the pending change's id and a URL to read
-   its state) and a version restored from the history.
-6. A change that does not touch a safety-critical link is written at once, as now.
+1. **The setting**: per organisation (`approvalRequired`, with `…Updated` and `…By`; the setting `safety.approval` for
+   the operator's codes), off by default, on the Organisation page's *Security* tab, by its administrators and the
+   server administrators, read only in support access, journalled (`approval-setting`). It cannot be switched on
+   (422 `approval.tooFew`) while the organisation has fewer than two enabled editors or administrators; the tab shows
+   how many can approve.
+2. **What is held**: with the setting on for the key's owner, a write that changes a safety-critical link (§2.1) is not
+   sent to the data entry API. The whole write — the record as its author saved it — is kept as a **pending change**
+   (collection `pending_changes`: id, `tenant`, `anchor`, `qualifiers`, `kind` `save` or `delete`, `doc`, the record's
+   `revision` when it was read (none for a new record), `author`, `via` — `editor`, `import`, `api:<key id>` —,
+   `changes` (§2.4's lines), `created`, `expiresAt` 7 days later). Nothing of the record changes until it is approved.
+   A write that changes no safety-critical link is written at once, as before.
+3. **One at a time** (the owner, 6 December): while a record has a pending change, another write that changes its
+   safety-critical links is refused (409 `approval.pendingExists`, naming the author and the date); writes that change
+   only its other links or its description are written at once, compared with the record as stored.
+4. **Told**: the organisation's other editors and administrators receive `approval-requested` (alerts): the record,
+   the author, the lines, the expiry, the link to the *Approvals* screen. The journal records `approval-requested`.
+5. **Approve**: another editor or administrator of the same organisation (for the operator's codes, another of the
+   operator's editors or a server administrator), never the author, never in support access. The pending change is
+   written by the normal path (`store_record()` / `remove_record()`, so every rule applies again) with its `revision`
+   as precondition (ADR 0058): the journal's record event is the approver's, with the pending change's id and its
+   author in its detail; `approval-approved` is journalled, the author receives `approval-approved`, and §2's message
+   tells the administrators of the change as it now takes effect. A record changed since it was read: the approval is
+   refused (409 `approval.recordChanged`), the pending change discarded, the author told (`approval-conflict`) to make
+   it again.
+6. **Reject** (another editor or administrator, with an optional reason) and **withdraw** (its author) discard it;
+   journalled (`approval-rejected`, `approval-withdrawn`); a rejection is told to the author (`approval-rejected`).
+7. **Expiry**: a housekeeping task discards the pending changes past `expiresAt` and tells their authors
+   (`approval-expired`); journalled. (A TTL index a day later removes any the task missed.)
+8. **The ways in**: the editor answers 202 `approval.pending` with the pending change's id and expiry (the page shows
+   *Sent for approval*); opening a record with a pending change shows it (author, date, lines) — `GET /record` carries
+   `pendingApproval`. An import's record becomes a pending change (result `pending`, counted in the import's summary;
+   §2's summary lists only what was written). The tenant API answers **202** with `{code, pending, expiresAt, url}`
+   and `GET /portal/api/v1/pending/<id>` (`records:read`) gives its state (`pending`, `approved`, `rejected`,
+   `withdrawn`, `expired`, `conflict`) for 30 days. A version restored from the history goes through the editor's save.
+9. **The *Approvals* screen** (sidebar, for editors and administrators of an organisation with the setting on, or with
+   pending changes; server administrators: the operator's): the pending changes of the organisation, newest first,
+   with the record, the lines, the author and the way in, the expiry, and **Approve**, **Reject** and **Open record** —
+   or, for one's own, *Waiting for another person* and **Withdraw**. Routes: `GET /portal/api/approvals`,
+   `POST /portal/api/approvals/<id>/approve`, `POST /portal/api/approvals/<id>/reject` (`{reason}`),
+   `DELETE /portal/api/approvals/<id>` (withdraw).
+10. **Messages** (twelve languages): `approval-requested` (alerts, to the approvers), and to the author, in *security*:
+    `approval-approved`, `approval-rejected`, `approval-expired`, `approval-conflict`.
 
 ## 5. Consequences
 
