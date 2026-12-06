@@ -49,6 +49,10 @@
                 <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M4 5h2v2H4V5Zm4 0h12v2H8V5Zm-4 6h2v2H4v-2Zm4 0h12v2H8v-2Zm-4 6h2v2H4v-2Zm4 0h12v2H8v-2Z"/></svg>
                 <span data-i18n="menu.records"></span>
               </a>
+              <a class="menu-item nav-item needs-approvals" role="menuitem" href="#approvals" id="menu-approvals">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M9 2h6v2h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h3V2Zm2 2v2h2V4h-2ZM6 6v14h12V6h-2v2H8V6H6Zm4.6 10.9-3.2-3.2 1.4-1.4 1.8 1.8 4.6-4.6 1.4 1.4-6 6Z"/></svg>
+                <span data-i18n="menu.approvals"></span>
+              </a>
               <a class="menu-item nav-item" role="menuitem" href="#requests" id="menu-requests">
                 <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 20h18v2H3v-2Zm1-8h3v6H4v-6Zm5-5h3v11H9V7Zm5 3h3v8h-3v-8Zm5-7h3v15h-3V3Z"/></svg>
                 <span data-i18n="menu.requests"></span>
@@ -202,6 +206,11 @@
         </div>
       </section>
 
+      <!-- a change of the record's safety-critical links waiting for a second person (ADR 0073, section 4.8) -->
+      <div class="status is-warn approval-notice" id="approval-notice" role="status" hidden>
+        <span id="approval-notice-text"></span><a href="#approvals" data-i18n="approval.seeApprovals"></a>
+      </div>
+
       <fieldset id="editor" class="edit" disabled>
         <!-- Step 2 -->
         <section class="step" aria-labelledby="step2">
@@ -265,6 +274,7 @@
       <div id="status" class="status" role="status" aria-live="polite" hidden></div>
       <p id="status-actions" class="status-actions" hidden>
         <button type="button" id="reopen" class="btn btn-secondary" data-i18n="record.reopen"></button>
+        <a id="status-approvals" class="btn btn-secondary" href="#approvals" data-i18n="approval.seeApprovals" hidden></a>
       </p>
     </form>
 
@@ -572,6 +582,22 @@
       <div class="dialog-actions">
         <button type="button" class="btn btn-ghost" id="ask-cancel" data-i18n="options.cancel"></button>
         <button type="button" class="btn btn-primary" id="ask-ok" data-i18n="dialog.ok"></button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Rejecting a change waiting for approval, with an optional reason told to its author (ADR 0073, section 4.6) -->
+  <dialog id="reject-dialog" class="session-dialog ask-dialog" aria-labelledby="reject-title">
+    <div class="dialog-head">
+      <h2 id="reject-title" data-i18n="approvals.rejectTitle"></h2>
+    </div>
+    <div class="dialog-body">
+      <p id="reject-text"></p>
+      <label for="reject-reason" data-i18n="approvals.reason"></label>
+      <textarea id="reject-reason" rows="3" maxlength="500"></textarea>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="reject-cancel" data-i18n="options.cancel"></button>
+        <button type="button" class="btn btn-danger" id="reject-ok" data-i18n="approvals.reject"></button>
       </div>
     </div>
   </dialog>
@@ -1056,6 +1082,32 @@
           <tbody id="privacy-versions"></tbody>
         </table>
       </div>
+    </section>
+  </main>
+
+  <!-- Changes of safety-critical links waiting for a second person (Documentation/adr/0073-safety-critical-links.md,
+       section 4): editors and administrators of an organisation that requires approval -->
+  <main class="records-main" id="approvals-view" hidden>
+    <section class="sheet">
+      <h2 id="approvals-heading"></h2>
+      <p class="field-msg" id="approvals-intro"></p>
+      <div class="status" id="approvals-status" role="status" hidden></div>
+      <div class="table-wrap">
+        <table class="records-table approvals-table">
+          <thead>
+            <tr>
+              <th scope="col" data-i18n="approvals.record"></th>
+              <th scope="col" data-i18n="approvals.changes"></th>
+              <th scope="col" data-i18n="approvals.author"></th>
+              <th scope="col" data-i18n="approvals.expires"></th>
+              <th scope="col" data-i18n="approvals.actions"></th>
+            </tr>
+          </thead>
+          <tbody id="approvals-body"></tbody>
+        </table>
+      </div>
+      <p class="records-empty" id="approvals-empty" data-i18n="approvals.none" hidden></p>
+      <p class="field-msg" id="approvals-note" data-i18n="approvals.note"></p>
     </section>
   </main>
 

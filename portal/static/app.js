@@ -1455,6 +1455,7 @@ async function openRecord() {
       $("#qual-msg").className = "field-msg is-warn";
     }
     state.snapshot = editorSnapshot();         // unsaved changes are measured from here
+    showPendingNotice(record.pendingApproval);
     $("#delete").hidden = !record.exists;
     $("#history-toggle").hidden = false;
     $("#history-panel").hidden = true;
@@ -1484,7 +1485,8 @@ function isRecordsView() { return location.hash.split("?")[0] === "#records"; }
 const VIEWS = { "#records": "records", "#users": "users", "#audit": "audit", "#tenants": "tenants", "#apikeys": "apikeys",
                 "#requests": "requests", "#overview": "overview", "#domains": "domains",
                 "#branding": "branding", "#sso": "sso", "#organisation": "organisation", "#alerts": "alerts",
-                "#privacy": "privacy", "#forwarding": "forwarding", "#appearance": "appearance" };
+                "#privacy": "privacy", "#forwarding": "forwarding", "#appearance": "appearance",
+                "#approvals": "approvals" };
 
 /* Shows the editor, the record list, the user administration, the organisations or the audit trail, following
    the address (#records, #users, #tenants, #audit), so the browser's back button and bookmarks work. Users and the
@@ -1496,6 +1498,7 @@ function applyView() {
        || view === "branding" || view === "sso" || view === "organisation" || view === "alerts") && CONFIG
       && CONFIG.accountRole !== "admin") view = "editor";
   if (["tenants", "privacy", "forwarding", "appearance"].includes(view) && CONFIG && !CONFIG.serverAdmin) view = "editor";
+  if (view === "approvals" && CONFIG && !CONFIG.approvals) view = "editor";     // ADR 0073, section 4.9
   $("#editor-view").hidden = view !== "editor";
   $("#records-view").hidden = view !== "records";
   $("#users-view").hidden = view !== "users";
@@ -1512,12 +1515,13 @@ function applyView() {
   $("#privacy-view").hidden = view !== "privacy";
   $("#forwarding-view").hidden = view !== "forwarding";
   $("#appearance-view").hidden = view !== "appearance";
+  $("#approvals-view").hidden = view !== "approvals";
   markCurrent(view);
   if (view !== "apikeys") forgetNewKey();
   const titles = { editor: "intro", records: "records", users: "users", audit: "audit", tenants: "tenants",
                    apikeys: "apikeys", requests: "requests", overview: "overview", domains: "domains",
                    branding: "branding", sso: "sso", organisation: "org", alerts: "alerts", privacy: "privacy",
-                   forwarding: "forwarding", appearance: "appearance" };
+                   forwarding: "forwarding", appearance: "appearance", approvals: "approvals" };
   I18N.set($("#hero-title"), `${titles[view]}.title`);
   I18N.set($("#hero-lede"), `${titles[view]}.lede`);
   const link = $("#hero-link");
@@ -1538,6 +1542,7 @@ function applyView() {
   if (view === "privacy" && CONFIG) loadPrivacy();
   if (view === "forwarding" && CONFIG) loadForwarding();
   if (view === "appearance" && CONFIG) loadAppearance();
+  if (view === "approvals" && CONFIG) loadApprovals();
 }
 
 /* ------------------------------------------------------------------ the appearance (ADR 0019)
@@ -2386,6 +2391,7 @@ function orgSecurity(d) {
     out.push(el("p", "field-msg", t("secondFactor.readOnly")));
   }
   out.push(el("p", "field-msg", t("tf.journalNote")));
+  out.push(...orgApproval(d));
   return out;
 }
 
@@ -2640,6 +2646,202 @@ function ask(text, { danger = false } = {}) {
     dialog.showModal();
     $(danger ? "#ask-cancel" : "#ask-ok").focus();
   });
+}
+
+/* ------------------------------------------------------------------ approval by a second person (ADR 0073, section 4)
+   With the organisation's setting on, a change of a safety-critical link waits as a pending change until another of
+   its editors or administrators approves it on the Approvals screen; its author may withdraw it. */
+const approvalsState = { data: null };
+const CHANGE_MARKS = { added: "+", removed: "−", changed: "~" };
+
+function formatDay(iso) {
+  return iso ? new Intl.DateTimeFormat(I18N.locale, { dateStyle: "short" }).format(new Date(iso)) : "—";
+}
+
+/* "+ gs1:recallStatus, ~ gs1:epil": the kinds of change, for a notice or an import's line. */
+function changeSummary(changes) {
+  return (changes || []).map(c => `${CHANGE_MARKS[c.change] || "~"} ${c.linktype}`).join(", ");
+}
+
+/* One change in full: "~ gs1:epil [pt] https://…/v3.pdf → https://…/v4.pdf". */
+function changeLine(c) {
+  const where = `[${(c.hreflang || []).join(",") || "-"}]` + ((c.context || []).length ? ` {${c.context.join(",")}}` : "");
+  const target = c.change === "added" ? c.after : c.change === "removed" ? c.before : `${c.before} → ${c.after}`;
+  return `${CHANGE_MARKS[c.change] || "~"} ${c.linktype} ${where} ${target}`;
+}
+
+/* The editor's notice of the record's pending change (null: none). */
+function showPendingNotice(pending) {
+  const box = $("#approval-notice");
+  box.hidden = !pending;
+  if (!pending) return;
+  I18N.set($("#approval-notice-text"), pending.own ? "approval.noticeOwn" : "approval.notice",
+           { author: pending.author, when: formatWhen(pending.created), changes: changeSummary(pending.changes) });
+}
+
+function approvalsStatus(kind, key, params) {
+  const box = $("#approvals-status");
+  box.hidden = !key;
+  box.className = "status" + (kind ? " is-" + kind : "");
+  if (key) I18N.set(box, key, params);
+}
+
+async function loadApprovals() {
+  try {
+    approvalsState.data = await api("GET", "approvals");
+    renderApprovals();
+  } catch (e) {
+    approvalsStatus("error", e.code, e.params);
+  }
+}
+
+function renderApprovals() {
+  const d = approvalsState.data;
+  if (!d) return;
+  I18N.set($("#approvals-heading"), "approvals.heading", { count: nf(d.pending.length) });
+  I18N.set($("#approvals-intro"), d.required ? "approvals.intro" : "approvals.introOff", { days: nf(d.days) });
+  $("#approvals-empty").hidden = d.pending.length > 0;
+  $("#approvals-body").replaceChildren(...d.pending.map(approvalRow));
+}
+
+function approvalRow(p) {
+  const tr = el("tr", p.own ? "is-own" : "");
+  const [, ai, value] = p.anchor.split("/");
+  const record = el("td");
+  const scope = (p.qualifiers || []).length ? qualText(p.qualifiers)
+    : ai === "01" ? t("records.scope.product") : t("records.scope.key", { name: t(`key.${ai}.short`) });
+  record.append(el("span", "code", keyText(ai, value)), el("small", "", scope));
+  if (p.description) record.append(el("small", "", p.description));
+  if (p.kind === "delete") record.append(el("small", "", t("approvals.kindDelete")));
+  const lines = el("ul", "approval-lines");
+  p.changes.forEach(c => {
+    const li = el("li", "", changeLine(c));
+    if (c.on) li.prepend(el("span", "on", t("approvals.onKeyRecord", { record: c.on })));
+    lines.append(li);
+  });
+  const changes = el("td");
+  changes.append(lines);
+  const author = el("td");
+  const via = p.via === "import" ? "approvals.viaImport" : p.via.startsWith("api:") ? "approvals.viaApi" : "approvals.viaEditor";
+  author.append(el("span", "", p.own ? t("approvals.you") : p.author), el("small", "", t(via)),
+                el("small", "", formatWhen(p.created)));
+  const expires = el("td", "", formatDay(p.expiresAt));
+  const actions = el("td");
+  const box = el("div", "approval-actions");
+  const button = (key, kind, handler) => {
+    const b = el("button", "btn " + kind, t(key));
+    b.type = "button";
+    b.addEventListener("click", handler);
+    box.append(b);
+    return b;
+  };
+  if (p.own) {
+    box.append(el("span", "field-msg", t("approvals.waiting")));
+    button("approvals.withdraw", "btn-ghost", () => withdrawChange(p));
+  } else {
+    button("approvals.approve", "btn-primary", () => approveChange(p));
+    button("approvals.reject", "btn-ghost", () => rejectChange(p));
+  }
+  button("approvals.open", "btn-ghost", () => openFromList({ key: ai, value, qualifiers: p.qualifiers || [] }));
+  actions.append(box);
+  tr.append(record, changes, author, expires, actions);
+  return tr;
+}
+
+async function approveChange(p) {
+  if (!await ask(t("approvals.confirmApprove", { record: p.record, changes: changeSummary(p.changes) }))) return;
+  try {
+    const result = await api("POST", `approvals/${encodeURIComponent(p.id)}/approve`, {});
+    approvalsStatus("ok", result.code, result.params);
+  } catch (e) {
+    approvalsStatus("error", e.code, e.params);
+  }
+  loadApprovals();
+}
+
+function askReason(p) {
+  const dialog = $("#reject-dialog");
+  I18N.set($("#reject-text"), "approvals.rejectText", { record: p.record, author: p.author });
+  $("#reject-reason").value = "";
+  dialog.returnValue = "";
+  return new Promise(resolve => {
+    $("#reject-ok").onclick = () => dialog.close("ok");
+    $("#reject-cancel").onclick = () => dialog.close("");
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "ok" ? $("#reject-reason").value.trim() : null),
+                            { once: true });
+    dialog.showModal();
+    $("#reject-reason").focus();
+  });
+}
+
+async function rejectChange(p) {
+  const reason = await askReason(p);
+  if (reason === null) return;
+  try {
+    const result = await api("POST", `approvals/${encodeURIComponent(p.id)}/reject`, { reason });
+    approvalsStatus("ok", result.code, result.params);
+  } catch (e) {
+    approvalsStatus("error", e.code, e.params);
+  }
+  loadApprovals();
+}
+
+async function withdrawChange(p) {
+  if (!await ask(t("approvals.confirmWithdraw", { record: p.record }), { danger: true })) return;
+  try {
+    const result = await api("DELETE", `approvals/${encodeURIComponent(p.id)}`);
+    approvalsStatus("ok", result.code, result.params);
+  } catch (e) {
+    approvalsStatus("error", e.code, e.params);
+  }
+  loadApprovals();
+}
+
+/* The setting on the Organisation page's Security tab: set by its administrators and the server administrators, read
+   only in support access; it cannot be switched on with fewer than two people who can approve. */
+function orgApproval(d) {
+  const x = d.approval;
+  if (!x) return [];
+  const box = el("section", "approval-setting");
+  box.id = "org-approval";
+  box.append(el("h3", "", t("approval.title")), el("p", "field-msg", t("approval.intro")));
+  const label = el("label", "choice");
+  const input = el("input");
+  Object.assign(input, { type: "checkbox", id: "org-approval-required", checked: x.required, disabled: !x.editable });
+  label.append(input, el("span", "", t("approval.requireLabel")));
+  box.append(label);
+  const state = el("p", "field-msg", t(x.required ? "approval.stateOn" : "approval.stateOff")
+    + (x.updated ? " · " + t("approval.updated", { when: formatWhen(x.updated), user: x.updatedBy || "—" }) : "")
+    + " · " + t("approval.approvers", { count: nf(x.approvers) }));
+  state.id = "org-approval-state";
+  box.append(state);
+  if (x.approvers < 2) box.append(el("p", "status is-warn", t("approval.tooFewNote")));
+  else box.append(el("p", "field-msg", t("approval.minimumNote")));
+  if (x.editable) {
+    const save = el("button", "btn btn-primary", t("approval.save"));
+    save.type = "button";
+    save.id = "org-save-approval";
+    save.addEventListener("click", saveOrgApproval);
+    box.append(save);
+  } else {
+    box.append(el("p", "field-msg", t("approval.readOnly")));
+  }
+  return [box];
+}
+
+async function saveOrgApproval() {
+  const d = orgState.data, enabled = $("#org-approval-required").checked;
+  try {
+    const result = await api("PUT", "approval/required", { tenant: d.id, enabled });
+    d.approval = { ...d.approval, ...result.approval };
+    renderOrganisation();
+    orgStatus("ok", result.code, result.params);
+    // the menu's Approvals item follows the setting of one's own organisation
+    CONFIG.approvals = (await api("GET", "config")).approvals;
+    document.body.dataset.approvals = String(Boolean(CONFIG.approvals));
+  } catch (e) {
+    orgStatus("error", e.code, e.params);
+  }
 }
 
 /* ------------------------------------------------------------------ user administration */
@@ -5355,11 +5557,12 @@ function renderImportReport(report) {
   apply.disabled = count === 0;
 }
 
-function importRow(rows, gtin, scope, description, action, warnings = []) {
+function importRow(rows, gtin, scope, description, action, warnings = [], changes = null) {
   const tr = document.createElement("tr");
   const badge = document.createElement("span");
   badge.className = "badge badge-" + action;
-  I18N.set(badge, "import.action." + action);
+  if (action === "pending") I18N.set(badge, "import.action.pendingChanges", { changes: changeSummary(changes) });
+  else I18N.set(badge, "import.action." + action);
   [rows.length > 1 ? `${rows[0]}–${rows.at(-1)}` : String(rows[0]), gtin, scope, description || "", badge]
     .forEach((content, i) => {
       const td = document.createElement("td");
@@ -5426,12 +5629,14 @@ async function pollImport() {
   stop.hidden = true;
   importState.imported = true;
   const count = action => status.results.filter(r => r.action === action).length;
-  const failed = count("failed");
+  const failed = count("failed"), pending = count("pending");
+  // records held for a second person's approval (ADR 0073 §4.8) counted apart
+  const counts = { created: count("created"), updated: count("updated"), failed, pending };
   if (status.state === "cancelled") {
-    importStatus("warn", "import.stopped", { created: count("created"), updated: count("updated"), failed,
-                                             left: status.total - status.results.length });
+    importStatus("warn", pending ? "import.stoppedPending" : "import.stopped",
+                 { ...counts, left: status.total - status.results.length });
   } else {
-    importStatus(failed ? "error" : "ok", "import.done", { created: count("created"), updated: count("updated"), failed });
+    importStatus(failed ? "error" : pending ? "warn" : "ok", pending ? "import.donePending" : "import.done", counts);
   }
   $("#import-errors").replaceChildren(...status.results.filter(r => r.action === "failed").map(r => {
     const li = document.createElement("li");
@@ -5439,7 +5644,7 @@ async function pollImport() {
     return li;
   }));
   $("#import-body").replaceChildren(...status.results.map(r => importRow(r.rows, keyText(r.key, r.value),
-    scopeOf(r), r.description, r.action)));
+    scopeOf(r), r.description, r.action, [], r.changes)));
   $("#import-summary").hidden = true;          // the preview counts no longer apply
   $("#import-apply").hidden = true;
   I18N.set($("#import-cancel"), "import.close");
@@ -5842,6 +6047,11 @@ async function save(event) {
   hideStatus();
   try {
     const result = await api("POST", "record", body, precondition());
+    if (result.code === "approval.pending") {          // held for a second person: nothing written (ADR 0073 §4.8)
+      state.snapshot = editorSnapshot();
+      showHeld(result);
+      return;
+    }
     state.revision = result.revision || null;
     if (result.keyRecordCreated) {
       state.hasKeyRecord = true;
@@ -5855,7 +6065,7 @@ async function save(event) {
     renderWarnings(result.warnings || [], true);
     checkLinks();                       // warns about targets that do not answer; never blocks the save
   } catch (e) {
-    showStatus("error", e.code, e.params);
+    showStatus("error", e.code, pendingParams(e));
   } finally {
     button.disabled = false;
     I18N.set(button, "save.button");
@@ -6031,14 +6241,27 @@ async function remove() {
   if (!await ask(t("delete.confirm", { target }), { danger: true })) return;
   try {
     const result = await api("DELETE", "record?" + query(g, l), undefined, precondition());
+    if (result.code === "approval.pending") { showHeld(result); return; }
     showStatus("ok", result.code);
     state.exists = false;
     state.revision = null;
     $("#delete").hidden = true;
     setPublished(false);
   } catch (e) {
-    showStatus("error", e.code, e.params);
+    showStatus("error", e.code, pendingParams(e));
   }
+}
+
+/* A save or delete held for a second person's approval (ADR 0073, section 4.8): what was sent, until when, and the
+   record's notice of its pending change. */
+function showHeld(result) {
+  showStatus("warn", "approval.sent", { changes: changeSummary(result.changes), date: formatDay(result.expiresAt) });
+  showPendingNotice({ author: CONFIG.user, own: true, created: new Date().toISOString(), changes: result.changes });
+}
+
+/* 409 approval.pendingExists names who sent the change waiting and when: the date in the user's format. */
+function pendingParams(e) {
+  return e.code === "approval.pendingExists" ? { ...e.params, at: formatWhen(e.params.at) } : e.params;
 }
 
 function showStatus(kind, code, params) {
@@ -6046,7 +6269,9 @@ function showStatus(kind, code, params) {
   el.className = "status is-" + kind;
   I18N.set(el, code, params);
   el.hidden = false;
-  $("#status-actions").hidden = code !== "record.changed";   // someone else saved: offer to open the record again
+  $("#reopen").hidden = code !== "record.changed";             // someone else saved: offer to open the record again
+  $("#status-approvals").hidden = !["approval.sent", "approval.pendingExists"].includes(code);
+  $("#status-actions").hidden = $("#reopen").hidden && $("#status-approvals").hidden;
   el.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
@@ -6682,6 +6907,7 @@ async function init() {
   document.body.dataset.role = CONFIG.role;
   document.body.dataset.accountRole = CONFIG.accountRole;
   document.body.dataset.serverAdmin = String(Boolean(CONFIG.serverAdmin));
+  document.body.dataset.approvals = String(Boolean(CONFIG.approvals));      // the Approvals screen (ADR 0073 §4.9)
   document.body.dataset.export = CONFIG.exportLimit === 0 ? "off" : "on";   // export limits (items 7.1, 9.8)
   document.body.dataset.operatorView = String(Boolean(CONFIG.serverAdmin && !CONFIG.support));
   document.body.dataset.mail = CONFIG.mail?.enabled ? "on" : "off";
@@ -6694,6 +6920,7 @@ async function init() {
   fillSizeOptions();                             // the scanning environments come with the configuration
   fillLanguages();
   document.addEventListener("localechange", fillLanguages);
+  document.addEventListener("localechange", renderApprovals);   // the Approvals screen's rows follow the language
   window.addEventListener("resize", closeLanguagePicker);
   fillKeyTypes();
   onKeyTypeChange();

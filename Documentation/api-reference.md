@@ -19,6 +19,7 @@ Authenticate every call (except this description) with an API key created by an 
 | `GET` | [`/records/{key}/{value}`](#operation-getrecord) | One record |
 | `PUT` | [`/records/{key}/{value}`](#operation-putrecord) | Creates or replaces one record |
 | `DELETE` | [`/records/{key}/{value}`](#operation-deleterecord) | Deletes one record, keeping the key's others |
+| `GET` | [`/pending/{pending_id}`](#operation-getpending) | A change held for a second person's approval |
 | `GET` | [`/labels/{key}/{value}`](#operation-getlabel) | The record's label: a QR code, a Data Matrix or a GS1 DataMatrix |
 
 ### Operation: whoami
@@ -102,7 +103,7 @@ Scope `records:read`. The `ETag` header is the record's revision: send it back a
 
 `PUT /portal/api/v1/records/{key}/{value}` — Creates or replaces one record
 
-Scope `records:write`. The first link is the record's default link unless `defaultLinkType` names another of its types. Links are matched on link type, languages and context: links the record had and the body lacks are removed. The answer lists `warnings` about safety-critical link types and near-duplicate batch or serial values (ADR 0022, section 2.5); they never refuse the save. With `If-Match` (the `ETag` of a read, or `*`) or `If-None-Match: *` (create only), the save is made only while the record is as read (ADR 0058), else 412 `record.changed` with nothing written; without them the last save wins.
+Scope `records:write`. The first link is the record's default link unless `defaultLinkType` names another of its types. Links are matched on link type, languages and context: links the record had and the body lacks are removed. The answer lists `warnings` about safety-critical link types and near-duplicate batch or serial values (ADR 0022, section 2.5); they never refuse the save. With `If-Match` (the `ETag` of a read, or `*`) or `If-None-Match: *` (create only), the save is made only while the record is as read (ADR 0058), else 412 `record.changed` with nothing written; without them the last save wins. When the organisation requires a second person's approval (ADR 0073 §4) and the change adds, removes or changes a safety-critical link (recall status, safety information, patient leaflet, summary of product characteristics, instructions for use), the answer is 202 `approval.pending` with the pending change's id and nothing is written until another editor or administrator approves it in the portal; while it waits, another change of the record's safety-critical links is refused (409 `approval.pendingExists`).
 
 | Parameter | In | Required | Type | Meaning |
 |---|---|---|---|---|
@@ -118,10 +119,11 @@ Request body (required): [RecordInput](#schema-recordinput).
 |---|---|
 | 200 | Replaced — [Saved](#schema-saved) |
 | 201 | Created — [Saved](#schema-saved) |
+| 202 | Held for approval: the organisation requires a second person's approval of changes to safety-critical links (ADR 0073 §4); nothing is written until another editor or administrator approves it in the portal. — [Held](#schema-held) |
 | 401 | No key (api.keyMissing), or a key that is unknown, expired, revoked or of a disabled organisation (api.keyInvalid) — [Error](#schema-error) |
 | 403 | The key lacks the scope (api.scope), or the record is outside its reach (access.prefix) — [Error](#schema-error) |
 | 400 | The body is not one JSON object: not JSON at all, nested past what the parser follows, or an array, a text, a number or null (request.jsonInvalid) — [Error](#schema-error) |
-| 409 | The key's records were being changed by other writers at the same moment, and the data entry API wrote nothing of this change (upstream.conflict; ADR 0027). Read the record again and repeat the change. — [Error](#schema-error) |
+| 409 | The key's records were being changed by other writers at the same moment, and the data entry API wrote nothing of this change (upstream.conflict; ADR 0027). Read the record again and repeat the change. Also 409 `approval.pendingExists` (`author`, `at`): a change of the record's safety-critical links already waits for a second person's approval (ADR 0073 §4.3). — [Error](#schema-error) |
 | 412 | An If-Match or If-None-Match did not hold: someone else saved or deleted the record after it was read, and nothing was written (record.changed; ADR 0058). Read the record again and repeat the change. — [Error](#schema-error) |
 | 415 | A rule of GS1 or of the portal refused the request (for example gtin.checkDigit, description.required, links.required, link.typeRequired, default.sharedMismatch, request.jsonRequired, api.limit), or a field of the body holds a value of another kind than the schema gives (request.fieldInvalid, with params.field the path of the field, e.g. links.2.url) — [Error](#schema-error) |
 | 422 | A rule of GS1 or of the portal refused the request (for example gtin.checkDigit, description.required, links.required, link.typeRequired, default.sharedMismatch, request.jsonRequired, api.limit), or a field of the body holds a value of another kind than the schema gives (request.fieldInvalid, with params.field the path of the field, e.g. links.2.url) — [Error](#schema-error) |
@@ -132,7 +134,7 @@ Request body (required): [RecordInput](#schema-recordinput).
 
 `DELETE /portal/api/v1/records/{key}/{value}` — Deletes one record, keeping the key's others
 
-Scope `records:write`. With `If-Match` (the `ETag` of a read), the record is deleted only while it is as read (ADR 0058), else 412 `record.changed`.
+Scope `records:write`. With `If-Match` (the `ETag` of a read), the record is deleted only while it is as read (ADR 0058), else 412 `record.changed`. When the organisation requires a second person's approval (ADR 0073 §4) and the change adds, removes or changes a safety-critical link (recall status, safety information, patient leaflet, summary of product characteristics, instructions for use), the answer is 202 `approval.pending` with the pending change's id and nothing is written until another editor or administrator approves it in the portal; while it waits, another change of the record's safety-critical links is refused (409 `approval.pendingExists`).
 
 | Parameter | In | Required | Type | Meaning |
 |---|---|---|---|---|
@@ -144,13 +146,32 @@ Scope `records:write`. With `If-Match` (the `ETag` of a read), the record is del
 | Status | Answer |
 |---|---|
 | 200 | Deleted — [Message](#schema-message) |
+| 202 | Held for approval: the organisation requires a second person's approval of changes to safety-critical links (ADR 0073 §4); nothing is written until another editor or administrator approves it in the portal. — [Held](#schema-held) |
 | 401 | No key (api.keyMissing), or a key that is unknown, expired, revoked or of a disabled organisation (api.keyInvalid) — [Error](#schema-error) |
 | 403 | The key lacks the scope (api.scope), or the record is outside its reach (access.prefix) — [Error](#schema-error) |
 | 404 | No record with those qualifiers (record.notFound) — [Error](#schema-error) |
-| 409 | The key's records were being changed by other writers at the same moment, and the data entry API wrote nothing of this change (upstream.conflict; ADR 0027). Read the record again and repeat the change. — [Error](#schema-error) |
+| 409 | The key's records were being changed by other writers at the same moment, and the data entry API wrote nothing of this change (upstream.conflict; ADR 0027). Read the record again and repeat the change. Also 409 `approval.pendingExists` (`author`, `at`): a change of the record's safety-critical links already waits for a second person's approval (ADR 0073 §4.3). — [Error](#schema-error) |
 | 412 | An If-Match or If-None-Match did not hold: someone else saved or deleted the record after it was read, and nothing was written (record.changed; ADR 0058). Read the record again and repeat the change. — [Error](#schema-error) |
 | 429 | Too many requests in this minute for the key (api.rateLimit); Retry-After gives the seconds to wait — [Error](#schema-error) |
 | 502 | The resolver's data entry API failed or refused the change (upstream.*) — [Error](#schema-error) |
+
+### Operation: getPending
+
+`GET /portal/api/v1/pending/{pending_id}` — A change held for a second person's approval
+
+Scope `records:read`. The state of a change a `PUT` or `DELETE` answered with 202 (ADR 0073 §4.8): `pending` until another editor or administrator of the organisation approves or rejects it in the portal, it is withdrawn or it expires after 7 days; `conflict` when the record had changed before it was approved (nothing written: make the change again). Kept 30 days after it was closed; another organisation's is not found.
+
+| Parameter | In | Required | Type | Meaning |
+|---|---|---|---|---|
+| `pending_id` | path | yes | string | The `pending` of the 202 answer |
+
+| Status | Answer |
+|---|---|
+| 200 | The pending change — [Pending](#schema-pending) |
+| 401 | No key (api.keyMissing), or a key that is unknown, expired, revoked or of a disabled organisation (api.keyInvalid) — [Error](#schema-error) |
+| 403 | The key lacks the scope (api.scope), or the record is outside its reach (access.prefix) — [Error](#schema-error) |
+| 404 | No record with those qualifiers (record.notFound) — [Error](#schema-error) |
+| 429 | Too many requests in this minute for the key (api.rateLimit); Retry-After gives the seconds to wait — [Error](#schema-error) |
 
 ### Operation: getLabel
 
@@ -262,6 +283,53 @@ Scope `labels:read`. X-Symbol names the 2D symbol and X-Dimension its X-dimensio
 | `created` | yes | boolean |  |
 | `digitalLink` | yes | string |  |
 | `warnings` | yes | array of [Warning](#schema-warning) | What a request for the saved record would receive from another record of its key, and batch or serial values close to another of the key's. Never a refusal: the record is saved. |
+
+### Schema: Change
+
+A safety-critical link added, removed or given another address (ADR 0073 §2.1).
+
+| Field | Required | Type | Meaning |
+|---|---|---|---|
+| `change` | no | string (one of `added`, `removed`, `changed`) |  |
+| `linktype` | no | string |  |
+| `hreflang` | no | array of string |  |
+| `context` | no | array of string |  |
+| `before` | no | string or null |  |
+| `after` | no | string or null |  |
+| `on` | no | string | The record the line is about when it is not the one written (the key's own record created with it) |
+
+### Schema: Held
+
+A write held for a second person's approval: nothing was written.
+
+| Field | Required | Type | Meaning |
+|---|---|---|---|
+| `code` | yes | string (one of `approval.pending`) |  |
+| `pending` | yes | string | The pending change's id |
+| `expiresAt` | yes | string | When it expires unless approved (7 days) |
+| `url` | yes | string | Where its state is read (GET /pending/{pending_id}) |
+| `changes` | no | array of [Change](#schema-change) |  |
+| `params` | no | object |  |
+
+### Schema: Pending
+
+| Field | Required | Type | Meaning |
+|---|---|---|---|
+| `id` | yes | string |  |
+| `record` | yes | string | The record: its key and qualifiers in the Digital Link's path form |
+| `anchor` | no | string |  |
+| `description` | no | string | The item's description as sent (empty for a delete) |
+| `qualifiers` | no | array of array of string |  |
+| `kind` | yes | string (one of `save`, `delete`) |  |
+| `changes` | yes | array of [Change](#schema-change) |  |
+| `author` | no | string |  |
+| `via` | no | string | editor, import or api:<key id> |
+| `created` | yes | string |  |
+| `expiresAt` | yes | string |  |
+| `state` | yes | string (one of `pending`, `approved`, `rejected`, `withdrawn`, `expired`, `conflict`) |  |
+| `closedAt` | no | string or null |  |
+| `closedBy` | no | string or null |  |
+| `reason` | no | string or null | Why it was rejected, when the approver said |
 
 ### Schema: Warning
 

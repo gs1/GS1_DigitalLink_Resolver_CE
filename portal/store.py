@@ -113,6 +113,13 @@ INDEXES = {
         ([("tenant", ASCENDING), ("raisedAt", DESCENDING)], {}),
         ([("expiresAt", ASCENDING)], {"expireAfterSeconds": 0}),
     ],
+    # changes of safety-critical links waiting for a second person (approvals.py, ADR 0073 §4); purgeAt removes one a
+    # day after its expiry while pending, 30 days after it was closed
+    "pending_changes": [
+        ([("anchor", ASCENDING), ("qpath", ASCENDING), ("state", ASCENDING)], {}),
+        ([("tenant", ASCENDING), ("state", ASCENDING), ("created", DESCENDING)], {}),
+        ([("purgeAt", ASCENDING)], {"expireAfterSeconds": 0}),
+    ],
     "api_requests": [
         ([("t", DESCENDING)], {}),
         # the minute's document of the calls without a valid key (requestlog.record_api_call(), ADR 0031)

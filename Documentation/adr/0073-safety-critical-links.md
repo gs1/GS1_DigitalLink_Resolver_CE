@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (5 December 2026): §2 and §3 delivered (`e167f5a`); §4 (approval) designed here with its approved mock-ups (6 December), delivered next |
+| Status | **Accepted** (5 December 2026): §2 and §3 delivered (`e167f5a`); §4 (approval) designed with its approved mock-ups (6 December) and delivered on 6 December |
 | Backlog item | 10.3, controls for healthcare chosen by the owner; gap G-6, threat T-D2 and hazards H-3, H-4 of the [threat model](../threat-model.md) |
 | Decided by | the owner, 5 December 2026: (1) every creation, change or removal of a safety-critical link is told to the organisation's administrators, always, as an alert (one message per record saved; an import summarised in one message); (2) scheduled checks of the safety-critical links, chosen by each organisation: daily (the default), weekly or off, an alert after two failures in a row and a message when the link answers again; (3) approval by a second person, switched on by each organisation, off by default: the approver is another editor or administrator of the same organisation, an organisation with a single such person cannot switch it on, a pending change expires after 7 days, and it applies to every way a record changes (the editor, imports, the tenant API — which answers 202 with the pending change's id — and a version restored); (4) in that order: the messages and the checks first, the approval next, one ADR for both. Not taken: a daily digest of the changes (a recall changed by mistake must be seen at once); messages only when approval is off (the approval says *someone* agreed, the message says *what* changed); a fixed weekly check; approval for the portal only (a leaked API key would change a recall notice without anyone's agreement); 30 days for a pending change (a week keeps the queue short and the change current) |
 | Related | [ADR 0022](0022-answering-level.md) (the five safety-critical link types and the strict mode), [ADR 0008](0008-monitoring-and-alerts.md) (alerts), [ADR 0060](0060-link-check-budget.md) (the daily budget of link checks), [ADR 0068](0068-support-access-tells-organisations.md) (messages to an organisation's administrators) |
@@ -59,11 +59,11 @@ by a second person before a change takes effect.
 4. **What the tab shows**: the frequency, the last run (when, how many addresses, how many failing) and the failing
    addresses.
 
-## 4. Approval by a second person (the next delivery)
+## 4. Approval by a second person
 
 Decided by the owner (5 and 6 December 2026); the mock-ups of its screens — the *Approvals* screen, the editor after a
 save and on a record with a change waiting, the setting on the Organisation page's *Security* tab and an import's
-result — were approved on 6 December. Delivered in its own commit; this section is the design to follow.
+result — were approved on 6 December. Delivered as designed here, with the details of §4.11.
 
 1. **The setting**: per organisation (`approvalRequired`, with `…Updated` and `…By`; the setting `safety.approval` for
    the operator's codes), off by default, on the Organisation page's *Security* tab, by its administrators and the
@@ -107,6 +107,17 @@ result — were approved on 6 December. Delivered in its own commit; this sectio
    `DELETE /portal/api/approvals/<id>` (withdraw).
 10. **Messages** (twelve languages): `approval-requested` (alerts, to the approvers), and to the author, in *security*:
     `approval-approved`, `approval-rejected`, `approval-expired`, `approval-conflict`.
+11. **Details settled in the delivery**: the editor's save that also creates the key's own record (GS1-Conformant
+    Resolver, section 2.5.9) is held whole when either record changes a safety-critical link, the key record's lines
+    marked as such, and both are written when approved; a change approved is claimed first (state `approving`), so
+    that two approvers never write it twice — a refusal of the data entry API for another reason than the record gives
+    it back as pending; `approval-requested` goes only to the approvers whose prefixes cover the record, and an
+    approver whose prefixes do not cover it cannot approve it (403 `access.prefix`); a pending change past its expiry
+    no longer blocks the record nor can be approved, even before the hourly task closes it; the *Approvals* screen and
+    its routes are for the scope's editors and administrators (not in support access, where the role is a reader's);
+    a change made through the tenant API has no author to tell by e-mail (`api:<key id>`): its state is read with
+    `GET /portal/api/v1/pending/<id>`; the import's journal entry and summary count the records sent for approval
+    (`pending=`); the message `import-finished` is unchanged.
 
 ## 5. Consequences
 
@@ -122,7 +133,12 @@ result — were approved on 6 December. Delivered in its own commit; this sectio
   that answers by region or language).
 - An administrator who switched alerts off is not told of the changes or of a failing address; the audit trail and the
   Alerts screen still show them.
-- Until §4 is delivered, a change takes effect at once and is only told.
+- The approval is off by default and needs at least two people who can approve; two people acting together, or one
+  person holding two accounts, still pass it.
+- The approver sees the addresses and their kinds of change, not the documents behind them: approving does not prove
+  someone opened the new leaflet.
+- A change of another link or of the description written while a safety-critical change waits makes that pending
+  change's approval refused (the record's revision changed): its author makes it again.
 
 ## 7. Delivery
 
@@ -134,3 +150,14 @@ messages `safety-link-changed`, `safety-links-imported`, `alert-safety-links` an
 (`portal/notify.py`) in the twelve languages; the Resolution tab's section (`app.js` `orgSafetyChecks()`) and its texts
 in the twelve languages. Tests: `dev-tests/portal/test_safety_links.py` (40 checks), two checks in
 `test_safety_warnings_e2e.py`, a row in `test_authz_matrix.py`; 13 mutations, all caught.
+
+§4: `portal/approvals.py` (the setting, the approvers, the pending changes and their states); `portal/app.py`
+(`hold_for_approval()` in `store_record()`, `remove_record()` and the editor's save with the key's record, the 202
+answer `approval.pending`, `pendingApproval` in `GET /portal/api/record`, the import's result `pending`,
+`PUT /portal/api/approval/required`, `GET /portal/api/approvals`, `POST /portal/api/approvals/<id>/approve` and
+`/reject`, `DELETE /portal/api/approvals/<id>`, the housekeeping task `expire_approvals()`, `approval` on the
+organisation's page, `approvals` in the configuration); `portal/api_v1.py` (`GET /portal/api/v1/pending/<id>`) and
+`portal/openapi.json`; the collection `pending_changes` (`portal/store.py`); the five messages in the twelve languages;
+the *Approvals* screen, the editor's notice, the Security tab's section and the import's row (`app.js`, `index.html`)
+with their texts in the twelve languages. Tests: `dev-tests/portal/test_approvals.py`, `test_approvals_e2e.py`, rows in
+`test_authz_matrix.py` and seeds in `test_malformed.py`; mutations, all caught.

@@ -20,6 +20,7 @@ from flask import Response, g, jsonify, request
 
 import apikeys
 import app as portal
+import approvals
 import gs1
 import overview
 import requestlog
@@ -234,6 +235,24 @@ def v1_delete_record(key, value):
             return _refuse("record.notFound", 404)
         raise
     return portal.message("delete.done")
+
+
+@portal.app.get(PREFIX + "/pending/<pending_id>")
+@require_key("records:read")
+def v1_get_pending(pending_id):
+    """A change held for a second person's approval (a save or delete answered 202, ADR 0073 §4.8): its state
+    (pending, approved, rejected, withdrawn, expired, conflict) for 30 days after it was closed; 404 approval.unknown
+    for another organisation's, or one no longer kept."""
+    pending = approvals.get(pending_id)
+    if not pending or pending.get("tenant") != g.tenant:
+        return _refuse("approval.unknown", 404)
+    out = approvals.public(pending)
+    if out["state"] == "pending" and not approvals.is_open(pending):
+        out["state"] = "expired"                          # past its expiry, before the hourly task closed it
+    if out["state"] == "approving":
+        out["state"] = "pending"
+    out.pop("own", None)
+    return jsonify(out)
 
 
 @portal.app.get(PREFIX + "/labels/<key>/<path:value>")

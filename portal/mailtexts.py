@@ -543,6 +543,36 @@ TEXTS = {
         "pt-BR": ("Resolvido: todos os links críticos voltaram a responder",
                   "Olá,\n\nAs verificações agendadas do portal de gestão de links encontraram todos os endereços dos links críticos respondendo de novo. O alerta durava desde {since}.\n\nVocê recebe esta mensagem como administrador; pode desligar os alertas em Opções → E-mail."),
     },
+    "approval-requested": {
+        "en-GB": ("A change of safety-critical links waits for your approval: {record}",
+                  "Hello,\n\n{by} changed the safety-critical links (recall status, safety information, patient leaflet, summary of product characteristics or instructions for use) of the record {record} in the link management portal. Your organisation asks for the approval of a second person before such a change takes effect:\n\n{changes}\n\n+ added, − removed, ~ changed (before → after). Nothing changes for whoever scans the code until another editor or administrator approves it. Approve or reject it on the Approvals screen; it expires on {expires}:\n\n{link}\n\nYou receive this message as an editor or administrator who can approve it."),
+        "pt-BR": ("Uma mudança em links críticos aguarda a sua aprovação: {record}",
+                  "Olá,\n\n{by} alterou os links críticos (status de recall, informações de segurança, bula do paciente, resumo das características do produto ou instruções de uso) do registro {record} no portal de gestão de links. A sua organização exige a aprovação de uma segunda pessoa antes que uma mudança dessas valha:\n\n{changes}\n\n+ incluído, − removido, ~ alterado (antes → depois). Nada muda para quem lê o código até que outro editor ou administrador aprove. Aprove ou rejeite na tela Aprovações; a mudança expira em {expires}:\n\n{link}\n\nVocê recebe esta mensagem como editor ou administrador que pode aprová-la."),
+    },
+    "approval-approved": {
+        "en-GB": ("Your change was approved: {record}",
+                  "Hello,\n\nThe change of safety-critical links of the record {record} that you sent on {created} (UTC) was approved by {by} on {at} (UTC) and now takes effect:\n\n{changes}\n\n+ added, − removed, ~ changed (before → after)."),
+        "pt-BR": ("A sua mudança foi aprovada: {record}",
+                  "Olá,\n\nA mudança nos links críticos do registro {record} que você enviou em {created} (UTC) foi aprovada por {by} em {at} (UTC) e passa a valer agora:\n\n{changes}\n\n+ incluído, − removido, ~ alterado (antes → depois)."),
+    },
+    "approval-rejected": {
+        "en-GB": ("Your change was rejected: {record}",
+                  "Hello,\n\nThe change of safety-critical links of the record {record} that you sent on {created} (UTC) was rejected by {by} on {at} (UTC). Nothing in the record changed.\n\n{changes}\n\nReason: {reason}\n\n+ added, − removed, ~ changed (before → after). Talk to {by} if you need to, and send the change again if it is still needed."),
+        "pt-BR": ("A sua mudança foi rejeitada: {record}",
+                  "Olá,\n\nA mudança nos links críticos do registro {record} que você enviou em {created} (UTC) foi rejeitada por {by} em {at} (UTC). Nada no registro foi alterado.\n\n{changes}\n\nMotivo: {reason}\n\n+ incluído, − removido, ~ alterado (antes → depois). Converse com {by} se precisar e envie a mudança de novo se ela ainda for necessária."),
+    },
+    "approval-expired": {
+        "en-GB": ("Your change expired without approval: {record}",
+                  "Hello,\n\nThe change of safety-critical links of the record {record} that you sent on {created} (UTC) was not approved within 7 days and expired on {at} (UTC). Nothing in the record changed.\n\n{changes}\n\n+ added, − removed, ~ changed (before → after). Send the change again if it is still needed, and ask another editor or administrator to approve it."),
+        "pt-BR": ("A sua mudança expirou sem aprovação: {record}",
+                  "Olá,\n\nA mudança nos links críticos do registro {record} que você enviou em {created} (UTC) não foi aprovada em 7 dias e expirou em {at} (UTC). Nada no registro foi alterado.\n\n{changes}\n\n+ incluído, − removido, ~ alterado (antes → depois). Envie a mudança de novo se ela ainda for necessária e peça a outro editor ou administrador que a aprove."),
+    },
+    "approval-conflict": {
+        "en-GB": ("Your change could not be approved: {record}",
+                  "Hello,\n\nThe change of safety-critical links of the record {record} that you sent on {created} (UTC) could not be written when {by} approved it on {at} (UTC): the record had changed since you opened it. The change was discarded and nothing in the record changed.\n\n{changes}\n\n+ added, − removed, ~ changed (before → after). Open the record again in the portal and send the change once more if it is still needed."),
+        "pt-BR": ("A sua mudança não pôde ser aprovada: {record}",
+                  "Olá,\n\nA mudança nos links críticos do registro {record} que você enviou em {created} (UTC) não pôde ser gravada quando {by} a aprovou em {at} (UTC): o registro tinha mudado desde que você o abriu. A mudança foi descartada e nada no registro foi alterado.\n\n{changes}\n\n+ incluído, − removido, ~ alterado (antes → depois). Abra o registro de novo no portal e envie a mudança outra vez se ela ainda for necessária."),
+    },
     "test": {
         "en-GB": ("Test message from the link management portal",
                   "Hello,\n\n"

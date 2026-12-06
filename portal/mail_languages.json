@@ -181,6 +181,26 @@
    "alert-safety-links-ok": [
     "Resuelto: todos los enlaces críticos vuelven a responder",
     "Hola:\n\nLas comprobaciones programadas del portal de gestión de enlaces encontraron que todas las direcciones de los enlaces críticos vuelven a responder. La alerta duraba desde {since}.\n\nRecibe este mensaje como administrador; puede desactivar las alertas en Opciones → Correo electrónico."
+   ],
+   "approval-requested": [
+    "Un cambio de enlaces críticos espera su aprobación: {record}",
+    "Hola:\n\n{by} cambió los enlaces críticos (estado de retirada, información de seguridad, prospecto, ficha técnica o instrucciones de uso) del registro {record} en el portal de gestión de enlaces. Su organización exige la aprobación de una segunda persona antes de que un cambio así surta efecto:\n\n{changes}\n\n+ añadido, − eliminado, ~ cambiado (antes → después). Nada cambia para quien escanea el código hasta que otro editor o administrador lo apruebe. Apruébelo o recházelo en la pantalla Aprobaciones; caduca el {expires}:\n\n{link}\n\nRecibe este mensaje como editor o administrador que puede aprobarlo."
+   ],
+   "approval-approved": [
+    "Se ha aprobado su cambio: {record}",
+    "Hola:\n\nEl cambio de los enlaces críticos del registro {record} que envió el {created} (UTC) fue aprobado por {by} el {at} (UTC) y ya surte efecto:\n\n{changes}\n\n+ añadido, − eliminado, ~ cambiado (antes → después)."
+   ],
+   "approval-rejected": [
+    "Se ha rechazado su cambio: {record}",
+    "Hola:\n\nEl cambio de los enlaces críticos del registro {record} que envió el {created} (UTC) fue rechazado por {by} el {at} (UTC). No ha cambiado nada en el registro.\n\n{changes}\n\nMotivo: {reason}\n\n+ añadido, − eliminado, ~ cambiado (antes → después). Hable con {by} si lo necesita y envíe el cambio de nuevo si aún hace falta."
+   ],
+   "approval-expired": [
+    "Su cambio ha caducado sin aprobación: {record}",
+    "Hola:\n\nEl cambio de los enlaces críticos del registro {record} que envió el {created} (UTC) no se aprobó en 7 días y caducó el {at} (UTC). No ha cambiado nada en el registro.\n\n{changes}\n\n+ añadido, − eliminado, ~ cambiado (antes → después). Envíe el cambio de nuevo si aún hace falta y pida a otro editor o administrador que lo apruebe."
+   ],
+   "approval-conflict": [
+    "No se ha podido aprobar su cambio: {record}",
+    "Hola:\n\nEl cambio de los enlaces críticos del registro {record} que envió el {created} (UTC) no se pudo guardar cuando {by} lo aprobó el {at} (UTC): el registro había cambiado desde que usted lo abrió. El cambio se ha descartado y no ha cambiado nada en el registro.\n\n{changes}\n\n+ añadido, − eliminado, ~ cambiado (antes → después). Vuelva a abrir el registro en el portal y envíe el cambio otra vez si aún hace falta."
    ]
   }
  },
@@ -366,6 +386,26 @@
    "alert-safety-links-ok": [
     "Résolu : tous les liens critiques répondent à nouveau",
     "Bonjour,\n\nLes vérifications planifiées du portail de gestion des liens ont trouvé toutes les adresses des liens critiques de nouveau en état de répondre. L'alerte durait depuis le {since}.\n\nVous recevez ce message en tant qu'administrateur ; vous pouvez désactiver les alertes dans Options → E-mail."
+   ],
+   "approval-requested": [
+    "Une modification de liens critiques attend votre approbation : {record}",
+    "Bonjour,\n\n{by} a modifié les liens critiques (statut de rappel, informations de sécurité, notice patient, résumé des caractéristiques du produit ou mode d'emploi) de la fiche {record} dans le portail de gestion des liens. Votre organisation exige l'approbation d'une deuxième personne avant qu'une telle modification ne prenne effet :\n\n{changes}\n\n+ ajouté, − supprimé, ~ modifié (avant → après). Rien ne change pour qui scanne le code tant qu'un autre éditeur ou administrateur ne l'a pas approuvée. Approuvez-la ou rejetez-la dans l'écran Approbations ; elle expire le {expires} :\n\n{link}\n\nVous recevez ce message en tant qu'éditeur ou administrateur pouvant l'approuver."
+   ],
+   "approval-approved": [
+    "Votre modification a été approuvée : {record}",
+    "Bonjour,\n\nLa modification des liens critiques de la fiche {record} que vous avez envoyée le {created} (UTC) a été approuvée par {by} le {at} (UTC) et prend effet maintenant :\n\n{changes}\n\n+ ajouté, − supprimé, ~ modifié (avant → après)."
+   ],
+   "approval-rejected": [
+    "Votre modification a été rejetée : {record}",
+    "Bonjour,\n\nLa modification des liens critiques de la fiche {record} que vous avez envoyée le {created} (UTC) a été rejetée par {by} le {at} (UTC). Rien n'a changé dans la fiche.\n\n{changes}\n\nMotif : {reason}\n\n+ ajouté, − supprimé, ~ modifié (avant → après). Parlez-en avec {by} si nécessaire et envoyez de nouveau la modification si elle est toujours utile."
+   ],
+   "approval-expired": [
+    "Votre modification a expiré sans approbation : {record}",
+    "Bonjour,\n\nLa modification des liens critiques de la fiche {record} que vous avez envoyée le {created} (UTC) n'a pas été approuvée en 7 jours et a expiré le {at} (UTC). Rien n'a changé dans la fiche.\n\n{changes}\n\n+ ajouté, − supprimé, ~ modifié (avant → après). Envoyez de nouveau la modification si elle est toujours utile et demandez à un autre éditeur ou administrateur de l'approuver."
+   ],
+   "approval-conflict": [
+    "Votre modification n'a pas pu être approuvée : {record}",
+    "Bonjour,\n\nLa modification des liens critiques de la fiche {record} que vous avez envoyée le {created} (UTC) n'a pas pu être enregistrée lorsque {by} l'a approuvée le {at} (UTC) : la fiche avait changé depuis que vous l'aviez ouverte. La modification a été abandonnée et rien n'a changé dans la fiche.\n\n{changes}\n\n+ ajouté, − supprimé, ~ modifié (avant → après). Rouvrez la fiche dans le portail et envoyez de nouveau la modification si elle est toujours utile."
    ]
   }
  },
@@ -551,6 +591,26 @@
    "alert-safety-links-ok": [
     "Behoben: alle sicherheitskritischen Links antworten wieder",
     "Guten Tag,\n\ndie geplanten Prüfungen des Portals zur Linkverwaltung haben festgestellt, dass alle Adressen der sicherheitskritischen Links wieder antworten. Die Warnung bestand seit {since}.\n\nSie erhalten diese Nachricht als Administrator; Warnungen können Sie unter Optionen → E-Mail ausschalten."
+   ],
+   "approval-requested": [
+    "Eine Änderung sicherheitskritischer Links wartet auf Ihre Freigabe: {record}",
+    "Guten Tag,\n\n{by} hat die sicherheitskritischen Links (Rückrufstatus, Sicherheitsinformationen, Packungsbeilage, Fachinformation oder Gebrauchsanweisung) des Datensatzes {record} im Portal zur Linkverwaltung geändert. Ihre Organisation verlangt die Freigabe durch eine zweite Person, bevor eine solche Änderung wirksam wird:\n\n{changes}\n\n+ hinzugefügt, − entfernt, ~ geändert (vorher → nachher). Für alle, die den Code scannen, ändert sich nichts, bis ein anderer Bearbeiter oder Administrator sie freigibt. Geben Sie sie im Bildschirm Freigaben frei oder lehnen Sie sie ab; sie verfällt am {expires}:\n\n{link}\n\nSie erhalten diese Nachricht als Bearbeiter oder Administrator, der sie freigeben kann."
+   ],
+   "approval-approved": [
+    "Ihre Änderung wurde freigegeben: {record}",
+    "Guten Tag,\n\ndie Änderung der sicherheitskritischen Links des Datensatzes {record}, die Sie am {created} (UTC) gesendet haben, wurde am {at} (UTC) von {by} freigegeben und ist jetzt wirksam:\n\n{changes}\n\n+ hinzugefügt, − entfernt, ~ geändert (vorher → nachher)."
+   ],
+   "approval-rejected": [
+    "Ihre Änderung wurde abgelehnt: {record}",
+    "Guten Tag,\n\ndie Änderung der sicherheitskritischen Links des Datensatzes {record}, die Sie am {created} (UTC) gesendet haben, wurde am {at} (UTC) von {by} abgelehnt. Am Datensatz hat sich nichts geändert.\n\n{changes}\n\nGrund: {reason}\n\n+ hinzugefügt, − entfernt, ~ geändert (vorher → nachher). Sprechen Sie bei Bedarf mit {by} und senden Sie die Änderung erneut, wenn sie noch nötig ist."
+   ],
+   "approval-expired": [
+    "Ihre Änderung ist ohne Freigabe verfallen: {record}",
+    "Guten Tag,\n\ndie Änderung der sicherheitskritischen Links des Datensatzes {record}, die Sie am {created} (UTC) gesendet haben, wurde nicht innerhalb von 7 Tagen freigegeben und ist am {at} (UTC) verfallen. Am Datensatz hat sich nichts geändert.\n\n{changes}\n\n+ hinzugefügt, − entfernt, ~ geändert (vorher → nachher). Senden Sie die Änderung erneut, wenn sie noch nötig ist, und bitten Sie einen anderen Bearbeiter oder Administrator, sie freizugeben."
+   ],
+   "approval-conflict": [
+    "Ihre Änderung konnte nicht freigegeben werden: {record}",
+    "Guten Tag,\n\ndie Änderung der sicherheitskritischen Links des Datensatzes {record}, die Sie am {created} (UTC) gesendet haben, konnte nicht gespeichert werden, als {by} sie am {at} (UTC) freigab: Der Datensatz hatte sich geändert, seit Sie ihn geöffnet hatten. Die Änderung wurde verworfen, und am Datensatz hat sich nichts geändert.\n\n{changes}\n\n+ hinzugefügt, − entfernt, ~ geändert (vorher → nachher). Öffnen Sie den Datensatz im Portal erneut und senden Sie die Änderung noch einmal, wenn sie noch nötig ist."
    ]
   }
  },
@@ -736,6 +796,26 @@
    "alert-safety-links-ok": [
     "Risolto: tutti i link critici rispondono di nuovo",
     "Gentile utente,\n\nle verifiche programmate del portale di gestione dei link hanno trovato che tutti gli indirizzi dei link critici rispondono di nuovo. L'avviso durava dal {since}.\n\nRiceve questo messaggio come amministratore; può disattivare gli avvisi in Opzioni → E-mail."
+   ],
+   "approval-requested": [
+    "Una modifica di link critici attende la sua approvazione: {record}",
+    "Gentile utente,\n\n{by} ha modificato i link critici (stato di richiamo, informazioni di sicurezza, foglietto illustrativo, riassunto delle caratteristiche del prodotto o istruzioni per l'uso) del record {record} nel portale di gestione dei link. La sua organizzazione richiede l'approvazione di una seconda persona prima che una modifica simile abbia effetto:\n\n{changes}\n\n+ aggiunto, − rimosso, ~ modificato (prima → dopo). Per chi scansiona il codice non cambia nulla finché un altro editor o amministratore non la approva. La approvi o la rifiuti nella schermata Approvazioni; scade il {expires}:\n\n{link}\n\nRiceve questo messaggio come editor o amministratore che può approvarla."
+   ],
+   "approval-approved": [
+    "La sua modifica è stata approvata: {record}",
+    "Gentile utente,\n\nla modifica dei link critici del record {record} che ha inviato il {created} (UTC) è stata approvata da {by} il {at} (UTC) e ha effetto da ora:\n\n{changes}\n\n+ aggiunto, − rimosso, ~ modificato (prima → dopo)."
+   ],
+   "approval-rejected": [
+    "La sua modifica è stata rifiutata: {record}",
+    "Gentile utente,\n\nla modifica dei link critici del record {record} che ha inviato il {created} (UTC) è stata rifiutata da {by} il {at} (UTC). Nel record non è cambiato nulla.\n\n{changes}\n\nMotivo: {reason}\n\n+ aggiunto, − rimosso, ~ modificato (prima → dopo). Se necessario ne parli con {by} e invii di nuovo la modifica se serve ancora."
+   ],
+   "approval-expired": [
+    "La sua modifica è scaduta senza approvazione: {record}",
+    "Gentile utente,\n\nla modifica dei link critici del record {record} che ha inviato il {created} (UTC) non è stata approvata entro 7 giorni ed è scaduta il {at} (UTC). Nel record non è cambiato nulla.\n\n{changes}\n\n+ aggiunto, − rimosso, ~ modificato (prima → dopo). Invii di nuovo la modifica se serve ancora e chieda a un altro editor o amministratore di approvarla."
+   ],
+   "approval-conflict": [
+    "Non è stato possibile approvare la sua modifica: {record}",
+    "Gentile utente,\n\nla modifica dei link critici del record {record} che ha inviato il {created} (UTC) non è stata salvata quando {by} l'ha approvata il {at} (UTC): il record era cambiato da quando lei lo aveva aperto. La modifica è stata scartata e nel record non è cambiato nulla.\n\n{changes}\n\n+ aggiunto, − rimosso, ~ modificato (prima → dopo). Riapra il record nel portale e invii di nuovo la modifica se serve ancora."
    ]
   }
  },
@@ -921,6 +1001,26 @@
    "alert-safety-links-ok": [
     "Çözüldü: tüm kritik bağlantılar yeniden yanıt veriyor",
     "Merhaba,\n\nBağlantı yönetim portalının planlı denetimleri, kritik bağlantıların tüm adreslerinin yeniden yanıt verdiğini buldu. Uyarı {since} tarihinden beri sürüyordu.\n\nBu mesajı yönetici olarak alıyorsunuz; uyarıları Seçenekler → E-posta bölümünden kapatabilirsiniz."
+   ],
+   "approval-requested": [
+    "Kritik bağlantılardaki bir değişiklik onayınızı bekliyor: {record}",
+    "Merhaba,\n\n{by}, bağlantı yönetim portalındaki {record} kaydının kritik bağlantılarını (geri çağırma durumu, güvenlik bilgisi, hasta prospektüsü, ürün özellikleri özeti veya kullanım talimatı) değiştirdi. Kuruluşunuz böyle bir değişikliğin geçerli olmasından önce ikinci bir kişinin onayını istiyor:\n\n{changes}\n\n+ eklendi, − kaldırıldı, ~ değiştirildi (önce → sonra). Başka bir düzenleyici veya yönetici onaylayana kadar kodu tarayanlar için hiçbir şey değişmez. Değişikliği Onaylar ekranında onaylayın veya reddedin; {expires} tarihinde süresi doluyor:\n\n{link}\n\nBu mesajı, onu onaylayabilecek bir düzenleyici veya yönetici olarak alıyorsunuz."
+   ],
+   "approval-approved": [
+    "Değişikliğiniz onaylandı: {record}",
+    "Merhaba,\n\n{created} (UTC) tarihinde gönderdiğiniz {record} kaydının kritik bağlantılarındaki değişiklik, {at} (UTC) tarihinde {by} tarafından onaylandı ve artık geçerli:\n\n{changes}\n\n+ eklendi, − kaldırıldı, ~ değiştirildi (önce → sonra)."
+   ],
+   "approval-rejected": [
+    "Değişikliğiniz reddedildi: {record}",
+    "Merhaba,\n\n{created} (UTC) tarihinde gönderdiğiniz {record} kaydının kritik bağlantılarındaki değişiklik, {at} (UTC) tarihinde {by} tarafından reddedildi. Kayıtta hiçbir şey değişmedi.\n\n{changes}\n\nGerekçe: {reason}\n\n+ eklendi, − kaldırıldı, ~ değiştirildi (önce → sonra). Gerekirse {by} ile konuşun ve hâlâ gerekliyse değişikliği yeniden gönderin."
+   ],
+   "approval-expired": [
+    "Değişikliğinizin süresi onaylanmadan doldu: {record}",
+    "Merhaba,\n\n{created} (UTC) tarihinde gönderdiğiniz {record} kaydının kritik bağlantılarındaki değişiklik 7 gün içinde onaylanmadı ve süresi {at} (UTC) tarihinde doldu. Kayıtta hiçbir şey değişmedi.\n\n{changes}\n\n+ eklendi, − kaldırıldı, ~ değiştirildi (önce → sonra). Hâlâ gerekliyse değişikliği yeniden gönderin ve başka bir düzenleyiciden veya yöneticiden onaylamasını isteyin."
+   ],
+   "approval-conflict": [
+    "Değişikliğiniz onaylanamadı: {record}",
+    "Merhaba,\n\n{created} (UTC) tarihinde gönderdiğiniz {record} kaydının kritik bağlantılarındaki değişiklik, {by} onu {at} (UTC) tarihinde onayladığında kaydedilemedi: kayıt, siz açtığınızdan beri değişmişti. Değişiklik atıldı ve kayıtta hiçbir şey değişmedi.\n\n{changes}\n\n+ eklendi, − kaldırıldı, ~ değiştirildi (önce → sonra). Hâlâ gerekliyse kaydı portalda yeniden açın ve değişikliği bir kez daha gönderin."
    ]
   }
  },
@@ -1106,6 +1206,26 @@
    "alert-safety-links-ok": [
     "已解决：所有安全关键链接已恢复访问",
     "您好：\n\n链接管理门户的定期检查发现，所有安全关键链接的地址均已恢复访问。该警报自 {since} 起持续。\n\n您以管理员身份收到此消息；可以在“选项 → 电子邮件”中关闭警报。"
+   ],
+   "approval-requested": [
+    "安全关键链接的更改正在等待您的批准：{record}",
+    "您好：\n\n{by} 在链接管理门户中更改了记录 {record} 的安全关键链接（召回状态、安全信息、患者说明书、产品特性摘要或使用说明）。您的组织要求此类更改在生效前须经第二个人批准：\n\n{changes}\n\n+ 新增，− 删除，~ 更改（之前 → 之后）。在另一位编辑者或管理员批准之前，扫描该代码的人看到的内容不会改变。请在“审批”页面批准或拒绝此更改；它将于 {expires} 过期：\n\n{link}\n\n您以可批准此更改的编辑者或管理员身份收到此消息。"
+   ],
+   "approval-approved": [
+    "您的更改已获批准：{record}",
+    "您好：\n\n您于 {created}（UTC）提交的记录 {record} 安全关键链接的更改已由 {by} 于 {at}（UTC）批准，现已生效：\n\n{changes}\n\n+ 新增，− 删除，~ 更改（之前 → 之后）。"
+   ],
+   "approval-rejected": [
+    "您的更改已被拒绝：{record}",
+    "您好：\n\n您于 {created}（UTC）提交的记录 {record} 安全关键链接的更改已由 {by} 于 {at}（UTC）拒绝。该记录没有任何改变。\n\n{changes}\n\n原因：{reason}\n\n+ 新增，− 删除，~ 更改（之前 → 之后）。如有需要，请与 {by} 沟通；如果仍需此更改，请重新提交。"
+   ],
+   "approval-expired": [
+    "您的更改未获批准，已过期：{record}",
+    "您好：\n\n您于 {created}（UTC）提交的记录 {record} 安全关键链接的更改在 7 天内未获批准，已于 {at}（UTC）过期。该记录没有任何改变。\n\n{changes}\n\n+ 新增，− 删除，~ 更改（之前 → 之后）。如果仍需此更改，请重新提交，并请另一位编辑者或管理员批准。"
+   ],
+   "approval-conflict": [
+    "您的更改无法被批准：{record}",
+    "您好：\n\n您于 {created}（UTC）提交的记录 {record} 安全关键链接的更改在 {by} 于 {at}（UTC）批准时无法写入：自您打开该记录以来，它已被更改。此更改已被丢弃，该记录没有任何改变。\n\n{changes}\n\n+ 新增，− 删除，~ 更改（之前 → 之后）。如果仍需此更改，请在门户中重新打开该记录并再次提交。"
    ]
   }
  },
@@ -1291,6 +1411,26 @@
    "alert-safety-links-ok": [
     "解決：安全上重要なリンクがすべて再び応答しています",
     "こんにちは。\n\nリンク管理ポータルの定期チェックで、安全上重要なリンクのすべてのアドレスが再び応答していることを確認しました。アラートは {since} から続いていました。\n\n管理者としてこのメッセージを受け取っています。［オプション］→［メール］でアラートをオフにできます。"
+   ],
+   "approval-requested": [
+    "安全上重要なリンクの変更があなたの承認を待っています：{record}",
+    "こんにちは。\n\n{by} がリンク管理ポータルでレコード {record} の安全上重要なリンク（回収状況、安全性情報、患者向け添付文書、製品特性概要または使用説明書）を変更しました。あなたの組織では、このような変更が有効になる前に 2 人目の承認が必要です：\n\n{changes}\n\n+ 追加、− 削除、~ 変更（変更前 → 変更後）。別の編集者または管理者が承認するまで、コードをスキャンする人に見える内容は変わりません。［承認］画面で承認または却下してください。期限は {expires} です：\n\n{link}\n\nこの変更を承認できる編集者または管理者としてこのメッセージを受け取っています。"
+   ],
+   "approval-approved": [
+    "変更が承認されました：{record}",
+    "こんにちは。\n\n{created}（UTC）に送信したレコード {record} の安全上重要なリンクの変更は、{at}（UTC）に {by} によって承認され、有効になりました：\n\n{changes}\n\n+ 追加、− 削除、~ 変更（変更前 → 変更後）。"
+   ],
+   "approval-rejected": [
+    "変更が却下されました：{record}",
+    "こんにちは。\n\n{created}（UTC）に送信したレコード {record} の安全上重要なリンクの変更は、{at}（UTC）に {by} によって却下されました。レコードは何も変わっていません。\n\n{changes}\n\n理由：{reason}\n\n+ 追加、− 削除、~ 変更（変更前 → 変更後）。必要に応じて {by} と相談し、まだ必要であれば変更をもう一度送信してください。"
+   ],
+   "approval-expired": [
+    "変更が承認されないまま期限切れになりました：{record}",
+    "こんにちは。\n\n{created}（UTC）に送信したレコード {record} の安全上重要なリンクの変更は 7 日以内に承認されず、{at}（UTC）に期限切れになりました。レコードは何も変わっていません。\n\n{changes}\n\n+ 追加、− 削除、~ 変更（変更前 → 変更後）。まだ必要であれば変更をもう一度送信し、別の編集者または管理者に承認を依頼してください。"
+   ],
+   "approval-conflict": [
+    "変更を承認できませんでした：{record}",
+    "こんにちは。\n\n{created}（UTC）に送信したレコード {record} の安全上重要なリンクの変更は、{at}（UTC）に {by} が承認した時点で書き込めませんでした。あなたが開いた後にレコードが変更されていたためです。変更は破棄され、レコードは何も変わっていません。\n\n{changes}\n\n+ 追加、− 削除、~ 変更（変更前 → 変更後）。まだ必要であれば、ポータルでレコードを開き直して変更をもう一度送信してください。"
    ]
   }
  },
@@ -1476,6 +1616,26 @@
    "alert-safety-links-ok": [
     "해결됨: 모든 안전 관련 중요 링크가 다시 응답합니다",
     "안녕하십니까.\n\n링크 관리 포털의 예약 점검에서 안전 관련 중요 링크의 모든 주소가 다시 응답하는 것을 확인했습니다. 알림은 {since}부터 계속되었습니다.\n\n관리자로서 이 메시지를 받습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
+   ],
+   "approval-requested": [
+    "안전 관련 중요 링크 변경이 승인을 기다리고 있습니다: {record}",
+    "안녕하십니까.\n\n{by}이(가) 링크 관리 포털에서 레코드 {record}의 안전 관련 중요 링크(회수 상태, 안전 정보, 환자용 설명서, 제품 특성 요약 또는 사용 설명서)를 변경했습니다. 귀하의 조직은 이러한 변경이 적용되기 전에 두 번째 사람의 승인을 요구합니다:\n\n{changes}\n\n+ 추가, − 삭제, ~ 변경(이전 → 이후). 다른 편집자나 관리자가 승인할 때까지 코드를 스캔하는 사람에게는 아무것도 바뀌지 않습니다. 승인 화면에서 승인하거나 거부하십시오. {expires}에 만료됩니다:\n\n{link}\n\n이 변경을 승인할 수 있는 편집자 또는 관리자로서 이 메시지를 받습니다."
+   ],
+   "approval-approved": [
+    "변경이 승인되었습니다: {record}",
+    "안녕하십니까.\n\n{created}(UTC)에 보낸 레코드 {record}의 안전 관련 중요 링크 변경이 {at}(UTC)에 {by}에 의해 승인되어 이제 적용됩니다:\n\n{changes}\n\n+ 추가, − 삭제, ~ 변경(이전 → 이후)."
+   ],
+   "approval-rejected": [
+    "변경이 거부되었습니다: {record}",
+    "안녕하십니까.\n\n{created}(UTC)에 보낸 레코드 {record}의 안전 관련 중요 링크 변경이 {at}(UTC)에 {by}에 의해 거부되었습니다. 레코드는 바뀌지 않았습니다.\n\n{changes}\n\n사유: {reason}\n\n+ 추가, − 삭제, ~ 변경(이전 → 이후). 필요하면 {by}와(과) 이야기하고, 아직 필요한 변경이라면 다시 보내십시오."
+   ],
+   "approval-expired": [
+    "변경이 승인 없이 만료되었습니다: {record}",
+    "안녕하십니까.\n\n{created}(UTC)에 보낸 레코드 {record}의 안전 관련 중요 링크 변경이 7일 안에 승인되지 않아 {at}(UTC)에 만료되었습니다. 레코드는 바뀌지 않았습니다.\n\n{changes}\n\n+ 추가, − 삭제, ~ 변경(이전 → 이후). 아직 필요한 변경이라면 다시 보내고 다른 편집자나 관리자에게 승인을 요청하십시오."
+   ],
+   "approval-conflict": [
+    "변경을 승인할 수 없었습니다: {record}",
+    "안녕하십니까.\n\n{created}(UTC)에 보낸 레코드 {record}의 안전 관련 중요 링크 변경은 {by}이(가) {at}(UTC)에 승인했을 때 저장할 수 없었습니다. 귀하가 연 뒤에 레코드가 바뀌었기 때문입니다. 변경은 폐기되었고 레코드는 바뀌지 않았습니다.\n\n{changes}\n\n+ 추가, − 삭제, ~ 변경(이전 → 이후). 아직 필요한 변경이라면 포털에서 레코드를 다시 열고 변경을 한 번 더 보내십시오."
    ]
   }
  },
@@ -1661,6 +1821,26 @@
    "alert-safety-links-ok": [
     "हल हुआ: सभी सुरक्षा-महत्वपूर्ण लिंक फिर से जवाब दे रहे हैं",
     "नमस्ते,\n\nलिंक प्रबंधन पोर्टल की निर्धारित जाँचों में सुरक्षा-महत्वपूर्ण लिंकों के सभी पते फिर से जवाब देते पाए गए। अलर्ट {since} से चल रहा था।\n\nआपको यह संदेश व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
+   ],
+   "approval-requested": [
+    "सुरक्षा-महत्वपूर्ण लिंक का एक बदलाव आपकी स्वीकृति की प्रतीक्षा में है: {record}",
+    "नमस्ते,\n\n{by} ने लिंक प्रबंधन पोर्टल में रिकॉर्ड {record} के सुरक्षा-महत्वपूर्ण लिंक (रिकॉल स्थिति, सुरक्षा जानकारी, रोगी पत्रक, उत्पाद विशेषताओं का सारांश या उपयोग निर्देश) बदले। आपका संगठन ऐसे बदलाव के लागू होने से पहले किसी दूसरे व्यक्ति की स्वीकृति माँगता है:\n\n{changes}\n\n+ जोड़ा गया, − हटाया गया, ~ बदला गया (पहले → बाद में)। जब तक कोई दूसरा संपादक या व्यवस्थापक इसे स्वीकृत नहीं करता, कोड स्कैन करने वालों के लिए कुछ नहीं बदलता। इसे स्वीकृतियाँ स्क्रीन पर स्वीकृत या अस्वीकार करें; यह {expires} को समाप्त हो जाएगा:\n\n{link}\n\nआपको यह संदेश ऐसे संपादक या व्यवस्थापक के रूप में मिल रहा है जो इसे स्वीकृत कर सकता है।"
+   ],
+   "approval-approved": [
+    "आपका बदलाव स्वीकृत हुआ: {record}",
+    "नमस्ते,\n\nरिकॉर्ड {record} के सुरक्षा-महत्वपूर्ण लिंक का जो बदलाव आपने {created} (UTC) को भेजा था, उसे {by} ने {at} (UTC) को स्वीकृत किया और अब वह लागू है:\n\n{changes}\n\n+ जोड़ा गया, − हटाया गया, ~ बदला गया (पहले → बाद में)।"
+   ],
+   "approval-rejected": [
+    "आपका बदलाव अस्वीकार किया गया: {record}",
+    "नमस्ते,\n\nरिकॉर्ड {record} के सुरक्षा-महत्वपूर्ण लिंक का जो बदलाव आपने {created} (UTC) को भेजा था, उसे {by} ने {at} (UTC) को अस्वीकार किया। रिकॉर्ड में कुछ नहीं बदला।\n\n{changes}\n\nकारण: {reason}\n\n+ जोड़ा गया, − हटाया गया, ~ बदला गया (पहले → बाद में)। ज़रूरत हो तो {by} से बात करें, और यदि बदलाव अब भी आवश्यक है तो उसे फिर से भेजें।"
+   ],
+   "approval-expired": [
+    "आपका बदलाव बिना स्वीकृति के समाप्त हो गया: {record}",
+    "नमस्ते,\n\nरिकॉर्ड {record} के सुरक्षा-महत्वपूर्ण लिंक का जो बदलाव आपने {created} (UTC) को भेजा था, वह 7 दिनों में स्वीकृत नहीं हुआ और {at} (UTC) को समाप्त हो गया। रिकॉर्ड में कुछ नहीं बदला।\n\n{changes}\n\n+ जोड़ा गया, − हटाया गया, ~ बदला गया (पहले → बाद में)। यदि बदलाव अब भी आवश्यक है तो उसे फिर से भेजें और किसी दूसरे संपादक या व्यवस्थापक से उसे स्वीकृत करने को कहें।"
+   ],
+   "approval-conflict": [
+    "आपका बदलाव स्वीकृत नहीं किया जा सका: {record}",
+    "नमस्ते,\n\nरिकॉर्ड {record} के सुरक्षा-महत्वपूर्ण लिंक का जो बदलाव आपने {created} (UTC) को भेजा था, वह तब सहेजा नहीं जा सका जब {by} ने उसे {at} (UTC) को स्वीकृत किया: आपके खोलने के बाद रिकॉर्ड बदल चुका था। बदलाव रद्द कर दिया गया और रिकॉर्ड में कुछ नहीं बदला।\n\n{changes}\n\n+ जोड़ा गया, − हटाया गया, ~ बदला गया (पहले → बाद में)। यदि बदलाव अब भी आवश्यक है तो पोर्टल में रिकॉर्ड फिर से खोलें और बदलाव एक बार और भेजें।"
    ]
   }
  },
@@ -1846,6 +2026,26 @@
    "alert-safety-links-ok": [
     "تم الحل: جميع الروابط البالغة الأهمية للسلامة تستجيب من جديد",
     "مرحبًا،\n\nوجدت الفحوص المجدولة لبوابة إدارة الروابط أن جميع عناوين الروابط البالغة الأهمية للسلامة تستجيب من جديد. استمر التنبيه منذ {since}.\n\nتتلقى هذه الرسالة بصفتك مسؤولًا؛ يمكنك إيقاف التنبيهات من الخيارات ← البريد الإلكتروني."
+   ],
+   "approval-requested": [
+    "تغيير في روابط بالغة الأهمية للسلامة ينتظر موافقتك: {record}",
+    "مرحبًا،\n\nغيّر {by} الروابط البالغة الأهمية للسلامة (حالة الاستدعاء أو معلومات السلامة أو نشرة المريض أو ملخص خصائص المنتج أو تعليمات الاستخدام) للسجل {record} في بوابة إدارة الروابط. تطلب مؤسستك موافقة شخص ثانٍ قبل أن يسري مثل هذا التغيير:\n\n{changes}\n\n+ مضاف، − محذوف، ~ مغيَّر (قبل → بعد). لا يتغير شيء لمن يمسح الرمز حتى يوافق عليه محرِّر أو مسؤول آخر. وافق عليه أو ارفضه في شاشة الموافقات؛ تنتهي صلاحيته في {expires}:\n\n{link}\n\nتتلقى هذه الرسالة بصفتك محرِّرًا أو مسؤولًا يمكنه الموافقة عليه."
+   ],
+   "approval-approved": [
+    "تمت الموافقة على تغييرك: {record}",
+    "مرحبًا،\n\nوافق {by} في {at} (UTC) على تغيير الروابط البالغة الأهمية للسلامة للسجل {record} الذي أرسلته في {created} (UTC)، وأصبح ساريًا الآن:\n\n{changes}\n\n+ مضاف، − محذوف، ~ مغيَّر (قبل → بعد)."
+   ],
+   "approval-rejected": [
+    "تم رفض تغييرك: {record}",
+    "مرحبًا،\n\nرفض {by} في {at} (UTC) تغيير الروابط البالغة الأهمية للسلامة للسجل {record} الذي أرسلته في {created} (UTC). لم يتغير شيء في السجل.\n\n{changes}\n\nالسبب: {reason}\n\n+ مضاف، − محذوف، ~ مغيَّر (قبل → بعد). تحدّث مع {by} إذا لزم الأمر، وأرسل التغيير مرة أخرى إذا كان لا يزال مطلوبًا."
+   ],
+   "approval-expired": [
+    "انتهت صلاحية تغييرك دون موافقة: {record}",
+    "مرحبًا،\n\nلم تتم الموافقة خلال 7 أيام على تغيير الروابط البالغة الأهمية للسلامة للسجل {record} الذي أرسلته في {created} (UTC)، وانتهت صلاحيته في {at} (UTC). لم يتغير شيء في السجل.\n\n{changes}\n\n+ مضاف، − محذوف، ~ مغيَّر (قبل → بعد). أرسل التغيير مرة أخرى إذا كان لا يزال مطلوبًا، واطلب من محرِّر أو مسؤول آخر الموافقة عليه."
+   ],
+   "approval-conflict": [
+    "تعذّرت الموافقة على تغييرك: {record}",
+    "مرحبًا،\n\nتعذّر حفظ تغيير الروابط البالغة الأهمية للسلامة للسجل {record} الذي أرسلته في {created} (UTC) عندما وافق عليه {by} في {at} (UTC): كان السجل قد تغيّر منذ أن فتحته. تم تجاهل التغيير ولم يتغير شيء في السجل.\n\n{changes}\n\n+ مضاف، − محذوف، ~ مغيَّر (قبل → بعد). افتح السجل مرة أخرى في البوابة وأرسل التغيير مرة أخرى إذا كان لا يزال مطلوبًا."
    ]
   }
  }

@@ -10,8 +10,8 @@ organisation's objects.
    403 access.serverAdmin, 401 api.keyMissing, 403 api.scope); an actor the gates admit is never refused with one of
    those codes. The program reads behaviour, never the decorators.
 3. The other organisation: every route that takes an organisation's object (a record, a user, an API key, a domain, a
-   brand, a single sign-on scope, a job token, an import token, a session, an organisation's id, a receipt) is called
-   by every actor that must not reach that object: refused (or the object ignored), nothing of another scope in the
+   brand, a single sign-on scope, a job token, an import token, a session, an organisation's id, a receipt, a pending
+   change) is called by every actor that must not reach that object: refused (or the object ignored), nothing of another scope in the
    answer, and nothing in the portal's database or the data entry API changed by the whole sweep.
 4. Confinement: no answer to an actor confined to its own scope (an organisation's users and keys, the operator's users
    that are not server administrators, the anonymous caller) carries an identifier of another scope — the
@@ -194,6 +194,17 @@ r = setup["beta-editor"].post("/portal/api/import/preview", json={
 B_IMPORT = (r.get_json() or {}).get("token")
 assert r.status_code == 200 and B_IMPORT, r.get_json()
 B_SESSION = setup["beta-reader"].get("/portal/api/sessions").get_json()["sessions"][0]["id"]
+# a change of a safety-critical link waiting for a second person (ADR 0073 §4); the setting switched off again, the
+# pending change kept, so that the sweep's own saves are written as before
+r = setup["beta-admin"].put("/portal/api/approval/required", json={"tenant": B_ID, "enabled": True})
+assert r.status_code == 200, r.get_json()
+r = setup["beta-editor"].post("/portal/api/record", json={**record(BETA, "Betanova"), "links": [
+    *record(BETA, "Betanova")["links"], {"linkType": "gs1:epil", "url": "https://betanova.example/leaflet",
+                                         "hreflang": ["en"], "title": "Leaflet"}]})
+B_PENDING = (r.get_json() or {}).get("pending")
+assert r.status_code == 202 and B_PENDING, r.get_json()
+r = setup["beta-admin"].put("/portal/api/approval/required", json={"tenant": B_ID, "enabled": False})
+assert r.status_code == 200, r.get_json()
 B_RECEIPT = f"{B_ID}/audit:1:{'0' * 64}"
 
 # what each scope's people asked of the resolver and of the tenant API (the request log's views)
@@ -208,7 +219,7 @@ store.col("api_requests").insert_many([{"t": NOW - timedelta(minutes=3), "tenant
 # what must never reach an actor confined to another scope (compared without case)
 FOREIGN = {
     "A": ["acmeline", A_ID, A_PREFIX, "acme-", *(KEYS[k][1] for k in KEYS if KEYS[k][3] == "A")],
-    "B": ["betanova", B_ID, B_PREFIX, "beta-", B_KEY_ID, B_JOB, B_IMPORT, B_SESSION],
+    "B": ["betanova", B_ID, B_PREFIX, "beta-", B_KEY_ID, B_JOB, B_IMPORT, B_SESSION, B_PENDING],
     "operator": ["operator-records", OPER[1:], KEYS["op-key-read"][1]],
 }
 
@@ -402,6 +413,13 @@ ROUTES = [
     Route("PUT", "/portal/api/resolution/strict", AD, "/portal/api/resolution/strict", {}),
     Route("PUT", "/portal/api/second-factor/required", AD, "/portal/api/second-factor/required", {}),
     Route("PUT", "/portal/api/safety/checks", AD, "/portal/api/safety/checks", {}),
+    Route("PUT", "/portal/api/approval/required", AD, "/portal/api/approval/required", {}),
+    Route("GET", "/portal/api/approvals", ED, "/portal/api/approvals"),
+    Route("POST", "/portal/api/approvals/<pending_id>/approve", ED, "/portal/api/approvals/{pending}/approve",
+          other="pending"),
+    Route("POST", "/portal/api/approvals/<pending_id>/reject", ED, "/portal/api/approvals/{pending}/reject",
+          {"reason": "matrix"}, other="pending"),
+    Route("DELETE", "/portal/api/approvals/<pending_id>", ED, "/portal/api/approvals/{pending}", other="pending"),
     Route("PUT", "/portal/api/targets/hosts", AD, "/portal/api/targets/hosts", {}),
     Route("GET", "/portal/api/alerts", AD, "/portal/api/alerts?tenant={tenant}", other="tenant", expect="ignored",
           server="reach"),
@@ -485,6 +503,8 @@ ROUTES = [
           "/portal/api/v1/records/01/{gtin}", other=REC),
     Route("GET", "/portal/api/v1/labels/<key>/<path:value>", ("key", "labels:read"),
           "/portal/api/v1/labels/01/{gtin}", other=REC),
+    Route("GET", "/portal/api/v1/pending/<pending_id>", ("key", "records:read"), "/portal/api/v1/pending/{pending}",
+          other="pending"),
     Route("GET", "/portal/api/v1/stats", ("key", "stats:read"), "/portal/api/v1/stats"),
 ]
 GATE_CODES = {"auth.required", "password.mustChange", "access.role", "access.serverAdmin", "api.keyMissing",
@@ -543,7 +563,8 @@ def neutral(actor: Actor) -> dict:
     value = NEW[actor.home or "operator"]
     return {"gtin": value, "sheet": sheet_of(value), "user": "nobody-here", "key": "k-000000000000",
             "domain": "none.example", "prefix": "7790000", "scope": "t-000000000000", "tenant": "t-000000000000",
-            "token": "0" * 32, "itoken": "0" * 32, "ref": "0" * 16, "receipt": "operator/audit:1:" + "0" * 64}
+            "token": "0" * 32, "itoken": "0" * 32, "ref": "0" * 16, "receipt": "operator/audit:1:" + "0" * 64,
+            "pending": "0" * 24}
 
 
 OTHER_RECORDS = {   # the records another scope holds, as seen from each home (and each limited actor)
@@ -561,7 +582,7 @@ def other_targets(actor: Actor, route: Route) -> list[dict]:
     objects = {"user": {"user": "beta-reader"}, "key": {"key": B_KEY_ID}, "domain": {"domain": B_DOMAIN},
                "brand": {"prefix": B_PREFIX}, "sso": {"scope": B_ID}, "job": {"token": B_JOB},
                "import": {"itoken": B_IMPORT}, "session": {"ref": B_SESSION}, "tenant": {"tenant": B_ID},
-               "receipt": {"receipt": B_RECEIPT}}
+               "receipt": {"receipt": B_RECEIPT}, "pending": {"pending": B_PENDING}}
     return [{**base, **objects[route.other]}]
 
 

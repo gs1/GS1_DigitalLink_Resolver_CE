@@ -12,6 +12,7 @@ Responses carry message *codes* (e.g. "save.updated", "gtin.checkDigit") instead
 the front end renders them in the user's language from static/i18n.js.
 """
 import base64
+import copy
 import csv
 import io
 import itertools
@@ -33,6 +34,7 @@ from flask import Flask, Response, g, jsonify, redirect, request, send_from_dire
 from pymongo.errors import OperationFailure, PyMongoError
 
 import gs1
+import approvals
 import jobs
 import journal
 import label
@@ -579,8 +581,10 @@ def journal_first(anchor: str, pairs: list, doc: dict | None, action: str):
     when it cannot be; a failure inside adds change-failed naming the attempt; a success updates the record's "last
     change" metadata, which never makes a save fail."""
     qpath = gs1.qualifier_path(pairs, encode=False)
+    # a change written by its approval (ADR 0073 §4.5): the pending change's id and author in the event's detail
+    extra = {"detail": g.approval_detail} if g.get("approval_detail") else {}
     try:
-        ref = write_event(action, anchor=anchor, qpath=qpath, doc=doc)
+        ref = write_event(action, anchor=anchor, qpath=qpath, doc=doc, **extra)
     except (OSError, PyMongoError, store.LockTimeout) as exc:
         log.error("Journal not written, %s of %s refused: %s", action, meta.key(anchor, qpath), exc)
         raise JournalUnavailable() from exc
@@ -1782,6 +1786,7 @@ def config():
                               for d in domains.verified(g.tenant)]},
         preferences=preferences_of(users.get(g.user) or {}),
         exportLimit=export_limit(),
+        approvals=approvals_shown(),
         gcpTable=gcp_summary(),
         # the keys with an EPC and what a record needs before it has one (portal/epc.py; ADR 0010, section 8)
         epc={ai: epc.MINIMUM.get(ai, {}) for ai in epc.KEY_SCHEMES},
@@ -1915,6 +1920,8 @@ def get_record():
         "description": "", "links": [], "landingPage": False,
         # the record's revision (ADR 0058): sent back with the save and the delete as If-Match
         "revision": revision.of(target),
+        # a change of its safety-critical links waiting for a second person (ADR 0073 §4.8)
+        "pendingApproval": pending_view(anchor, pairs),
     }
     if target:
         shown, landing, own_default = gs1.record_view(target.get("links") or [], default)
@@ -1928,6 +1935,17 @@ def get_record():
             "hreflang": l.get("hreflang") or ["pt"], "context": l.get("context") or [],
         } for l in shown]
     return with_etag(jsonify(result), 200, result["revision"])
+
+
+def pending_view(anchor: str, pairs: list) -> dict | None:
+    """The record's pending change still open, as the editor shows it; None without one (or when the portal's database
+    cannot say)."""
+    try:
+        pending = approvals.find_open(anchor, gs1.qualifier_path(pairs, encode=False))
+    except PyMongoError as exc:
+        log.warning("Pending change of %s not read: %s", anchor, exc)
+        return None
+    return approvals.public(pending, g.user) if pending else None
 
 
 @app.post("/portal/api/record")
@@ -1944,9 +1962,12 @@ def save_record():
     uri = gs1.digital_link(link_base(anchor), anchor,
                            gs1.join_informative(pairs, gs1.pairs_from(doc.get("informativeQualifiers"))))
     key_doc = key_record_document(anchor, pairs, doc, data.get("keyRecord"))
-    if key_doc and precondition:         # out of date: refused before the key's own record is written
+    if key_doc:
         entries, _ = read_entries(anchor)
-        check_precondition(precondition, find_entry(entries, doc.get("qualifiers", [])))
+        target = find_entry(entries, doc.get("qualifiers", []))
+        check_precondition(precondition, target)         # out of date: refused before the key's own record is written
+        # both records wait together for a second person when either changes safety-critical links (ADR 0073 §4)
+        hold_for_approval(anchor, pairs, "save", doc, target, key_doc)
     if key_doc:
         store_record(anchor, [], key_doc)        # first, so the qualified record is never without a default above it
     saved = {}
@@ -2044,13 +2065,18 @@ def store_record(anchor: str, pairs: list, doc: dict, precondition=None, saved: 
     # Explicit default links (ADR 0011, amendment): a key whose records use them takes this record's default target
     # as its own links of type gs1:defaultLink; a record that uses its page turns the key's other records to them
     # first, each keeping its own default target. Otherwise the default link type is shared (section 2.5.9 model).
-    if others and current_default == gs1.LANDING_TYPE and doc["defaultLinktype"] != gs1.LANDING_TYPE:
+    take_explicit = bool(others and current_default == gs1.LANDING_TYPE and doc["defaultLinktype"] != gs1.LANDING_TYPE)
+    turn_others = bool(others and doc["defaultLinktype"] == gs1.LANDING_TYPE and current_default != gs1.LANDING_TYPE)
+    if others and not take_explicit and not turn_others and doc["defaultLinktype"] != current_default:
+        raise ValidationError("default.sharedMismatch", linkType=current_default, entries=describe_entries(others))
+    # a change of safety-critical links waits for a second person when the organisation asks for it (ADR 0073 §4):
+    # approvals.Held, nothing written
+    hold_for_approval(anchor, pairs, "save", doc, target)
+    if take_explicit:
         doc["links"] = doc["links"] + gs1.explicit_default_links(doc["links"], doc["defaultLinktype"])
         doc["defaultLinktype"] = gs1.LANDING_TYPE
-    if others and doc["defaultLinktype"] == gs1.LANDING_TYPE and current_default != gs1.LANDING_TYPE:
+    if turn_others:
         turn_to_explicit_defaults(anchor, others, current_default)
-    elif others and doc["defaultLinktype"] != current_default:
-        raise ValidationError("default.sharedMismatch", linkType=current_default, entries=describe_entries(others))
 
     # Case 1: new key, or new batch/lot on an existing GTIN → POST /new (upsert appends the entry)
     if target is None:
@@ -2103,6 +2129,79 @@ def tell_safety_changes(anchor: str, pairs: list, before: list, after: list) -> 
         batch.append({"tenant": owner, "record": record, "changes": found})
         return
     safetylinks.tell(owner, record, found, g.get("user") or "-")
+
+
+def write_via() -> str:
+    """How a write reached the portal: "import" (an import's worker), "api:<key id>" (the tenant API) or "editor"."""
+    if g.get("safety_batch") is not None:
+        return "import"
+    if g.get("api_key"):
+        return f"api:{g.api_key['_id']}"
+    return "editor"
+
+
+def hold_for_approval(anchor: str, pairs: list, kind: str, doc: dict | None, target: dict | None,
+                      key_doc: dict | None = None) -> None:
+    """Approval by a second person (ADR 0073 §4): a save (kind "save", the record doc and, from the editor, the key's
+    own record key_doc created with it) or a delete (kind "delete") that changes safety-critical links of a record
+    whose organisation requires approval is kept as a pending change, its approvers told, and approvals.Held raised:
+    nothing is written. 409 approval.pendingExists when the record already has one. Nothing happens for a write
+    that changes no safety-critical link, without the setting, or while an approval writes its change."""
+    if g.get("approving"):
+        return
+    found = safetylinks.changes((target or {}).get("links") or [], doc["links"] if kind == "save" else [])
+    key_record = safetylinks.record_text(anchor, [])
+    if key_doc:
+        found += [{**c, "on": key_record} for c in safetylinks.changes([], key_doc["links"])]
+    if not found:
+        return
+    owner = tenants.owner(anchor, getattr(g, "tenants", None) or tenants.load())
+    if not approvals.required(owner):
+        return
+    qpath = gs1.qualifier_path(pairs, encode=False)
+    existing = approvals.find_open(anchor, qpath)
+    if existing:
+        raise approvals.ApprovalError("approval.pendingExists", 409, author=existing["author"],
+                                      at=store.iso(existing["created"]), id=existing["_id"])
+    record = safetylinks.record_text(anchor, pairs)
+    via = write_via()
+    pending = approvals.create(owner, anchor, pairs, qpath, record, kind, copy.deepcopy(doc), revision.of(target),
+                               g.get("user") or "-", via, found, copy.deepcopy(key_doc))
+    detail = f"id={pending['_id']} record={record} kind={kind} via={via} changes={len(found)}"
+    audit.info("user=%s action=approval-requested %s", g.get("user"), detail)
+    log_event("approval-requested", tenant=owner, detail=detail)
+    tell_approvers(pending)
+    raise approvals.Held(pending)
+
+
+def approval_lines(pending: dict) -> str:
+    """The changes of a pending change as the messages show them, one per line."""
+    return "\n".join((c["on"] + ": " if c.get("on") else "") + safetylinks.line(c) for c in pending.get("changes") or [])
+
+
+def tell_approvers(pending: dict) -> int:
+    """approval-requested to the organisation's editors and administrators whose prefixes cover the record, but its
+    author (alerts). Never raises."""
+    try:
+        return sum(bool(notify.send(name, "approval-requested", record=pending["record"], by=pending["author"],
+                                    changes=approval_lines(pending), expires=store.iso(pending["expiresAt"])[:10],
+                                    link=notify.link_base() + "/portal/#approvals"))
+                   for name in approvals.approvers(pending["tenant"], pending["anchor"]) if name != pending["author"])
+    except PyMongoError as exc:
+        log.warning("Approvers of %s not told: %s", pending["_id"], exc)
+        return 0
+
+
+def tell_author(pending: dict, template: str, **params) -> None:
+    """One of approval-approved, -rejected, -expired, -conflict to the pending change's author (security); nothing
+    for a change made through the tenant API (no account). Never raises."""
+    if pending["author"].startswith("api:"):
+        return
+    try:
+        notify.send(pending["author"], template, record=pending["record"], changes=approval_lines(pending),
+                    at=notify.now_text(), created=store.iso(pending["created"]).replace("T", " ")[:16], **params)
+    except PyMongoError as exc:
+        log.warning("Author of %s not told: %s", pending["_id"], exc)
 
 
 def note_revision(saved: dict | None, body) -> None:
@@ -2163,6 +2262,7 @@ def remove_record(anchor: str, pairs: list, precondition=None) -> None:
     check_precondition(precondition, target)
     if target is None:
         raise ValidationError("record.notFound")
+    hold_for_approval(anchor, pairs, "delete", None, target)         # ADR 0073 §4: approvals.Held, nothing removed
     with journal_first(anchor, pairs, target, "delete"):
         delete_one_record(anchor, target.get("qualifiers") or [], precondition)
 
@@ -2727,7 +2827,10 @@ def run_import_job(job: dict, reporter: "jobs.Reporter") -> None:
     results = list(job.get("results") or [])[:job.get("done", 0)]
 
     def logged(**more) -> dict:
-        counts = {a: sum(1 for r in results if r["action"] == a) for a in ("created", "updated", "failed")}
+        # records held for a second person (ADR 0073 §4.8) counted only when there are some, so the entry stays as it was
+        actions = ("created", "updated", "pending", "failed") if any(r["action"] == "pending" for r in results) \
+            else ("created", "updated", "failed")
+        counts = {a: sum(1 for r in results if r["action"] == a) for a in actions}
         detail = " ".join(f"{k}={v}" for k, v in {**counts, **more}.items())
         audit.info("user=%s action=import %s", user, detail)
         log_event("import", detail=detail)
@@ -2766,7 +2869,9 @@ def run_import_job(job: dict, reporter: "jobs.Reporter") -> None:
                     if not allowed(item["anchor"]):
                         raise ValidationError("access.prefix")
                     result["action"] = "created" if store_record(item["anchor"], pairs, item["doc"]) else "updated"
-                except (ValidationError, UpstreamError) as exc:
+                except approvals.Held as held:           # waits for a second person (ADR 0073 §4.8)
+                    result.update(action="pending", pending=held.pending["_id"], changes=held.pending["changes"])
+                except (ValidationError, UpstreamError, approvals.ApprovalError) as exc:
                     result.update(action="failed", code=exc.code, params=exc.params)
                 results.append(result)
                 try:
@@ -3452,6 +3557,7 @@ def organisation_page():
         "targets": {**targets.hosts(chosen), "editable": not g.support},
         "secondFactor": {**secondfactor.required_setting(chosen), "editable": not g.support,
                          "missing": secondfactor.missing(chosen)},
+        "approval": {**approvals.view(chosen), "editable": not g.support},
         "prefixChecks": prefix_checks(tenant["prefixes"] if tenant else []),
         "gcpTable": gcp_summary(),
         "canEditPrefixes": bool(g.server_admin and not g.support and tenant),
@@ -3566,6 +3672,193 @@ def set_safety_checks():
         audit.info("user=%s action=safety-checks tenant=%s %s", g.user, tenant_id or "-", detail)
         log_event("safety-checks", tenant=tenant_id, detail=detail)
     return message("safety.checksSaved", 200, safetyChecks={**safetylinks.view(tenant_id), "editable": True})
+
+
+# --------------------------------------------------------------------------- approval by a second person (ADR 0073 §4)
+@app.errorhandler(approvals.ApprovalError)
+def on_approval_error(err):
+    """A request about approvals refused (or a write refused while its record waits for one): its status and code."""
+    return message(err.code, err.status, params=err.params)
+
+
+@app.errorhandler(approvals.Held)
+def on_held(err):
+    """A write kept as a pending change: 202 approval.pending with its id, its expiry and where the tenant API reads
+    its state."""
+    pending = err.pending
+    return message("approval.pending", 202, pending=pending["_id"], expiresAt=store.iso(pending["expiresAt"]),
+                   url=f"/portal/api/v1/pending/{pending['_id']}", changes=pending["changes"],
+                   params={"expires": store.iso(pending["expiresAt"]), "count": len(pending["changes"])})
+
+
+@app.put("/portal/api/approval/required")
+@require_login
+@admin_required
+def set_approval_required():
+    """{"tenant": id or "operator", "enabled": bool}: whether changes of the organisation's safety-critical links wait
+    for a second person (ADR 0073 §4.1). An organisation's administrators set their own; a server administrator any,
+    and the operator's scope, outside support access. 422 approval.tooFew while fewer than two editors or
+    administrators could approve. Journalled."""
+    data = request.get_json(silent=True) or {}
+    if g.support:
+        return message("approval.readOnly", 403)
+    chosen = str(data.get("tenant") or "").strip()
+    if not g.server_admin:
+        if chosen != g.account_tenant:                 # another organisation's: as if it did not exist
+            return message("tenants.unknown", 404)
+    elif chosen != "operator" and not any(t["id"] == chosen for t in g.tenants):
+        return message("tenants.unknown", 404)
+    tenant_id = None if chosen == "operator" else chosen
+    kept, changed = approvals.set_required(tenant_id, data.get("enabled"), g.user)
+    if changed:
+        detail = f"required={'on' if kept['required'] else 'off'}"
+        audit.info("user=%s action=approval-setting tenant=%s %s", g.user, tenant_id or "-", detail)
+        log_event("approval-setting", tenant=tenant_id, detail=detail)
+    return message("approval.requiredOn" if kept["required"] else "approval.requiredOff", 200,
+                   approval={**approvals.view(tenant_id), "editable": True})
+
+
+def approvals_shown() -> bool:
+    """Whether the Approvals screen is offered: to the editors and administrators of a scope that requires approval or
+    has pending changes (server administrators: the operator's), outside support access."""
+    if g.support or g.role not in approvals.APPROVER_ROLES:
+        return False
+    try:
+        return approvals.required(g.tenant) or approvals.count_open(g.tenant) > 0
+    except PyMongoError as exc:
+        log.warning("Approvals not read: %s", exc)
+        return False
+
+
+@app.get("/portal/api/approvals")
+@require_login
+@role_required("editor")
+def list_approvals():
+    """The pending changes of the request's scope, newest first (its editors and administrators; not in support
+    access, a reader's), with the setting and how many people can approve."""
+    return jsonify(required=approvals.required(g.tenant), approvers=len(approvals.approvers(g.tenant)),
+                   days=approvals.DAYS, pending=[approvals.public(p, g.user) for p in approvals.list_open(g.tenant)])
+
+
+def pending_for_action(pending_id: str) -> dict:
+    """A pending change of the request's scope still open: 404 approval.unknown for another scope's (as if it did not
+    exist), 409 approval.closed when it was already approved, rejected, withdrawn, or has expired."""
+    pending = approvals.get(pending_id)
+    if not pending or pending.get("tenant") != g.tenant:
+        raise approvals.ApprovalError("approval.unknown", 404)
+    if not approvals.is_open(pending):
+        raise approvals.ApprovalError("approval.closed", 409, state=pending.get("state"))
+    return pending
+
+
+@app.post("/portal/api/approvals/<pending_id>/approve")
+@require_login
+@role_required("editor")
+def approve_change(pending_id):
+    """Writes a pending change by the normal path, with the record's revision when it was read as precondition (ADR
+    0073 §4.5): another editor or administrator of the organisation, never its author, never in support access
+    (role_required: a reader then). 409 approval.recordChanged (the pending change discarded, its author told) when the
+    record changed since; any other refusal leaves it pending."""
+    pending = pending_for_action(pending_id)
+    if pending["author"] == g.user:
+        raise approvals.ApprovalError("approval.ownChange", 403)
+    check_access(pending["anchor"])                     # within the approver's own prefixes
+    if not approvals.claim(pending):                    # another approver, or its author, was quicker
+        raise approvals.ApprovalError("approval.closed", 409, state="approving")
+    anchor, pairs = pending["anchor"], [tuple(p) for p in pending.get("pairs") or []]
+    precondition = ([pending["revision"]], None) if pending.get("revision") else (None, ["*"])
+    g.approving, g.approval_detail = True, f"approval={pending['_id']} author={pending['author']}"
+    try:
+        if pending["kind"] == "delete":
+            remove_record(anchor, pairs, precondition)
+        else:
+            doc = copy.deepcopy(pending["doc"])
+            if pending.get("keyDoc"):
+                entries, _ = read_entries(anchor)
+                check_precondition(precondition, find_entry(entries, doc.get("qualifiers", [])))
+                if not any(not e.get("qualifiers") for e in entries):
+                    store_record(anchor, [], copy.deepcopy(pending["keyDoc"]))
+            store_record(anchor, pairs, doc, precondition)
+    except (ValidationError, UpstreamError) as exc:
+        if exc.code not in ("record.changed", "record.notFound"):
+            approvals.release(pending)
+            raise
+        if approvals.close(pending, "conflict", g.user):
+            detail = f"id={pending['_id']} record={pending['record']} author={pending['author']}"
+            audit.info("user=%s action=approval-conflict %s", g.user, detail)
+            log_event("approval-conflict", tenant=pending["tenant"], detail=detail)
+            tell_author(pending, "approval-conflict", by=g.user)
+        raise approvals.ApprovalError("approval.recordChanged", 409) from None
+    except Exception:
+        approvals.release(pending)
+        raise
+    finally:
+        g.approving, g.approval_detail = False, None
+    closed = approvals.close(pending, "approved", g.user) or pending
+    detail = f"id={pending['_id']} record={pending['record']} author={pending['author']}"
+    audit.info("user=%s action=approval-approved %s", g.user, detail)
+    log_event("approval-approved", tenant=pending["tenant"], detail=detail)
+    tell_author(pending, "approval-approved", by=g.user)
+    return message("approval.approved", 200, approval=approvals.public(closed, g.user),
+                   params={"record": pending["record"]})
+
+
+@app.post("/portal/api/approvals/<pending_id>/reject")
+@require_login
+@role_required("editor")
+def reject_change(pending_id):
+    """{"reason": text, optional}: discards a pending change (another editor or administrator of the organisation,
+    never its author, never in support access); its author told."""
+    data = request.get_json(silent=True) or {}
+    pending = pending_for_action(pending_id)
+    if pending["author"] == g.user:
+        raise approvals.ApprovalError("approval.ownChange", 403)
+    reason = str(data.get("reason") or "").strip()[:approvals.MAX_REASON]
+    closed = approvals.close(pending, "rejected", g.user, reason or None)
+    if not closed:
+        raise approvals.ApprovalError("approval.closed", 409, state="approving")
+    detail = f"id={pending['_id']} record={pending['record']} author={pending['author']}"
+    audit.info("user=%s action=approval-rejected %s", g.user, detail)
+    log_event("approval-rejected", tenant=pending["tenant"], detail=detail)
+    tell_author(pending, "approval-rejected", by=g.user, reason=reason or "-")
+    return message("approval.rejected", 200, approval=approvals.public(closed, g.user),
+                   params={"record": pending["record"]})
+
+
+@app.delete("/portal/api/approvals/<pending_id>")
+@require_login
+@role_required("editor")
+def withdraw_change(pending_id):
+    """Withdraws one's own pending change (its author only)."""
+    pending = pending_for_action(pending_id)
+    if pending["author"] != g.user:
+        raise approvals.ApprovalError("approval.notOwn", 403)
+    closed = approvals.close(pending, "withdrawn", g.user)
+    if not closed:
+        raise approvals.ApprovalError("approval.closed", 409, state="approving")
+    detail = f"id={pending['_id']} record={pending['record']}"
+    audit.info("user=%s action=approval-withdrawn %s", g.user, detail)
+    log_event("approval-withdrawn", tenant=pending["tenant"], detail=detail)
+    return message("approval.withdrawn", 200, approval=approvals.public(closed, g.user),
+                   params={"record": pending["record"]})
+
+
+def expire_approvals() -> int:
+    """The housekeeping task: the pending changes past their expiry (7 days) discarded, their authors told and the
+    expiry journalled (ADR 0073 §4.7); how many."""
+    count = 0
+    for pending in approvals.due_to_expire():
+        if not approvals.close(pending, "expired", "-"):
+            continue
+        count += 1
+        detail = f"id={pending['_id']} record={pending['record']} author={pending['author']}"
+        audit.info("user=- action=approval-expired %s", detail)
+        with app.test_request_context():
+            g.tenants = tenants.load()
+            log_event("approval-expired", tenant=pending["tenant"], actor_tenant=pending["tenant"], user="-",
+                      detail=detail)
+            tell_author(pending, "approval-expired")
+    return count
 
 
 @app.errorhandler(targets.TargetsError)
@@ -4753,7 +5046,7 @@ def safety_checks() -> dict:
 
 HOUSEKEEPING = [notify_expiring_keys, requestlog.aggregate, requestlog.fold_noise, requestlog.apply_retention,
                 requestlog.apply_size_limit, recheck_domains, retire_refused_stems, journal.checkpoint, failcount.journal_closed_hours,
-                safety_checks]
+                safety_checks, expire_approvals]
 # What the worker runs every PORTAL_MONITOR_MINUTES (Documentation/adr/0008-monitoring-and-alerts.md)
 MONITORING = [monitor.run]
 MONITOR_SECONDS = monitor.minutes() * 60

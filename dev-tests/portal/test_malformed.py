@@ -89,7 +89,8 @@ def code(r):
 
 # --------------------------------------------------------------------------- every write route, from the app itself
 PLACES = {"username": "zed", "tenant_id": gamma["id"], "scope": gamma["id"], "prefix": "7895555", "name": "id.gamma.example",
-          "key_id": "k-unknown", "token": "unknown-token", "key": "01", "value": "07891234000019", "ref": "0123456789abcdef"}
+          "key_id": "k-unknown", "token": "unknown-token", "key": "01", "value": "07891234000019", "ref": "0123456789abcdef",
+          "pending_id": "0123456789abcdef01234567"}
 ROUTES = []
 for rule in portal.app.url_map.iter_rules():
     if not rule.rule.startswith("/portal/api/"):
@@ -145,6 +146,8 @@ SEEDS = {
     ("POST", "/portal/api/tenants"): {"name": "Delta Foods", "prefixes": ["7895678"]},
     ("POST", "/portal/api/users"): {"email": "caio@acme.example", "prefixes": ["78912345"], "role": "editor", "tenant": T,
                                     "username": "caio", "invite": False},
+    ("POST", "/portal/api/approvals/<pending_id>/reject"): {"reason": "The leaflet must stay."},
+    ("PUT", "/portal/api/approval/required"): {"enabled": False, "tenant": T},
     ("PUT", "/portal/api/appearance"): {"accent": "#e8b100", "action": "#8a1538", "colour": "#1a3d2b", "logo": "",
                                         "icon": "", "title": "Acme Resolver"},
     ("PUT", "/portal/api/branding/<prefix>"): {"name": "Gamma", "colour": "#1a3d2b", "logo": "", "verified": False},
@@ -313,6 +316,7 @@ check("an array, a text, a number or null as the body is refused by bodies.probl
       all(bodies.problem(b) == ("request.jsonInvalid", 400, {}) for b in ([], [{}], "x", 5, None, True)))
 
 send(client("root"), "PUT", "/portal/api/targets/hosts", body={"tenant": T, "hosts": []})   # as the seeds left it
+send(client("root"), "PUT", "/portal/api/approval/required", body={"tenant": T, "enabled": False})   # likewise
 ana = client("ana")
 r = send(ana, "POST", "/portal/api/record", body=SEEDS[("POST", "/portal/api/record")] | {"keyRecord": None, "qualifiers": None})
 check("a valid record is still saved (the seeds made it: 200 save.updated), with null for fields the route reads as "

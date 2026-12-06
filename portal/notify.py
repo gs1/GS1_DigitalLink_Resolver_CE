@@ -50,6 +50,8 @@ TEMPLATES = {
     "safety-link-changed": "alerts", "safety-links-imported": "alerts", "alert-safety-links": "alerts",
     "alert-safety-links-ok": "alerts",
     "second-factor-on": "security", "second-factor-off": "security", "recovery-code-used": "security",
+    "approval-requested": "alerts", "approval-approved": "security", "approval-rejected": "security",
+    "approval-expired": "security", "approval-conflict": "security",
 }
 # Waits before each new try after a temporary failure, in minutes; after the last, the message has failed.
 RETRY_MINUTES = (1, 5, 15, 60, 120)
