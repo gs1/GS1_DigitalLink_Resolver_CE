@@ -459,6 +459,19 @@ version; the earlier one stays in the record's history (section 8). A save that 
 is applied whole or not at all: if it is refused, the record stays as it was, never with the new targets beside the
 old ones ([ADR 0059](adr/0059-save-in-one-write.md)).
 
+**A change that waits for a second person.** When your organisation requires approval of changes to safety-critical
+links (section 14, the organisation's page, *Security*), a save that adds, removes or changes a *Recall status*, a
+*Safety information*, a patient leaflet, a summary of product characteristics or instructions for use is not written:
+*Sent for approval. The change of safety-critical links (~ gs1:epil) takes effect only once another editor or
+administrator of your organisation approves it, by 13/12/2026. Until then nothing of this save is written.* The whole
+save waits, the other targets and the description included; **See approvals** opens the
+[Approvals](#approvals-editors-and-administrators) screen. Whoever opens the record meanwhile sees *This record has a
+change waiting for approval, sent by … on … (~ gs1:epil)*, and another change of its safety-critical links is refused
+until it is approved, rejected or expires; a change of its other targets or of its description is saved at once. A
+version restored from the history (section 8) and deleting the record (section 7) wait in the same way.
+
+![The editor after a save sent for approval](images/guide/approval-editor.png)
+
 ## 6. Other records of the same identifier
 
 ![Other records of the same GTIN](images/guide/other-records.png)
@@ -489,6 +502,8 @@ The deletion removes that record in one step: the identifier's other records kee
 resolver cannot delete it (*The resolver could not delete the record.*) nothing is removed, so you can simply try
 again. An identifier holding an old record that today's rules would refuse does not stop you deleting another one.
 The deletion is kept in the history and in the audit trail, so the record can be recreated from there.
+With approval of changes to safety-critical links required (section 14, *Security*), deleting a record that holds one
+waits for another editor or administrator to approve it, as a save does (section 5, *Saving*).
 
 ## 8. History of a record
 
@@ -778,6 +793,11 @@ import or link check is running, the dialog says *In the queue…* until its tur
 job processor is not running, tell the resolver's administrator: the import starts as soon as the processor
 is back. If the processor is restarted in the middle, the import continues where it was.
 
+With approval required (section 14, *Security*), a record whose safety-critical links the file would change is sent for
+approval instead of being written: its row says *Sent for approval (+ gs1:recallStatus)* and the summary counts it
+(*Sent for approval: 2*). Another editor or administrator approves it on the
+[Approvals](#approvals-editors-and-administrators) screen.
+
 **Stop import**, under the progress, stops it: at once while it waits in the queue, after the record being written
 while it runs. The records already written stay, and the dialog lists them with the number not imported
 (*Import stopped. Created: 3 · Updated: 0 · Failed: 0 · Not imported: 5*). Importing the same file again later
@@ -853,6 +873,7 @@ task is:
 | Limit exports per role (readers, editors, API keys) | their own | any organisation, and the operator's users | the organisation's page, *Exports* |
 | The strict mode for safety-critical link types | their own | any organisation, and the codes no organisation holds | the organisation's page, *Resolution* |
 | The hosts the links may point to | their own | any organisation, and the codes no organisation holds | the organisation's page, *Targets* |
+| Approval by a second person of changes to safety-critical links | their own | any organisation, and the codes no organisation holds | the organisation's page, *Security* |
 | The most rows per export in every organisation | — | yes | [Organisations](#organisations-server-administrators) |
 | Create, rename, disable, remove organisations; their GS1 Company Prefixes | — | yes | [Organisations](#organisations-server-administrators) and the organisation's page |
 | Upload GS1's GCP length table | — | yes | [Organisations](#organisations-server-administrators) |
@@ -1086,6 +1107,17 @@ in with the organisation's account use the second step of its provider, where it
 trail records each change (*Two-step verification requirement changed*). On the operator's page it applies to the
 operator's editors; server administrators always need it. Read only in support access.
 
+Below it, **Approval by a second person** ([ADR 0073](adr/0073-safety-critical-links.md) §4): with **Require the
+approval of a second person for changes of safety-critical links** on and saved, a change of a recall status, safety
+information, patient leaflet, summary of product characteristics or instructions for use — in the editor, by an import,
+through the API or by restoring a version — waits until another editor or administrator of the organisation approves it
+on the [Approvals](#approvals-editors-and-administrators) screen; whoever sent it cannot approve it, and a change not
+approved in 7 days expires. It needs at least two people who can approve (enabled editors or administrators): the
+section says how many there are, and it cannot be switched on with fewer. Off by default; the audit trail records each
+change (*Approval by a second person changed*). Read only in support access.
+
+![The Security tab's approval by a second person](images/guide/approval-setting.png)
+
 Under the table, **Scheduled checks of safety-critical links** ([ADR 0073](adr/0073-safety-critical-links.md)): the
 portal checks by itself whether the addresses of the five safety-critical types answer — **Daily** (as it starts),
 **Weekly** or **Off**; choose and **Save** (the audit trail records it). When an address fails in two checks in a row,
@@ -1107,6 +1139,31 @@ administrator's *Records outside the rules* lists those whose links point elsewh
 refused. A list holds up to 50 hosts unless the operator sets another number. The audit trail records each change (*Link hosts changed*). On the operator's page the same tab
 sets the list for the codes no organisation holds; read only in support access. Whatever the list, no organisation's
 link may carry a user name or password, an IP address or a name that only exists inside a network. The server's older data entry API, when the operator opens it to a system, refuses the same addresses for every new link ([ADR 0048](adr/0048-data-entry-target-rule.md)).
+
+### Approvals (editors and administrators)
+
+When the organisation requires approval of changes to safety-critical links (*Security*, above), its editors and
+administrators find **Approvals** in the menu ([ADR 0073](adr/0073-safety-critical-links.md) §4). The screen lists the
+changes waiting, newest first: the record, each change in full (`+` added, `−` removed, `~` changed, with the link type,
+its languages and the address, before → after), who sent it and how (the editor, an import, an API key), when, and when
+it expires.
+
+![The Approvals screen](images/guide/approvals.png)
+
+- **Approve** writes the change as it was sent, after a confirmation; it takes effect at once for whoever scans the code.
+  If the record changed since the change was sent, the approval is refused and the change discarded: *The record changed
+  after this change was sent*; its author is told to make it again.
+- **Reject** discards it, with an optional reason that its author receives by e-mail.
+- **Open record** opens it in the editor.
+- A change you sent shows *Waiting for another person* and **Withdraw**: you cannot approve your own change.
+
+Each step is told by e-mail: the organisation's other editors and administrators receive *A change of safety-critical
+links waits for your approval* (an alert); the author receives *Your change was approved*, *was rejected*, *expired
+without approval* or *could not be approved* (security messages, always sent); the organisation's administrators then
+receive the usual message of a safety-critical change as it takes effect. The audit trail records every step
+(*Change of safety-critical links sent for approval*, *approved*, *rejected*, *withdrawn*, *expired*). An editor whose
+GS1 Company Prefixes do not cover the record can neither approve it nor is told of it. Server administrators approve
+the changes of the codes no organisation holds, never in support access.
 
 ### Alerts (administrators)
 

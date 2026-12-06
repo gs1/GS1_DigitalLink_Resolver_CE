@@ -2,6 +2,26 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### Approval by a second person of changes to safety-critical links (session 88)
+- **Added: approval by a second person** (backlog item 10.3, gap G-6; [ADR 0073](../adr/0073-safety-critical-links.md)
+  §4; code `be40158`): an organisation may require that a change of a recall status, safety information, patient leaflet,
+  summary of product characteristics or instructions for use — from the editor, an import, the tenant API, a deleted
+  record or a version restored — waits until another of its editors or administrators approves it (**Organisation
+  management → Security**, off by default; it needs at least two people who can approve). Nothing of the change is
+  written until then; the editor says *Sent for approval* and shows a record's change waiting to whoever opens it, and
+  another change of that record's safety-critical links is refused meanwhile.
+- **Added: the Approvals screen** (menu **Approvals**, for the organisation's editors and administrators): each change
+  waiting, with its lines, author and expiry; **Approve**, **Reject** (with a reason told to the author), **Open
+  record**, and **Withdraw** for one's own. A change is written as it was sent; if the record changed since, the approval
+  is refused and its author asked to make it again. A change not approved in 7 days expires. Each step is told by e-mail
+  (five new messages) and recorded in the audit trail.
+- **Operators:** `git pull`, then `docker compose up -d --build` (the portal's and the worker's image change); nothing to
+  add to `.env`; nothing changes until an organisation switches the approval on. **Integrators:** with the approval on,
+  `PUT` and `DELETE /portal/api/v1/records/…` may answer **202** `approval.pending` with the pending change's id and
+  `GET /portal/api/v1/pending/{pending_id}` gives its state; 409 `approval.pendingExists` while one waits (see the API
+  reference). **Translators:** the new texts and the five new e-mail messages are drafts in the ten languages other than
+  Portuguese and English.
+
 ### Safety-critical links: every change told, scheduled checks (session 87)
 - **Added: every change of a safety-critical link is told to the organisation's administrators** (backlog item 10.3,
   gap G-6; [ADR 0073](../adr/0073-safety-critical-links.md); code `e167f5a`): when a recall status, safety information,

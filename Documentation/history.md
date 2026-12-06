@@ -2346,3 +2346,24 @@ alerts, kept per organisation like the spikes of 404; a scope seen for the first
 installation just started sends no requests at once. The owner chose the frequency to be each organisation's: daily,
 weekly or off. The mock-up of the Resolution tab's section was approved before the code. Thirteen mutations were tried;
 all were caught, one after a check was added for the first hour.
+
+## Session 88 — the approval by a second person
+
+The second part of G-6 ([ADR 0073](adr/0073-safety-critical-links.md) §4, code `be40158`) followed the design the owner had
+approved with its mock-ups in session 87. An organisation may now require that a change of a safety-critical link wait
+for another of its editors or administrators; it cannot be switched on with fewer than two people who could approve.
+The check sits where every write passes — `store_record()` and `remove_record()` — so the editor, an import, the tenant
+API and a version restored are held alike, before anything is written: the whole write is kept as a pending change, its
+lines told to the approvers, and the request answered 202. While a record has one, another change of its
+safety-critical links is refused; other changes are written as before. Approving writes the pending change by the same
+path, with the record's revision as precondition, so a record changed since is refused rather than overwritten; a change
+is claimed before it is written, so two approvers never write it twice. The editor's save that also creates the key's
+own record waits whole, both records together. The tenant API answers 202 with the pending change's id and gives its
+state for 30 days. The *Approvals* screen, the editor's notices, the setting on the Security tab and an import's row
+follow the mock-ups. Five messages in twelve languages tell each step.
+
+A new program checks the rules through the portal's own routes and another in the browser; the authorisation matrix
+has a pending change of another organisation among its objects. Twenty-one mutations were tried; one escaped at first —
+the claim's check, which the test reached only after the change was already taken — and was caught once the test made
+another approver take it in the middle of the request.
+
