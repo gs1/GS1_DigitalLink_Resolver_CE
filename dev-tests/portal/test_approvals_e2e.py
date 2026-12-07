@@ -4,7 +4,9 @@ section 4): the setting on the Organisation page's Security tab (how many people
 item in the menu for the organisation's editors and administrators only, the editor's notice after a save held for
 approval and on reopening the record, the Approvals screen (the lines, Waiting for another person and Withdraw for
 one's own, Approve and Reject for another's, the reason asked), the record written once approved, in English and
-Portuguese.
+Portuguese; a reason for change and an electronic signature (Documentation/adr/0075-reason-for-change-and-signature.md):
+the Security tab, the editor's dialog (a wrong password asked again), the approver's signature, the History panel and
+the audit trail.
 
   pip install -r portal/requirements.txt playwright mongomock && playwright install chromium
   python dev-tests/portal/test_approvals_e2e.py          # SCREENSHOTS=<folder> keeps a picture of each step
@@ -248,6 +250,74 @@ with sync_playwright() as p:
     eva.click("#records-import"); eva.wait_for_timeout(400)
     check("the import dialog has an optional reason for change for every record", eva.is_visible("#import-reason")
           and "Reason for change (optional)" in eva.inner_text("label[for=import-reason]"))
+
+    # ------------------------------------------------------------ an electronic signature (ADR 0075 §3)
+    ana.goto(BASE + "#organisation"); ana.reload(); ana.wait_for_timeout(900)
+    ana.click("#org-tab-security"); ana.wait_for_timeout(400)
+    check("the Security tab: the electronic signature, its explanation and limits, off",
+          "Electronic signature on safety-critical links" in visible_text(ana, "#org-signature")
+          and "API keys cannot sign" in visible_text(ana, "#org-signature")
+          and not ana.is_checked("#org-signature-required") and "Off" in visible_text(ana, "#org-signature-state"),
+          visible_text(ana, "#org-signature"))
+    ana.check("#org-signature-required"); ana.click("#org-save-signature"); ana.wait_for_timeout(800)
+    check("…switched on and saved; the state says who", "Electronic signature required" in visible_text(ana, "#org-status")
+          and "by ana" in visible_text(ana, "#org-signature-state"), visible_text(ana, "#org-status"))
+    open_record(eva)
+    eva.locator("#links .link-row").last.locator(".url").fill("https://farma.example/leaflet-v5.pdf")
+    eva.wait_for_timeout(300)
+    eva.click("#save"); eva.wait_for_timeout(1000)
+    check("saving a changed leaflet asks to sign: the reason and the password, no code without two-step verification, "
+          "the button waiting", eva.is_visible("#reason-dialog") and visible_text(eva, "#reason-title") == "Sign the change"
+          and eva.is_visible("#reason-input") and eva.is_visible("#sign-password") and not eva.is_visible("#sign-code")
+          and "Electronic signature of eva, meaning authorship" in visible_text(eva, "#sign-note")
+          and eva.is_disabled("#reason-ok") and visible_text(eva, "#reason-ok") == "Sign and save",
+          visible_text(eva, "#reason-dialog"))
+    shot(eva, "signature-dialog")
+    eva.fill("#reason-input", "Leaflet version 5"); eva.fill("#sign-password", "not-her-password")
+    eva.click("#reason-ok"); eva.wait_for_timeout(1000)
+    stored = portal.read_entries(f"/01/{G}")[0]
+    check("…a wrong password: asked again with the error, the reason kept, the password cleared, nothing saved",
+          eva.is_visible("#reason-dialog") and "not right" in visible_text(eva, "#sign-error")
+          and eva.input_value("#reason-input") == "Leaflet version 5" and eva.input_value("#sign-password") == ""
+          and not any("leaflet-v5" in l.get("href", "") for e in stored for l in e.get("links") or []),
+          visible_text(eva, "#reason-dialog"))
+    eva.fill("#sign-password", "eva-password-long"); eva.click("#reason-ok"); eva.wait_for_timeout(1200)
+    stored = portal.read_entries(f"/01/{G}")[0]
+    check("…the right password: saved", not eva.is_visible("#reason-dialog")
+          and any("leaflet-v5" in l.get("href", "") for e in stored for l in e.get("links") or []),
+          visible_text(eva, "#status"))
+    open_record(eva)
+    eva.click("#history-toggle"); eva.wait_for_timeout(800)
+    check("…the History panel says who signed, with the meaning and the method",
+          "Signed by eva (authorship, password)" in visible_text(eva, "#history-list"),
+          visible_text(eva, "#history-list"))
+    portal.store.col("tenants").update_one({"_id": acme["id"]}, {"$set": {"approvalRequired": True}})
+    open_record(eva)
+    eva.locator("#links .link-row").last.locator(".url").fill("https://farma.example/leaflet-v6.pdf")
+    eva.wait_for_timeout(300)
+    eva.click("#save"); eva.wait_for_timeout(1000)
+    eva.fill("#reason-input", "Leaflet version 6"); eva.fill("#sign-password", "eva-password-long")
+    eva.click("#reason-ok"); eva.wait_for_timeout(1200)
+    ana.goto(BASE + "#approvals"); ana.reload(); ana.wait_for_timeout(1000)
+    ana.click("#approvals-body button:has-text('Approve')"); ana.wait_for_timeout(300)
+    ana.click("#ask-ok"); ana.wait_for_timeout(1000)
+    check("approving a signed change asks the approver to sign: no reason asked, the meaning approval",
+          ana.is_visible("#reason-dialog") and visible_text(ana, "#reason-title") == "Approve with a signature"
+          and not ana.is_visible("#reason-input") and "meaning approval" in visible_text(ana, "#sign-note")
+          and visible_text(ana, "#reason-ok") == "Sign and approve", visible_text(ana, "#reason-dialog"))
+    shot(ana, "approval-signature-dialog")
+    ana.fill("#sign-password", "ana-password-long"); ana.click("#reason-ok"); ana.wait_for_timeout(1200)
+    event = portal.store.col("journal").find_one({"action": "update", "anchor": f"/01/{G}"},
+                                                 sort=[("at", -1), ("_id", -1)]) or {}
+    check("…signed: approved and written, the author's signature then the approver's",
+          "approved and written" in visible_text(ana, "#approvals-status")
+          and [(x["by"], x["meaning"]) for x in event.get("signatures") or []] == [("eva", "authorship"), ("ana", "approval")],
+          (visible_text(ana, "#approvals-status"), event.get("signatures")))
+    ana.goto(BASE + "#audit"); ana.wait_for_timeout(1200)
+    check("…the audit trail shows both signatures in its Detail column",
+          "Signed by eva (authorship, password)" in visible_text(ana, "#audit-body")
+          and "Signed by ana (approval, password)" in visible_text(ana, "#audit-body"),
+          visible_text(ana, "#audit-body")[:400])
     browser.close()
 
 print(f"\n{len(failures)} failure(s)")

@@ -149,6 +149,7 @@ SEEDS = {
     ("POST", "/portal/api/approvals/<pending_id>/reject"): {"reason": "The leaflet must stay."},
     ("PUT", "/portal/api/approval/required"): {"enabled": False, "tenant": T},
     ("PUT", "/portal/api/reason/required"): {"enabled": False, "tenant": T},
+    ("PUT", "/portal/api/signature/required"): {"enabled": False, "tenant": T},
     ("PUT", "/portal/api/appearance"): {"accent": "#e8b100", "action": "#8a1538", "colour": "#1a3d2b", "logo": "",
                                         "icon": "", "title": "Acme Resolver"},
     ("PUT", "/portal/api/branding/<prefix>"): {"name": "Gamma", "colour": "#1a3d2b", "logo": "", "verified": False},
@@ -320,6 +321,7 @@ check("an array, a text, a number or null as the body is refused by bodies.probl
 send(client("root"), "PUT", "/portal/api/targets/hosts", body={"tenant": T, "hosts": []})   # as the seeds left it
 send(client("root"), "PUT", "/portal/api/approval/required", body={"tenant": T, "enabled": False})   # likewise
 send(client("root"), "PUT", "/portal/api/reason/required", body={"tenant": T, "enabled": False})     # likewise
+send(client("root"), "PUT", "/portal/api/signature/required", body={"tenant": T, "enabled": False})  # likewise
 send(client("root"), "PUT", "/portal/api/targets/required", body={"enabled": False})              # likewise
 ana = client("ana")
 r = send(ana, "POST", "/portal/api/record", body=SEEDS[("POST", "/portal/api/record")] | {"keyRecord": None, "qualifiers": None})

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (7 December 2026): §2 and §3 decided; §2 delivered on 7 December with its mock-ups (the Security tab, the editor's dialog, the History panel, the audit trail, the import, the Approvals screen), §3 next |
+| Status | **Accepted** (7 December 2026): §2 and §3 decided; §2 delivered on 7 December with its mock-ups (the Security tab, the editor's dialog, the History panel, the audit trail, the import, the Approvals screen); §3 delivered on 7 December with its mock-ups (the Security tab, the editor's dialog with the password and the code, the approver's dialog, the audit trail) |
 | Backlog item | 10.3, controls for healthcare chosen by the owner; gap G-25 of the [threat model](../threat-model.md) (threat T-D7, hazard H-3; open question 8 of its section 11) |
 | Decided by | the owner's standing decision of 7 December 2026 (the recommended option on every question): (1) a **reason for change** that each organisation may **require** for changes of safety-critical links, off by default, accepted with every record write and kept in the audit trail; (2) an **electronic signature** — the person's password, and their code when they use two-step verification — that each organisation may require for the same changes and for their approval, off by default; (3) **one ADR, two deliveries**: the reason first, the signature next, each with its mock-ups. Not taken: a reason required for every change of every link (most changes are routine; the audit trail already says who and when); a reason chosen from a fixed list (an organisation's own reasons differ; a list may come later); a signature on every save (the same cost for every change, for a hazard that only the five types carry); signatures through the tenant API (a key is not a person) |
 | Related | [ADR 0026](0026-journal-integrity.md) (the journal and its hash chains), [ADR 0073](0073-safety-critical-links.md) (safety-critical links as a class; approval by a second person), [ADR 0072](0072-second-factor.md) (two-step verification), [ADR 0005](0005-tenant-api.md) (the tenant API) |
@@ -66,6 +66,20 @@ of one of them wherever a record is written (`store_record()`, `remove_record()`
 4. **Shown**: the audit trail and the *History* panel say *Signed by … (authorship)*; the journal's CSV adds the
    signature's columns.
 
+5. **Settled in the delivery**: the signature is asked as the reason is, from the refusal (422
+   `change.signatureRequired`, saying whether a code is asked); the reason dialog then shows the password and, with
+   two-step verification, the code, and a wrong one (`signature.invalid`, which never says which was wrong) asks again
+   with the reason kept. A code is one of the app, never a recovery code, and each step signs once (the step is used up
+   as at sign-in). The throttles are those of a password confirmation (`password-user:`) and of a code (`code-user:`),
+   so that others' wrong passwords never lock a person out of signing. A delete sends the signature in its JSON body,
+   never in the address. The journal event keeps a list `signatures` (`{by, meaning, method, at}`): the author's, then
+   the approver's when a signed change was held; a change by an API key, held, has only the approver's. An import into an
+   organisation that requires a signature is always signed at its last step (whether a record changes its
+   safety-critical links is known only when it is written); the job keeps the signature, never the password. The audit
+   CSV's four columns are `signed_by`, `signature_meaning`, `signature_method` and `signed_at`, two signatures joined by
+   ", ". The *Approvals* screen asks for the approver's signature after the confirmation; the author's reason is on the
+   screen, not asked again.
+
 ## 4. Consequences
 
 - An organisation that must say why a recall status or a leaflet changed can require it, and the reason stays with the
@@ -85,4 +99,7 @@ of one of them wherever a record is written (`store_record()`, `remove_record()`
 §2: `portal/reasons.py` (the setting, the cleaning, the check), `portal/app.py` (the routes, `store_record()`,
 `remove_record()`, the import, the approvals), `portal/api_v1.py`, `portal/journal.py` (the field), the editor's dialog,
 the *Security* tab, the audit trail, the *History* panel, the *Approvals* screen and the import, texts in the twelve
-languages. §3: the signature on the same paths.
+languages. §3: `portal/signatures.py` (the setting, signing), `portal/app.py` (`take_signature()`, `require_reason()`,
+the approval, the import, the route, the CSV), `portal/approvals.py` (the author's signature kept), `portal/journal.py`
+(the field), the reason dialog's password and code, the *Security* tab, the audit trail and the *History* panel, texts
+in the twelve languages.

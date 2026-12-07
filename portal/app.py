@@ -61,6 +61,7 @@ import overview
 import privacy
 import about
 import reasons
+import signatures
 import recallwalk
 import requestlog
 import revision
@@ -587,6 +588,8 @@ def journal_first(anchor: str, pairs: list, doc: dict | None, action: str):
     extra = {"detail": g.approval_detail} if g.get("approval_detail") else {}
     if g.get("change_reason"):                         # the reason for change given with the write (ADR 0075 §2.4)
         extra["reason"] = g.change_reason
+    if g.get("signatures"):                            # its electronic signatures (ADR 0075 §3.2)
+        extra["signatures"] = g.signatures
     try:
         ref = write_event(action, anchor=anchor, qpath=qpath, doc=doc, **extra)
     except (OSError, PyMongoError, store.LockTimeout) as exc:
@@ -1978,6 +1981,7 @@ def save_record():
     data = request.get_json(silent=True) or {}
     take_reason(data.get("reason"))
     anchor, pairs, doc = build_document(data)
+    take_signature(data.get("signature"))              # an electronic signature, when asked for (ADR 0075 §3.2)
     check_access(anchor)
     precondition = request_precondition()
     uri = gs1.digital_link(link_base(anchor), anchor,
@@ -2164,6 +2168,31 @@ def write_via() -> str:
     return "editor"
 
 
+def take_signature(value, meaning: str = "authorship", **asked) -> dict | None:
+    """The electronic signature a person gives with a write or an approval (ADR 0075 §3.2): {"password", "code"?}
+    checked by signatures.sign() for the signed-in user, with the throttles of a password confirmation and of a code
+    (a wrong one counts, as at sign-in: auth.locked when too many); the signature, or None when none is given. Kept in
+    g.signatures for the journal events of the request. 422 signature.invalid for a wrong password or code (asked:
+    the parameters of the refusal, so that the dialog can ask again), signature.unavailable without a password."""
+    g.signatures = None
+    if value is None or g.get("api_key"):              # an API key cannot sign: it is never asked to
+        return None
+    user = g.get("user")
+    keys = (f"password-user:{(user or '').lower()}", f"code-user:{(user or '').lower()}")
+    if any(throttle.retry_after(k) for k in keys):
+        raise ValidationError("auth.locked", minutes=LOCKOUT_SECONDS // 60)
+    try:
+        signature = signatures.sign(user, value, meaning)
+    except signatures.SignatureError as exc:
+        if exc.wrong:
+            throttle.fail(keys[0] if exc.wrong == "password" else keys[1])
+            audit.info("user=%s action=signature-failed meaning=%s", user, meaning)
+        exc.params = {**asked, **signatures.ask(user), **exc.params}
+        raise
+    g.signatures = [signature]
+    return signature
+
+
 def take_reason(value) -> None:
     """The reason for change a request gives with a record write (ADR 0075 §2.2), cleaned, for the journal event and a
     held change; reasons.ReasonError (422) for one that is not text or too long."""
@@ -2172,11 +2201,16 @@ def take_reason(value) -> None:
 
 def require_reason(anchor: str, pairs: list, kind: str, doc: dict | None, target: dict | None,
                    key_doc: dict | None = None) -> None:
-    """A reason for change (ADR 0075 §2.3): a save (kind "save", with the key's own record key_doc from the editor) or
-    a delete (kind "delete") that changes safety-critical links of a record whose organisation requires a reason is
-    refused without one (422 change.reasonRequired, the record and the changes named), before anything is written or
-    held. Nothing while an approval writes a held change, which kept its author's reason."""
-    if g.get("approving") or g.get("change_reason"):
+    """A reason for change (ADR 0075 §2.3) and an electronic signature (§3): a save (kind "save", with the key's own
+    record key_doc from the editor) or a delete (kind "delete") that changes safety-critical links of a record whose
+    organisation requires a reason is refused without one (422 change.reasonRequired, the record and the changes
+    named), before anything is written or held. Where it requires a signature (which implies the reason), a person
+    who has not signed is asked to (422 change.signatureRequired, with whether a code is asked; 422
+    signature.unavailable for an account without a password); an API key, which cannot sign, is refused (403
+    signature.required) unless the organisation also requires approval, when the change is held and its approver
+    signs; an import signed at its last step carries its signature. Nothing while an approval writes a held change,
+    which kept its author's reason and signature."""
+    if g.get("approving"):
         return
     found = safetylinks.changes((target or {}).get("links") or [], doc["links"] if kind == "save" else [])
     if key_doc:
@@ -2184,9 +2218,19 @@ def require_reason(anchor: str, pairs: list, kind: str, doc: dict | None, target
     if not found:
         return
     owner = tenants.owner(anchor, getattr(g, "tenants", None) or tenants.load())
-    if reasons.required(owner):
-        raise ValidationError("change.reasonRequired", record=safetylinks.record_text(anchor, pairs),
-                              changes=[safetylinks.line(c) for c in found])
+    params = {"record": safetylinks.record_text(anchor, pairs), "changes": [safetylinks.line(c) for c in found]}
+    if signatures.required(owner) and not g.get("signatures"):
+        if g.get("api_key"):
+            if not approvals.required(owner):
+                raise signatures.SignatureError("signature.required", 403, **params)
+        elif g.get("safety_batch") is not None:        # an import applied before the requirement, not signed
+            raise signatures.SignatureError("signature.required", 403, **params)
+        elif not signatures.can_sign(g.get("user")):
+            raise signatures.SignatureError("signature.unavailable", **params)
+        else:
+            raise signatures.SignatureError("change.signatureRequired", **params, **signatures.ask(g.get("user")))
+    if not g.get("change_reason") and (reasons.required(owner) or signatures.required(owner)):
+        raise ValidationError("change.reasonRequired", **params)
 
 
 def hold_for_approval(anchor: str, pairs: list, kind: str, doc: dict | None, target: dict | None,
@@ -2215,7 +2259,8 @@ def hold_for_approval(anchor: str, pairs: list, kind: str, doc: dict | None, tar
     record = safetylinks.record_text(anchor, pairs)
     via = write_via()
     pending = approvals.create(owner, anchor, pairs, qpath, record, kind, copy.deepcopy(doc), revision.of(target),
-                               g.get("user") or "-", via, found, copy.deepcopy(key_doc), g.get("change_reason"))
+                               g.get("user") or "-", via, found, copy.deepcopy(key_doc), g.get("change_reason"),
+                               (g.get("signatures") or [None])[0])
     detail = f"id={pending['_id']} record={record} kind={kind} via={via} changes={len(found)}"
     audit.info("user=%s action=approval-requested %s", g.get("user"), detail)
     log_event("approval-requested", tenant=owner, detail=detail)
@@ -2296,6 +2341,8 @@ def delete_record():
     take_reason(request.args.get("reason"))
     anchor = request_key(request.args)
     check_access(anchor)
+    body = request.get_json(silent=True)               # the signature in the body, never in the address (ADR 0075 §3)
+    take_signature(body.get("signature") if isinstance(body, dict) else None)
     pairs, _ = request_record(request.args, anchor)
     remove_record(anchor, pairs, request_precondition())
     return message("delete.done")
@@ -2884,7 +2931,7 @@ def run_import_job(job: dict, reporter: "jobs.Reporter") -> None:
         counts = {a: sum(1 for r in results if r["action"] == a) for a in actions}
         detail = " ".join(f"{k}={v}" for k, v in {**counts, **more}.items())
         audit.info("user=%s action=import %s", user, detail)
-        log_event("import", detail=detail, reason=job.get("reason"))
+        log_event("import", detail=detail, reason=job.get("reason"), signatures=job.get("signatures"))
         return counts
 
     def refused(reason: str, account: dict | None) -> None:
@@ -2901,6 +2948,7 @@ def run_import_job(job: dict, reporter: "jobs.Reporter") -> None:
     with app.test_request_context():
         g.safety_batch = []                             # safety-critical changes told once, at the end (ADR 0073)
         g.change_reason = job.get("reason")             # the import's reason for change, with each record (ADR 0075)
+        g.signatures = job.get("signatures")            # its signature, given once at its last step (ADR 0075 §3.3)
         try:
             for index in range(len(results), len(plan)):
                 reporter.check_stop()                       # between records: a stopping worker hands the job back
@@ -2923,7 +2971,7 @@ def run_import_job(job: dict, reporter: "jobs.Reporter") -> None:
                     result["action"] = "created" if store_record(item["anchor"], pairs, item["doc"]) else "updated"
                 except approvals.Held as held:           # waits for a second person (ADR 0073 §4.8)
                     result.update(action="pending", pending=held.pending["_id"], changes=held.pending["changes"])
-                except (ValidationError, UpstreamError, approvals.ApprovalError) as exc:
+                except (ValidationError, UpstreamError, approvals.ApprovalError, signatures.SignatureError) as exc:
                     result.update(action="failed", code=exc.code, params=exc.params)
                 results.append(result)
                 try:
@@ -2959,14 +3007,30 @@ def import_apply():
     if data.get("createKeyRecords") and job.get("keyRecords"):
         # the keys' own records go first (section 2.5.9: a default link above every qualified record)
         plan = job["keyRecords"] + plan
+    # signed once, here, for every record it writes, when an organisation of its records requires a signature (ADR
+    # 0075 §3.3): the signature kept on the job (never the password) and written with each record's event
+    signed = take_signature(data.get("signature"), importing=True)
+    if not signed and import_needs_signature(plan):
+        if not signatures.can_sign(g.user):
+            raise signatures.SignatureError("signature.unavailable", importing=True)
+        raise signatures.SignatureError("change.signatureRequired", importing=True, **signatures.ask(g.user))
+    extra = {**({"reason": reason} if reason else {}), **({"signatures": [signed]} if signed else {})}
     # the session that applied it: ended other than by signing out, the import stops (ADR 0041 §2.4)
     sid = session.get(sessions.COOKIE_KEY)
     queued = jobs.queue_prepared(token, g.user, plan=plan, total=len(plan), session=sessions.digest(sid) if sid else None,
-                                 appliedAt=store.now(), **({"reason": reason} if reason else {}))
+                                 appliedAt=store.now(), **extra)
     if not queued:                                      # applied (or expired) by another request meanwhile
         raise ValidationError("import.alreadyApplied" if jobs.get(token, g.user, "import") else "import.expired")
     worker.wake()
     return jsonify({"token": token, "total": queued["total"]}), 202
+
+
+def import_needs_signature(plan: list[dict]) -> bool:
+    """Whether an import is signed at its last step (ADR 0075 §3.3): the organisation of one of its records (the
+    operator, for codes no organisation holds) requires an electronic signature. Whether a record changes its
+    safety-critical links is known only when it is written: an import into such an organisation is always signed."""
+    known = getattr(g, "tenants", None) or tenants.load()
+    return any(signatures.required(owner) for owner in {tenants.owner(item["anchor"], known) for item in plan})
 
 
 @app.get("/portal/api/import/status")
@@ -3615,6 +3679,7 @@ def organisation_page():
                          "missing": secondfactor.missing(chosen)},
         "approval": {**approvals.view(chosen), "editable": not g.support},
         "reason": {**reasons.setting(chosen), "editable": not g.support},
+        "signature": {**signatures.setting(chosen), "editable": not g.support},
         "prefixChecks": prefix_checks(tenant["prefixes"] if tenant else []),
         "gcpTable": gcp_summary(),
         "canEditPrefixes": bool(g.server_admin and not g.support and tenant),
@@ -3807,6 +3872,39 @@ def set_reason_required():
                    reason={**kept, "editable": True})
 
 
+@app.errorhandler(signatures.SignatureError)
+def on_signature_error(err):
+    """A signature, or its setting, refused: 422 (403 signature.required: an API key cannot sign) with the code."""
+    return message(err.code, err.status, params=err.params)
+
+
+@app.put("/portal/api/signature/required")
+@require_login
+@admin_required
+def set_signature_required():
+    """{"tenant": id or "operator", "enabled": bool}: whether changes of the organisation's safety-critical links, and
+    their approval, need an electronic signature (ADR 0075 §3.1; it implies the reason for change). An organisation's
+    administrators set their own; a server administrator any, and the operator's scope, outside support access.
+    Journalled."""
+    data = request.get_json(silent=True) or {}
+    if g.support:
+        return message("signature.readOnly", 403)
+    chosen = str(data.get("tenant") or "").strip()
+    if not g.server_admin:
+        if chosen != g.account_tenant:                 # another organisation's: as if it did not exist
+            return message("tenants.unknown", 404)
+    elif chosen != "operator" and not any(t["id"] == chosen for t in g.tenants):
+        return message("tenants.unknown", 404)
+    tenant_id = None if chosen == "operator" else chosen
+    kept, changed = signatures.set_required(tenant_id, data.get("enabled"), g.user)
+    if changed:
+        detail = f"required={'on' if kept['required'] else 'off'}"
+        audit.info("user=%s action=signature-required tenant=%s %s", g.user, tenant_id or "-", detail)
+        log_event("signature-required", tenant=tenant_id, detail=detail)
+    return message("signature.requiredOn" if kept["required"] else "signature.requiredOff", 200,
+                   signature={**kept, "editable": True})
+
+
 def approvals_shown() -> bool:
     """Whether the Approvals screen is offered: to the editors and administrators of a scope that requires approval or
     has pending changes (server administrators: the operator's), outside support access."""
@@ -3852,12 +3950,26 @@ def approve_change(pending_id):
     if pending["author"] == g.user:
         raise approvals.ApprovalError("approval.ownChange", 403)
     check_access(pending["anchor"])                     # within the approver's own prefixes
+    # an electronic signature of the approval when the organisation requires one (ADR 0075 §3.2), checked before the
+    # change is claimed; the author's own signature, kept with the change, comes first in the events
+    authored = [pending["signature"]] if pending.get("signature") else []
+    if signatures.required(pending["tenant"]):
+        asked = {"record": pending["record"], "changes": [safetylinks.line(c) for c in pending.get("changes") or []],
+                 "approval": True}
+        if not signatures.can_sign(g.user):
+            raise signatures.SignatureError("signature.unavailable", **asked)
+        data = request.get_json(silent=True)
+        signature = take_signature(data.get("signature") if isinstance(data, dict) else None, "approval", **asked)
+        if not signature:
+            raise signatures.SignatureError("change.signatureRequired", **asked, **signatures.ask(g.user))
+        authored.append(signature)
     if not approvals.claim(pending):                    # another approver, or its author, was quicker
         raise approvals.ApprovalError("approval.closed", 409, state="approving")
     anchor, pairs = pending["anchor"], [tuple(p) for p in pending.get("pairs") or []]
     precondition = ([pending["revision"]], None) if pending.get("revision") else (None, ["*"])
     g.approving, g.approval_detail = True, f"approval={pending['_id']} author={pending['author']}"
     g.change_reason = pending.get("changeReason")      # the author's reason for change, kept with it (ADR 0075 §2.4)
+    g.signatures = authored or None
     try:
         if pending["kind"] == "delete":
             remove_record(anchor, pairs, precondition)
@@ -3883,7 +3995,7 @@ def approve_change(pending_id):
         approvals.release(pending)
         raise
     finally:
-        g.approving, g.approval_detail, g.change_reason = False, None, None
+        g.approving, g.approval_detail, g.change_reason, g.signatures = False, None, None, None
     closed = approvals.close(pending, "approved", g.user) or pending
     detail = f"id={pending['_id']} record={pending['record']} author={pending['author']}"
     audit.info("user=%s action=approval-approved %s", g.user, detail)
@@ -4226,6 +4338,13 @@ def audit_verify():
     return jsonify({"chains": results, "keyed": bool(journal.key())})
 
 
+def signature_cells(signed) -> list[str]:
+    """The audit CSV's four signature columns (ADR 0075 §3.4): who, meaning, method and time, the author's first and
+    the approver's after, joined by ", " when there are two."""
+    signed = [s for s in signed or [] if isinstance(s, dict)]
+    return [sheet.protect(", ".join(str(s.get(k) or "") for s in signed)) for k in ("by", "meaning", "method", "at")]
+
+
 @app.get("/portal/api/audit.csv")
 @require_login
 @admin_required
@@ -4233,11 +4352,13 @@ def audit_csv():
     """The audit trail as CSV for Excel (UTF-8 with BOM, ';', cells protected against formulas)."""
     out = io.StringIO()
     writer = csv.writer(out, delimiter=";", lineterminator="\r\n")
-    writer.writerow(["at", "user", "action", "anchor", "qualifiers", "detail", "organisation", "by_operator", "reason"])
+    writer.writerow(["at", "user", "action", "anchor", "qualifiers", "detail", "organisation", "by_operator", "reason",
+                     "signed_by", "signature_meaning", "signature_method", "signed_at"])
     for event in _audit_events():                  # user names of failed sign-ins are typed by anyone
         writer.writerow([sheet.protect(event.get(k, "")) for k in ("at", "user", "action", "anchor", "qpath", "detail",
                                                                    "tenantName")]
-                        + ["yes" if event.get("byOperator") else "", sheet.protect(event.get("reason", ""))])
+                        + ["yes" if event.get("byOperator") else "", sheet.protect(event.get("reason", ""))]
+                        + signature_cells(event.get("signatures")))
     stamp = time.strftime("%Y%m%d-%H%M")
     return Response(("\ufeff" + out.getvalue()).encode("utf-8"), mimetype="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="portal-audit-{stamp}.csv"'})

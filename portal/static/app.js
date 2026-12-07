@@ -2436,7 +2436,7 @@ function orgSecurity(d) {
     out.push(el("p", "field-msg", t("secondFactor.readOnly")));
   }
   out.push(el("p", "field-msg", t("tf.journalNote")));
-  out.push(...orgApproval(d), ...orgReason(d));
+  out.push(...orgApproval(d), ...orgReason(d), ...orgSignature(d));
   return out;
 }
 
@@ -2666,6 +2666,7 @@ async function loadHistory() {
       const who = document.createElement("span"); who.className = "who"; who.textContent = v.user;
       li.append(when, what, who);
       if (v.reason) li.append(el("span", "field-msg history-reason", t("audit.reason", { reason: v.reason })));
+      if (v.signatures) li.append(el("span", "field-msg history-signature", signaturesText(v.signatures)));
       if (v.doc && v.action !== "delete" && i > 0 && !isReader()) {
         const restore = document.createElement("button");
         restore.type = "button"; restore.className = "btn btn-ghost";
@@ -2819,7 +2820,10 @@ function approvalRow(p) {
 async function approveChange(p) {
   if (!await ask(t("approvals.confirmApprove", { record: p.record, changes: changeSummary(p.changes) }))) return;
   try {
-    const result = await api("POST", `approvals/${encodeURIComponent(p.id)}/approve`, {});
+    // signed when the organisation requires a signature (ADR 0075, section 3.2): asked after its refusal
+    const result = await sendWithReason((_, signature) => api("POST", `approvals/${encodeURIComponent(p.id)}/approve`,
+                                                              signature ? { signature } : {}), "approve");
+    if (!result) return;
     approvalsStatus("ok", result.code, result.params);
   } catch (e) {
     approvalsStatus("error", e.code, e.params);
@@ -2924,6 +2928,47 @@ function orgReason(d) {
     box.append(el("p", "field-msg", t("reason.readOnly")));
   }
   return [box];
+}
+
+/* An electronic signature on safety-critical links (ADR 0075, section 3.1), beside the reason it implies: set by the
+   organisation's administrators and the server administrators; read only in support access. */
+function orgSignature(d) {
+  const x = d.signature;
+  if (!x) return [];
+  const box = el("section", "approval-setting reason-setting");
+  box.id = "org-signature";
+  box.append(el("h3", "", t("signature.title")), el("p", "field-msg", t("signature.intro")));
+  const label = el("label", "choice");
+  const input = el("input");
+  Object.assign(input, { type: "checkbox", id: "org-signature-required", checked: x.required, disabled: !x.editable });
+  label.append(input, el("span", "", t("signature.requireLabel")));
+  box.append(label);
+  const state = el("p", "field-msg", t(x.required ? "reason.stateOn" : "reason.stateOff")
+    + (x.updated ? " · " + t("reason.updated", { when: formatWhen(x.updated), user: x.updatedBy || "—" }) : ""));
+  state.id = "org-signature-state";
+  box.append(state, el("p", "field-msg", t("signature.limits")));
+  if (x.editable) {
+    const save = el("button", "btn btn-primary", t("signature.save"));
+    save.type = "button";
+    save.id = "org-save-signature";
+    save.addEventListener("click", saveOrgSignature);
+    box.append(save);
+  } else {
+    box.append(el("p", "field-msg", t("reason.readOnly")));
+  }
+  return [box];
+}
+
+async function saveOrgSignature() {
+  const d = orgState.data;
+  try {
+    const result = await api("PUT", "signature/required", { tenant: d.id, enabled: $("#org-signature-required").checked });
+    d.signature = { ...d.signature, ...result.signature };
+    renderOrganisation();
+    orgStatus("ok", result.code, result.params);
+  } catch (e) {
+    orgStatus("error", e.code, e.params);
+  }
 }
 
 async function saveOrgReason() {
@@ -3656,7 +3701,8 @@ async function loadAudit(event) {
       const tr = document.createElement("tr");
       const values = [formatWhen(e.at), e.user, e.tenantName || t("users.operatorName"), t("audit.action." + e.action),
                       e.anchor ? e.anchor + (e.qpath || "") : "",
-                      [e.detail, e.reason ? t("audit.reason", { reason: e.reason }) : ""].filter(Boolean).join(" · ")];
+                      [e.detail, e.reason ? t("audit.reason", { reason: e.reason }) : "", signaturesText(e.signatures)]
+                        .filter(Boolean).join(" · ")];
       values.forEach((v, i) => {
         const td = document.createElement("td");
         if (i === 2) td.className = "audit-tenant-col";
@@ -5719,9 +5765,16 @@ async function applyImport() {
   apply.disabled = true;
   $("#import-file").disabled = true;
   try {
-    const reason = $("#import-reason").value.trim();
-    const started = await api("POST", "import/apply", { token: importState.token,
-      createKeyRecords: !$("#import-keys").hidden && $("#import-createkeys").checked, ...(reason ? { reason } : {}) });
+    const typed = $("#import-reason").value.trim();
+    const createKeyRecords = !$("#import-keys").hidden && $("#import-createkeys").checked;
+    // signed once, here, when an organisation of its records requires a signature (ADR 0075, section 3.3)
+    const started = await sendWithReason((reason, signature) => api("POST", "import/apply", { token: importState.token,
+      createKeyRecords, ...(reason ? { reason } : {}), ...(signature ? { signature } : {}) }), "import", typed);
+    if (!started) {                                     // the signature asked for was not given: nothing applied
+      apply.disabled = false;
+      $("#import-file").disabled = false;
+      return;
+    }
     importStatus(null, "job.queued", { done: 0, total: started.total });
     const stop = $("#import-stop");
     stop.disabled = false;
@@ -6186,8 +6239,8 @@ async function save(event) {
   I18N.set(button, "save.saving");
   hideStatus();
   try {
-    const result = await sendWithReason(reason => api("POST", "record", reason ? { ...body, reason } : body, precondition()),
-                                        "save");
+    const result = await sendWithReason((reason, signature) => api("POST", "record",
+      { ...body, ...(reason ? { reason } : {}), ...(signature ? { signature } : {}) }, precondition()), "save");
     if (!result) return;                               // the reason asked for was not given: nothing saved
     if (result.code === "approval.pending") {          // held for a second person: nothing written (ADR 0073 §4.8)
       state.snapshot = editorSnapshot();
@@ -6382,8 +6435,9 @@ async function remove() {
     : t("delete.targetBase", { key: keyText(g.ai, g.value) });
   if (!await ask(t("delete.confirm", { target }), { danger: true })) return;
   try {
-    const result = await sendWithReason(reason => api("DELETE", "record?" + query(g, l)
-      + (reason ? "&reason=" + encodeURIComponent(reason) : ""), undefined, precondition()), "delete");
+    const result = await sendWithReason((reason, signature) => api("DELETE", "record?" + query(g, l)
+      + (reason ? "&reason=" + encodeURIComponent(reason) : ""), signature ? { signature } : undefined,
+      precondition()), "delete");
     if (!result) return;
     if (result.code === "approval.pending") { showHeld(result); return; }
     showStatus("ok", result.code);
@@ -6396,40 +6450,80 @@ async function remove() {
   }
 }
 
-/* A reason for change (ADR 0075, section 2.5): a save or delete the organisation wants a reason for is answered 422
-   change.reasonRequired, naming the record and its changes; the dialog asks for it and the write is sent again with
-   it. send(reason) makes the request; null when the dialog was cancelled. A write that needs none is never asked. */
-async function sendWithReason(send, kind) {
-  let reason;
+/* A reason for change (ADR 0075, section 2.5) and an electronic signature (section 3): a write the organisation wants a
+   reason for is answered 422 change.reasonRequired, one it wants signed 422 change.signatureRequired, naming the
+   record and its changes and whether a code is asked; the dialog asks for them and the write is sent again with them
+   (a wrong password or code, signature.invalid, asks again). send(reason, signature) makes the request; kind is
+   "save", "delete", "import" or "approve" (no reason asked: the author gave it); reason: one already typed. null when
+   the dialog was cancelled. A write that needs neither is never asked. */
+async function sendWithReason(send, kind, reason) {
+  let signature, asked = {};
   for (;;) {
     try {
-      return await send(reason);
+      return await send(reason || undefined, signature);
     } catch (e) {
-      if (e.code !== "change.reasonRequired" || reason) throw e;
-      reason = await askChangeReason(e.params, kind);
-      if (!reason) return null;
+      const again = e.code === "change.reasonRequired" && !reason && kind !== "approve"
+        || e.code === "change.signatureRequired" && !signature
+        || e.code === "signature.invalid" && signature;
+      if (!again) throw e;
+      asked = { ...asked, ...e.params };
+      const answer = await askChangeReason(asked, kind, {
+        sign: e.code !== "change.reasonRequired" || !!signature, reason, invalid: e.code === "signature.invalid" });
+      if (!answer) return null;
+      reason = answer.reason || reason;
+      signature = answer.signature || undefined;
     }
   }
 }
 
-function askChangeReason(params, kind) {
+function askChangeReason(params, kind, opts = {}) {
   const dialog = $("#reason-dialog"), input = $("#reason-input"), ok = $("#reason-ok");
-  I18N.set($("#reason-text"), kind === "delete" ? "reason.dialogIntroDelete" : "reason.dialogIntro",
-           { record: params.record || "" });
+  const password = $("#sign-password"), code = $("#sign-code"), sign = !!opts.sign, withCode = sign && !!params.withCode;
+  const approve = kind === "approve", reasonAsked = !approve;
+  I18N.set($("#reason-title"), !sign ? "reason.dialogTitle" : approve ? "signature.approveTitle" : "signature.dialogTitle");
+  I18N.set($("#reason-text"), approve ? "signature.approveIntro" : kind === "import" ? "signature.importIntro"
+           : kind === "delete" ? "reason.dialogIntroDelete" : "reason.dialogIntro", { record: params.record || "" });
   $("#reason-changes").replaceChildren(...(params.changes || []).map(line => el("li", "", line)));
-  I18N.set(ok, kind === "delete" ? "reason.deleteWith" : "reason.saveWith");
-  input.value = "";
-  ok.disabled = true;
-  input.oninput = () => { ok.disabled = !input.value.trim(); };
+  $("#reason-box").hidden = !reasonAsked;
+  $("#sign-box").hidden = !sign;
+  $("#sign-code-box").hidden = !withCode;
+  $("#sign-error").hidden = !opts.invalid;
+  if (opts.invalid) I18N.set($("#sign-error"), "signature.invalid");
+  I18N.set($("#sign-note"), withCode ? "signature.noteCode" : "signature.note",
+           { user: params.user || CONFIG.user, meaning: t(approve ? "signature.meaning.approval" : "signature.meaning.authorship") });
+  I18N.set(ok, sign ? "signature." + (approve ? "approveWith" : kind === "delete" ? "deleteWith" : kind === "import"
+                                      ? "importWith" : "saveWith")
+                    : kind === "delete" ? "reason.deleteWith" : "reason.saveWith");
+  input.value = opts.reason || "";
+  password.value = "";
+  code.value = "";
+  const ready = () => (!reasonAsked || !!input.value.trim()) && (!sign || (!!password.value && (!withCode || !!code.value.trim())));
+  ok.disabled = !ready();
+  input.oninput = password.oninput = code.oninput = () => { ok.disabled = !ready(); };
   dialog.returnValue = "";
   return new Promise(resolve => {
     ok.onclick = () => dialog.close("ok");
     $("#reason-cancel").onclick = () => dialog.close("");
-    dialog.addEventListener("close", () => resolve(dialog.returnValue === "ok" ? input.value.trim() || null : null),
-                            { once: true });
+    dialog.addEventListener("close", () => {
+      const answer = dialog.returnValue === "ok" ? {
+        reason: reasonAsked ? input.value.trim() || null : null,
+        signature: sign ? { password: password.value, ...(withCode ? { code: code.value.replace(/\s+/g, "") } : {}) } : null,
+      } : null;
+      password.value = "";                                // never kept in the page
+      code.value = "";
+      resolve(answer);
+    }, { once: true });
     dialog.showModal();
-    input.focus();
+    (reasonAsked && !input.value.trim() ? input : sign ? password : input).focus();
   });
+}
+
+/* The electronic signatures of a version (ADR 0075, section 3.4): "Signed by … (authorship, password and code)". */
+function signaturesText(signatures) {
+  return (signatures || []).filter(x => x && x.by).map(x => t("signature.signedBy", {
+    user: x.by, meaning: t("signature.meaning." + (x.meaning === "approval" ? "approval" : "authorship")),
+    method: t(x.method === "password+totp" ? "signature.method.totp" : "signature.method.password"),
+    when: formatWhen(x.at) })).join(" · ");
 }
 
 /* A save or delete held for a second person's approval (ADR 0073, section 4.8): what was sent, until when, and the

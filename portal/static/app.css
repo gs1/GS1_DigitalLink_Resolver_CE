@@ -1062,5 +1062,10 @@ body:not([data-operator-view="true"]) .needs-operator-view { display: none !impo
 .approval-reason { display: block; margin-top: .3rem; color: var(--muted, #5A6472); }
 .reason-setting { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--line, #D5DAE1); }
 .reason-changes { margin: .2rem 0 .8rem 1.1rem; overflow-wrap: anywhere; }
+/* the electronic signature in the reason dialog (ADR 0075, section 3) */
+.sign-box { margin-top: .8rem; }
+.sign-box input { width: 100%; }
+.sign-box input.sign-code { max-width: 12em; }
+.history-list .history-signature { flex-basis: 100%; order: 10; }
 .import-reason { width: 100%; box-sizing: border-box; }
 .import-reason-label { display: block; margin-top: .8rem; font-weight: 600; }

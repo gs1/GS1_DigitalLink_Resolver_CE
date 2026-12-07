@@ -594,9 +594,22 @@
     <div class="dialog-body">
       <p id="reason-text"></p>
       <ul id="reason-changes" class="reason-changes"></ul>
-      <p class="field-msg" data-i18n="reason.dialogNote"></p>
-      <label for="reason-input" data-i18n="reason.label"></label>
-      <textarea id="reason-input" rows="3" maxlength="500"></textarea>
+      <div id="reason-box">
+        <p class="field-msg" data-i18n="reason.dialogNote"></p>
+        <label for="reason-input" data-i18n="reason.label"></label>
+        <textarea id="reason-input" rows="3" maxlength="500"></textarea>
+      </div>
+      <!-- An electronic signature, when the organisation requires one (ADR 0075, section 3) -->
+      <div id="sign-box" class="sign-box" hidden>
+        <p class="field-msg" id="sign-note"></p>
+        <p class="field-msg error" id="sign-error" role="alert" hidden></p>
+        <label for="sign-password" data-i18n="signature.password"></label>
+        <input id="sign-password" type="password" autocomplete="current-password">
+        <div id="sign-code-box" hidden>
+          <label for="sign-code" data-i18n="signature.code"></label>
+          <input id="sign-code" class="sign-code" inputmode="numeric" autocomplete="one-time-code" maxlength="9">
+        </div>
+      </div>
       <div class="dialog-actions">
         <button type="button" class="btn btn-ghost" id="reason-cancel" data-i18n="options.cancel"></button>
         <button type="button" class="btn btn-primary" id="reason-ok" disabled></button>

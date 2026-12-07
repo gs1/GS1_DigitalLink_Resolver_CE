@@ -112,14 +112,16 @@ def find_open(anchor: str, qpath: str, now=None) -> dict | None:
 
 def create(tenant: str | None, anchor: str, pairs: list, qpath: str, record: str, kind: str, doc: dict | None,
            revision: str | None, author: str, via: str, changes: list[dict], key_doc: dict | None = None,
-           change_reason: str | None = None) -> dict:
-    """Keeps a write as a pending change, with its author's reason for change (ADR 0075 §2.4); the document stored."""
+           change_reason: str | None = None, signature: dict | None = None) -> dict:
+    """Keeps a write as a pending change, with its author's reason for change (ADR 0075 §2.4) and electronic signature
+    (§3.2, written with it when approved); the document stored."""
     now = store.now()
     expires = now + timedelta(days=DAYS)
     pending = {"_id": secrets.token_hex(12), "tenant": tenant, "anchor": anchor, "pairs": [list(p) for p in pairs],
                "qpath": qpath, "record": record, "kind": kind, "doc": doc, "keyDoc": key_doc, "revision": revision,
                "author": author, "via": via, "changes": changes, "created": now, "expiresAt": expires,
-               "state": "pending", "purgeAt": expires + timedelta(days=1), "changeReason": change_reason}
+               "state": "pending", "purgeAt": expires + timedelta(days=1), "changeReason": change_reason,
+               "signature": signature}
     _col().insert_one(pending)
     return pending
 

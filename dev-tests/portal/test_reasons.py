@@ -216,8 +216,9 @@ check("the audit trail gives each change's reason", any(e.get("reason") == "Prod
 found = ana.get("/portal/api/audit?q=withdrawn").get_json()["events"]
 check("…its text search finds a change by its reason", [e["action"] for e in found] == ["delete"], found)
 csv_text = ana.get("/portal/api/audit.csv").get_data(as_text=True)
-check("…its CSV has a last column reason", csv_text.lstrip("﻿").splitlines()[0].endswith(";reason")
-      and any(line.endswith(";Product withdrawn") for line in csv_text.splitlines()), csv_text[:300])
+check("…its CSV has a column reason (then the signature's, ADR 0075 §3)", ";by_operator;reason;signed_by;" in
+      csv_text.lstrip("﻿").splitlines()[0]
+      and any(line.endswith(";Product withdrawn;;;;") for line in csv_text.splitlines()), csv_text[:300])
 versions = eva.get(f"/portal/api/history?key=01&value=0{A1}").get_json()["versions"]
 check("the record's History panel gives each version's reason",
       [v.get("reason") for v in versions][:3] == ["Product withdrawn", "New product page", None], versions)
