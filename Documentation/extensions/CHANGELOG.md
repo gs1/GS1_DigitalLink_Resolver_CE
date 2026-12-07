@@ -2,6 +2,23 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### Safety-critical links: a list of hosts for them, and the operator's requirement (session 88)
+- **Added: the list of hosts can apply to the safety-critical links only** (backlog item 10.3, gap G-12;
+  [ADR 0074](../adr/0074-safety-critical-hosts-and-recall-walk-ups.md) §2; code `fb03188`): on the Organisation page's
+  **Targets** tab, *The list applies to* **Every link** (as before) or **Only the safety-critical links** — recall status,
+  safety information, patient leaflet, summary of product characteristics, instructions for use —, so an organisation
+  can keep those on two or three hosts while its product pages point anywhere.
+- **Added: the operator can require a list before safety-critical links are saved** (**Organisations →
+  Safety-critical links**, server administrators, off by default): an organisation (or the operator's own codes)
+  without a list then cannot save a recall status or a leaflet until its administrators list the hosts; the section
+  names who has no list. The report *Records outside the rules* lists their earlier safety-critical links.
+- **Changed: a save of another organisation's code** is refused by the access check before any list is looked at, so
+  the answer no longer tells whether that organisation keeps a list of hosts.
+- **Operators:** `git pull`, then `docker compose up -d --build`; nothing to add to `.env`; nothing changes until a list
+  is scoped or the requirement switched on. **Integrators:** a refusal under the scope *safety* has the code
+  `link.urlNotAllowedSafety`; with the requirement on, `link.safetyListRequired`. **Translators:** the new texts are
+  drafts in the ten languages other than Portuguese and English.
+
 ### Approval by a second person of changes to safety-critical links (session 88)
 - **Added: approval by a second person** (backlog item 10.3, gap G-6; [ADR 0073](../adr/0073-safety-critical-links.md)
   §4; code `be40158`): an organisation may require that a change of a recall status, safety information, patient leaflet,

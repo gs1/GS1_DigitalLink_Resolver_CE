@@ -2367,3 +2367,13 @@ has a pending change of another organisation among its objects. Twenty-one mutat
 the claim's check, which the test reached only after the change was already taken — and was caught once the test made
 another approver take it in the middle of the request.
 
+The same session went on with the rest of G-12 and G-7, the owner choosing the recommended option on each point
+([ADR 0074](adr/0074-safety-critical-hosts-and-recall-walk-ups.md)): the list of hosts per organisation may apply to the
+safety-critical links only, and the operator may require a list before they are saved (`fb03188`); the alert on recall
+walk-ups comes next. The list stays optional by default, as ADR 0037 had argued, so an update changes nothing until
+someone chooses. Looking at the refusals showed that a save of another organisation's code was checked against that
+organisation's list before the access check refused it, which told whether it kept a list; the lists are now checked
+only for a code the request may write. The mock-ups of the Targets tab, the Organisations screen and the editor's
+refusals were approved first; thirteen mutations were tried, one caught only after a browser check of the Targets tab's
+warning was added. From this point the owner asked for the recommended option to be taken on every question.
+

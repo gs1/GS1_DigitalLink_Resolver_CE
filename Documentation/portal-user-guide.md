@@ -873,6 +873,7 @@ task is:
 | Limit exports per role (readers, editors, API keys) | their own | any organisation, and the operator's users | the organisation's page, *Exports* |
 | The strict mode for safety-critical link types | their own | any organisation, and the codes no organisation holds | the organisation's page, *Resolution* |
 | The hosts the links may point to | their own | any organisation, and the codes no organisation holds | the organisation's page, *Targets* |
+| Require a list of hosts before safety-critical links are saved | — | yes | [Organisations](#organisations-server-administrators) |
 | Approval by a second person of changes to safety-critical links | their own | any organisation, and the codes no organisation holds | the organisation's page, *Security* |
 | The most rows per export in every organisation | — | yes | [Organisations](#organisations-server-administrators) |
 | Create, rename, disable, remove organisations; their GS1 Company Prefixes | — | yes | [Organisations](#organisations-server-administrators) and the organisation's page |
@@ -1056,6 +1057,12 @@ belong to no organisation (the operator's).
   the record spreadsheet, the requests' CSV, the tenant API's record listing —, its administrators included. Empty (the
   default) is no limit. Each organisation sets limits per role below it on its page (**Exports**). Server
   administrators have no limit.
+- **Safety-critical links** ([ADR 0074](adr/0074-safety-critical-hosts-and-recall-walk-ups.md)): **Require a list of
+  hosts to save safety-critical links** — off as it starts. When on, an organisation (or the operator, for the codes no
+  organisation holds) without a list on its **Targets** tab cannot save a recall status, safety information, patient
+  leaflet, summary of product characteristics or instructions for use; the section names the organisations without a
+  list first, and records saved before keep their links until they are edited (*Records outside the rules* lists them).
+  The audit trail records each change.
 
 **Creating an organisation takes its records away from the operator's users, you included.** You see them again,
 without changing them, only through support access.
@@ -1138,7 +1145,17 @@ tenant API and when a version is restored; records saved before do not change un
 administrator's *Records outside the rules* lists those whose links point elsewhere), and the item's page is never
 refused. A list holds up to 50 hosts unless the operator sets another number. The audit trail records each change (*Link hosts changed*). On the operator's page the same tab
 sets the list for the codes no organisation holds; read only in support access. Whatever the list, no organisation's
-link may carry a user name or password, an IP address or a name that only exists inside a network. The server's older data entry API, when the operator opens it to a system, refuses the same addresses for every new link ([ADR 0048](adr/0048-data-entry-target-rule.md)).
+link may carry a user name or password, an IP address or a name that only exists inside a network. Under the list, **The list applies to** chooses **Every link** (as it starts) or **Only the safety-critical links**
+([ADR 0074](adr/0074-safety-critical-hosts-and-recall-walk-ups.md)): with the second, product pages and the other links
+may point to any public site, while a recall status, safety information, patient leaflet, summary of product
+characteristics or instructions for use must point to a listed host (*Link 2: the host … is not on this
+organisation's list for the safety-critical links*). When the installation requires a list for the safety-critical
+links (below, *Organisations*) and the organisation has none, the tab says so, and records with those links cannot be
+saved until one is set (*Link 2: this installation requires a list of hosts for the safety-critical links, and this
+organisation has none yet*).
+
+![The Targets tab with the list for the safety-critical links only](images/guide/targets-scope.png)
+ The server's older data entry API, when the operator opens it to a system, refuses the same addresses for every new link ([ADR 0048](adr/0048-data-entry-target-rule.md)).
 
 ### Approvals (editors and administrators)
 
