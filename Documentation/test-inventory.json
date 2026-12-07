@@ -37,7 +37,7 @@
     "third_party.json: name, group, licence and an https address for each, four groups, no duplicates",
     "…served whole by the API",
     "…every component named in Documentation/third-party.md",
-    "…and every row of its tables of components and data in the file (25 rows)",
+    "…and every row of its tables of components and data in the file (26 rows)",
     "every text of the page and its links in the twelve languages (29 keys)",
     "…the home page's link in its twelve languages"
    ],
@@ -213,7 +213,7 @@
     "no key: 401 api.keyMissing with a Bearer challenge",
     "a wrong key is refused (rk_nothing…)",
     "a wrong key is refused (Basic abc…)",
-    "a wrong key is refused (rk_24d5448d566…)",
+    "a wrong key is refused (rk_9ad0be39b53…)",
     "a wrong key is refused (rk_00000000000…)",
     "who am I: the key, its organisation, the limit",
     "GET /portal/api/v1 (no slash) goes to the same place",
@@ -906,6 +906,35 @@
    "count": 325,
    "ciOnly": false
   },
+  "breached": {
+   "area": "Administration: organisations, users, exports, sign-in, API, domains, alerts, e-mail, privacy, About, forwarding, appearance",
+   "checks": [
+    "the list: tens of thousands of passwords, each of at least 12 characters, in lower case, sorted, once each",
+    "…compressed without a time stamp (the tool gives the same bytes again)",
+    "found(): letter case ignored; a phrase of one's own, an empty value and a value that is not text are not found",
+    "…and the portal's image carries it (Dockerfile)",
+    "…and the passwords the development tests use are not in it",
+    "a password change to a breached password: 422 password.breached, the password unchanged",
+    "…in any letter case",
+    "…a phrase of one's own: changed",
+    "a recovery link with a breached password: 422 password.breached, the password unchanged, the link still usable",
+    "…another password: set, the link used up",
+    "an invitation with a breached password: refused alike",
+    "a sign-in with a password in the list: signed in, told to change it (mustChange), the reason kept, journalled",
+    "…the page learns why (mustChangeReason: breached)",
+    "…other calls refused until the password is changed (403 password.mustChange)",
+    "…signing in again: still told, journalled once",
+    "…the new one cannot be another breached password",
+    "…a new password of one's own: the account usable again, the reason cleared",
+    "a temporary password not in the list: told to change it, without the breached reason",
+    "create_user.py: a breached password refused, nothing created",
+    "…a password of one's own: created",
+    "the first administrator from .env with a breached password: not created",
+    "…with a password of one's own: created"
+   ],
+   "count": 22,
+   "ciOnly": false
+  },
   "data_attributes": {
    "area": "Records: keys, qualifiers, links and the editor",
    "checks": [
@@ -1584,7 +1613,7 @@
     "data-entry-service: stops cleanly on SIGTERM within Docker's 10-second stop period",
     "data-entry-service: no access log (ADR 0043: the proxy logs each request, without the address or query string)",
     "data-entry-service: no gunicorn control socket",
-    "portal image: every module and data file of portal/ is copied (63)",
+    "portal image: every module and data file of portal/ is copied (64)",
     "portal image: static files and assets are copied",
     "portal-service: the image runs gunicorn, with the process count left to WEB_CONCURRENCY",
     "portal-service: the image's default is two processes",
@@ -1679,7 +1708,7 @@
     "…every feature cites at least one check",
     "…each reference names a program of the inventory (631 references)",
     "…and words found in one of its checks",
-    "every test program is in the inventory (100)",
+    "every test program is in the inventory (101)",
     "…and the inventory holds no program that no longer exists",
     "…its page lists every program with its count",
     "…and gathers every search and filter, the search by EPC included",
@@ -1688,8 +1717,8 @@
     "dev-tests/README.md: a line for every program",
     "the API reference is what portal/openapi.json gives (gen_api_reference.py --check)",
     "the documentation index names every manual",
-    "…and every decision record (75)",
-    "every relative link of the documents leads to a file (92 documents)"
+    "…and every decision record (76)",
+    "every relative link of the documents leads to a file (93 documents)"
    ],
    "count": 15,
    "ciOnly": false
@@ -2284,7 +2313,7 @@
     "each refusal is in the journal with the role, the rows and the limit",
     "each change of an organisation's limits is in its journal",
     "each change of the maximum is in the operator's journal",
-    "every journal action has its label in both languages (70)",
+    "every journal action has its label in both languages (71)",
     "the export texts in both languages"
    ],
    "count": 69,
@@ -3003,7 +3032,7 @@
     "nginx starts while a service name has no address yet",
     "…and answers that service's paths with an error meanwhile (502)",
     "…while the other services answer",
-    "the service is found once its name has an address, without restarting nginx (2.1 s)",
+    "the service is found once its name has an address, without restarting nginx (1.9 s)",
     "GET / → 200 text/html",
     "GET / serves the home page, not the resolver",
     "GET / carries the Content Security Policy",
@@ -4668,7 +4697,7 @@
     "internal address refused: https://[::ffff:10.0.0.1]/",
     "internal address refused: https://100.64.0.1/",
     "internal address refused: https://0.0.0.0/",
-    "http:// address reported without a request (insecureAddress): http://127.0.0.1:41443/ok",
+    "http:// address reported without a request (insecureAddress): http://127.0.0.1:38599/ok",
     "http:// address reported without a request (insecureAddress): http://example.org/",
     "an address with user information is invalid, not requested",
     "nothing reached the local server without ALLOW_PRIVATE",
@@ -5989,7 +6018,7 @@
     "QR code with every qualifier",
     "changing the informative batch keeps the record open",
     "Open record asks before discarding an unsaved change",
-    "a serial number opened without its batch shows the stored variant and batch",
+    "a serial number opened without its batch shows the stored variant and batch2026-12-07 06:11:19,226 INFO werkzeug 127.0.0.1 - - [07/Dec/2026 06:11:19] \"GET /api/01/09506000134352 HTTP/1.1\" 200 -",
     "a different batch typed is kept and pointed out",
     "data attributes offered, editor closed",
     "ticking opens the editor with one row",
@@ -6052,6 +6081,8 @@
     "reader: record opens read-only",
     "reader: no administration menu",
     "reader: only records of the prefix 9506000",
+    "a password from the list of breached passwords: the new-password dialog opens and says why",
+    "…another breached password is refused, saying so",
     "scope of a batch of a new GTIN",
     "saving a batch of a GTIN without its own record asks first",
     "another target needs an address",
@@ -6095,7 +6126,7 @@
     "password changed",
     "signed out"
    ],
-   "count": 230,
+   "count": 232,
    "ciOnly": false
   },
   "portal_e2e_without_engine": {
@@ -6240,6 +6271,8 @@
     "reader: record opens read-only",
     "reader: no administration menu",
     "reader: only records of the prefix 9506000",
+    "a password from the list of breached passwords: the new-password dialog opens and says why",
+    "…another breached password is refused, saying so",
     "scope of a batch of a new GTIN",
     "saving a batch of a GTIN without its own record asks first",
     "another target needs an address",
@@ -6283,7 +6316,7 @@
     "password changed",
     "signed out"
    ],
-   "count": 181,
+   "count": 183,
    "ciOnly": false
   },
   "privacy": {
@@ -7264,7 +7297,7 @@
     "a missing library is reported once and answers None (the caller then starts Node.js)",
     "a repeated check is answered from the cache",
     "eight threads checking at once get every answer right",
-    "an uncached check takes well under a millisecond (0.002 ms; Node.js: tens of ms)",
+    "an uncached check takes well under a millisecond (0.003 ms; Node.js: tens of ms)",
     "one-segment path that cannot be a compressed GS1 Digital Link (wp-login.php): 400, no Node.js process",
     "one-segment path that cannot be a compressed GS1 Digital Link (a%20b): 400, no Node.js process",
     "one-segment path that cannot be a compressed GS1 Digital Link (config.bak): 400, no Node.js process",
@@ -8109,12 +8142,12 @@
   "static_analysis": {
    "area": "Data store, installation and operation",
    "checks": [
-    "Bandit's scope: the services', the portal's, its tools' and the supply chain's Python files (97), not the test programs",
+    "Bandit's scope: the services', the portal's, its tools' and the supply chain's Python files (98), not the test programs",
     "ShellCheck's scope: every shell script the repository tracks (14)",
     "Bandit is the release of the tests' lock (1.9.4)",
     "ShellCheck is the release of the tests' lock (shellcheck-py 0.11.0.1)",
     "Bandit: no finding of any severity in the Python code, and every file read",
-    "…Bandit read the code (22473 lines)",
+    "…Bandit read the code (22588 lines)",
     "ShellCheck: no finding down to the 'info' level in the shell scripts",
     "every '# nosec' names the checks it silences and says why ('# nosec B<nnn>  # <reason>')",
     "every '# shellcheck disable=' names the checks and says why ('# shellcheck disable=SC<nnnn>  # <reason>')",

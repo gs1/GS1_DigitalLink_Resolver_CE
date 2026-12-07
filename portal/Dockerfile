@@ -38,6 +38,7 @@ RUN pip install --no-cache-dir --require-hashes --no-deps -r requirements.txt
 # of names once left a new module out of the image: the development test test_deploy.py starts the portal from
 # the files these lines copy.
 COPY *.py *.json ./
+COPY breached_passwords.txt.gz ./
 COPY assets ./assets
 COPY static ./static
 COPY --from=version /version.json ./version.json

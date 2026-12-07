@@ -238,5 +238,11 @@
   "group": "data",
   "licence": "CC-BY-4.0",
   "url": "https://db-ip.com"
+ },
+ {
+  "name": "SecLists",
+  "group": "data",
+  "licence": "MIT",
+  "url": "https://github.com/danielmiessler/SecLists"
  }
 ]

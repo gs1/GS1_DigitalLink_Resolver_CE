@@ -54,12 +54,14 @@ EMAIL = re.compile(r"^[^@\s\x00-\x1f\x7f]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}
                    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$")
 EMAIL_MAX = 254
 FIELDS = ("hash", "role", "prefixes", "tenant", "email", "disabled", "mustChange", "created", "lastLogin",
-          "invited", "language", "languageChosen", "notify", "sso", "uid", "sessionsEnded", "totp", "totpPending")
+          "invited", "language", "languageChosen", "notify", "sso", "uid", "sessionsEnded", "totp", "totpPending",
+          "mustChangeReason")
 # absent when empty; uid: a random id given at creation (an account removed and made again has another, ADR 0041 §2.4);
 # sessionsEnded: when its sessions were ended other than by signing out (sessions._record_end()); totp, totpPending:
-# the second factor and a set-up not yet confirmed (secondfactor.py, ADR 0072)
+# the second factor and a set-up not yet confirmed (secondfactor.py, ADR 0072); mustChangeReason: "breached" when the
+# password must be changed because it is in the list of breached passwords (mark_breached(), ADR 0076 §2.3)
 OPTIONAL_FIELDS = ("tenant", "email", "invited", "language", "languageChosen", "notify", "sso", "uid", "sessionsEnded",
-                   "totp", "totpPending")
+                   "totp", "totpPending", "mustChangeReason")
 # The languages of the interface and the e-mails (Documentation/adr/0014-interface-languages.md)
 LANGUAGES = ("en-GB", "pt-BR", "es", "fr", "de", "it", "tr", "zh-Hans", "ja", "ko", "hi", "ar")
 # Hash of a random password, checked when the username does not exist so that response
@@ -92,7 +94,7 @@ def _account(value) -> dict:
     account = {"hash": "", "role": "admin", "prefixes": [], "tenant": None, "email": None, "disabled": False,
                "mustChange": False, "created": None, "lastLogin": None, "invited": None, "language": None,
                "languageChosen": False, "notify": {}, "sso": None, "uid": None, "sessionsEnded": None,
-               "totp": None, "totpPending": None}
+               "totp": None, "totpPending": None, "mustChangeReason": None}
     account.update({k: v for k, v in value.items() if k in FIELDS})
     if account["role"] not in ROLES:
         account["role"] = "reader"
@@ -242,6 +244,7 @@ def set_password(username: str, password: str, must_change: bool = False, role: 
                                 "tenant": tenant})
         account["hash"] = generate_password_hash(password)
         account["mustChange"] = must_change
+        account["mustChangeReason"] = None
         account["invited"] = None
         if role:
             account["role"] = role
@@ -401,6 +404,13 @@ def touch_login(username: str) -> None:
         _users().update_one({"_id": username}, {"$set": {"lastLogin": _now()}})
     except PyMongoError:
         pass
+
+
+def mark_breached(username: str) -> None:
+    """The account's password is in the list of breached passwords (ADR 0076 §2.3): it must be changed before the
+    portal can be used, as a temporary password must. The password itself, its fingerprint and the sessions stay."""
+    with locked():
+        _users().update_one({"_id": username}, {"$set": {"mustChange": True, "mustChangeReason": "breached"}})
 
 
 def bind_sso(username: str, issuer: str, subject: str) -> str:

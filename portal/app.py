@@ -60,6 +60,7 @@ import forwarding
 import overview
 import privacy
 import about
+import breached
 import reasons
 import signatures
 import recallwalk
@@ -187,6 +188,10 @@ def _bootstrap_admin() -> None:
     if len(password) < users.MIN_PASSWORD_LENGTH:
         log.warning("PORTAL_ADMIN_PASSWORD is shorter than %d characters: first user not created.",
                     users.MIN_PASSWORD_LENGTH)
+        return
+    if breached.found(password):                        # ADR 0076 §2: one of the passwords attackers try first
+        log.warning("PORTAL_ADMIN_PASSWORD is in the list of breached passwords: first user not created; set a "
+                    "password of your own in .env (Documentation/adr/0076-breached-passwords-and-api-key-addresses.md).")
         return
     if not example_secrets.development() and example_secrets.in_use(["PORTAL_ADMIN_PASSWORD"]):
         # the example of .env.example is known to everyone (ADR 0062): the installer writes a password of its own
@@ -1344,6 +1349,11 @@ def login():
                   tenant=tenant, actor_tenant=tenant)
         return message("auth.ssoRequired", 403)
     throttle.clear(pair, by_user)
+    if breached.found(password) and account.get("mustChangeReason") != "breached":
+        # a password in the list of breached passwords (ADR 0076 §2.3): signed in, but it must be changed first
+        users.mark_breached(username)
+        audit.info("user=%s action=password-breached addr=%s", username, client_address())
+        log_event("password-breached", user=username, tenant=tenant, actor_tenant=tenant)
     if secondfactor.enabled(account):
         # the password was right; the session opens only with the second factor (ADR 0072, section 2.3)
         session.clear()
@@ -1456,6 +1466,8 @@ def change_password():
         raise ValidationError("password.currentWrong")
     if len(new) < users.MIN_PASSWORD_LENGTH:
         raise ValidationError("password.tooShort", min=users.MIN_PASSWORD_LENGTH)
+    if breached.found(new):                             # in a list of breached passwords (ADR 0076 §2)
+        raise ValidationError("password.breached")
     if new == current:
         raise ValidationError("password.sameAsCurrent")
     try:
@@ -1737,6 +1749,8 @@ def set_password_by_link():
         return _bad_link(key)
     if len(new) < users.MIN_PASSWORD_LENGTH:
         raise ValidationError("password.tooShort", min=users.MIN_PASSWORD_LENGTH)
+    if breached.found(new):                             # in a list of breached passwords (ADR 0076 §2): the link kept
+        raise ValidationError("password.breached")
     used = tokens.consume(token)                        # atomically: a link works once
     account = users.get(used["user"]) if used else None
     if not used or not notify.reachable(account):
@@ -1784,6 +1798,7 @@ def config():
     """
     return jsonify(
         user=g.user, role=g.role, prefixes=g.prefixes, mustChange=g.must_change, secondFactorSetup=g.must_setup,
+        mustChangeReason=(users.get(g.user) or {}).get("mustChangeReason"),      # ADR 0076 §2.3
         accountRole=g.account_role, serverAdmin=g.server_admin,
         tenant=tenant_summary(g.account_tenant), support=tenant_summary(g.support),
         resolver=RESOLVER_PUBLIC_URL,

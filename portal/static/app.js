@@ -6801,6 +6801,8 @@ function openOptions(mustChange = false) {
   const form = $("#password-form");
   form.reset();
   $("#must-change-note").hidden = !mustChange;
+  // why: a temporary password, or one found in the list of breached passwords (ADR 0076, section 2.3)
+  I18N.set($("#must-change-note"), CONFIG?.mustChangeReason === "breached" ? "password.breachedNote" : "password.mustChangeNote");
   $("#password-status").hidden = true;
   I18N.set($("#password-cancel"), "options.cancel");
   fillPreferences();
@@ -6833,6 +6835,7 @@ async function changePassword(event) {
     passwordStatus("ok", result.code);
     if (CONFIG?.mustChange) {                   // temporary password replaced: the portal is now usable
       CONFIG.mustChange = false;
+      CONFIG.mustChangeReason = null;
       $("#must-change-note").hidden = true;
       if (CONFIG.secondFactorSetup) {            // … once a required second factor is set up (ADR 0072)
         $("#options-dialog").close();

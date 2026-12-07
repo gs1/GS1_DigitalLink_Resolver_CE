@@ -38,7 +38,7 @@ AREAS = [
     ("The item's page", ["item_page", "item_page_e2e", "titles"]),
     ("Requests and the overview", ["requestlog", "requests_e2e", "overview", "overview_e2e"]),
     ("Administration: organisations, users, exports, sign-in, API, domains, alerts, e-mail, privacy, About, forwarding, appearance",
-     ["tenants", "authz_matrix", "second_factor", "second_factor_e2e", "admin_nav", "admin_nav_e2e", "exports", "sso", "sso_e2e", "session", "api", "api_e2e", "domains",
+     ["tenants", "authz_matrix", "second_factor", "second_factor_e2e", "breached", "admin_nav", "admin_nav_e2e", "exports", "sso", "sso_e2e", "session", "api", "api_e2e", "domains",
       "domains_e2e", "monitor", "mail", "mail_e2e", "privacy", "privacy_e2e", "about", "about_e2e", "forwarding", "forwarding_e2e", "strict_mode", "safety_links", "recall_walkups", "reasons", "signatures", "approvals", "approvals_e2e",
       "safety_warnings", "safety_warnings_e2e", "appearance", "appearance_e2e", "legacy", "legacy_e2e"]),
     ("Interface and languages", ["portal_config", "i18n", "languages_e2e"]),

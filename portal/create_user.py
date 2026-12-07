@@ -18,6 +18,7 @@ import argparse
 import getpass
 import sys
 
+import breached
 import journal
 import secondfactor
 import sessions
@@ -67,6 +68,9 @@ def main() -> None:
         password = getpass.getpass(f"Password (at least {users.MIN_PASSWORD_LENGTH} characters): ")
         if len(password) < users.MIN_PASSWORD_LENGTH or password != getpass.getpass("Repeat the password: "):
             sys.exit("Password too short, or the two entries do not match.")
+        if breached.found(password):
+            sys.exit("Refused: this password is in the list of breached passwords (Documentation/adr/0076-breached-"
+                     "passwords-and-api-key-addresses.md); choose another.")
         prefixes = None if args.prefixes is None else [p for p in args.prefixes.split(",") if p.strip()]
         users.set_password(username, password, role=args.role, prefixes=prefixes, tenant=tenant, email=args.email)
         print(f"User {username} saved.")

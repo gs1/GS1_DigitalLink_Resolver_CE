@@ -836,6 +836,21 @@ with sync_playwright() as p:
     check("reader: only records of the prefix 9506000", "095060001343520000" in rows and "07898357410015" not in rows, rows)
     reader_ctx.close()
 
+    # A password found in the list of breached passwords (ADR 0076 §2.3): signed in, told why, asked for a new one
+    users.create("breached1", "Password1234", "reader", ["9506000"], must_change=False)
+    leaked_ctx = browser.new_context(locale="en-GB", viewport={"width": 1280, "height": 900})
+    leaked = leaked_ctx.new_page()
+    leaked.goto(BASE); leaked.fill("#username", "breached1"); leaked.fill("#password", "Password1234")
+    leaked.click("#login-submit"); until(lambda: leaked.locator("#options-dialog").wait_for(timeout=10000))
+    check("a password from the list of breached passwords: the new-password dialog opens and says why",
+          leaked.is_visible("#options-dialog") and "lists of breached passwords" in leaked.inner_text("#must-change-note"),
+          leaked.inner_text("#must-change-note"))
+    leaked.fill("#current-password", "Password1234"); leaked.fill("#new-password", "qwertyuiop12")
+    leaked.fill("#confirm-password", "qwertyuiop12"); leaked.click("#password-save"); leaked.wait_for_timeout(700)
+    check("…another breached password is refused, saying so", "breached passwords" in leaked.inner_text("#password-status"),
+          leaked.inner_text("#password-status"))
+    leaked_ctx.close()
+
     # A default link above every record (GS1-Conformant Resolver 1.2.1, section 2.5.9; backlog item 1.3)
     page.goto(BASE); page.wait_for_timeout(700)
     page.select_option("#key-type", "01"); page.fill("#key-value", "09506000134901")

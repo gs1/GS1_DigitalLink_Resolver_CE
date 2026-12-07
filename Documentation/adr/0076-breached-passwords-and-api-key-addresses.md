@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (7 December 2026): §2 and §3 decided; §2 next, then §3, each with its mock-ups |
+| Status | **Accepted** (7 December 2026): §2 and §3 decided; §2 delivered on 7 December with its mock-ups (the password refused in *Options*, the note after a sign-in with a breached password), §3 next |
 | Backlog item | 10.3, controls for healthcare chosen by the owner; gap G-26 of the [threat model](../threat-model.md) (threats T-A1 and T-A7) |
 | Decided by | the owner's standing decision of 7 December 2026 (the recommended option on every question): (1) **passwords found in public lists of breached passwords refused** wherever a person chooses one, checked against a **list kept with the portal** (no network, no third party), and a password found there at sign-in **must be changed**; (2) **addresses an API key may be used from**, optional per key, set when it is created and changed later; (3) **one ADR, two deliveries**: the passwords first, the addresses next, each with its mock-ups. Not taken: asking an online service whether a password was breached (Have I Been Pwned's range query sends five characters of the password's SHA-1 to a third party and needs the network; it may come later as an option); a check of the temporary passwords the portal makes (random, 16 characters); a list of shorter passwords (refused already by the length); a list of addresses for every key of an organisation (each integration differs; it may come later); a list required for every key (most installations call from one server, and an empty list keeps today's behaviour) |
 | Related | [ADR 0005](0005-tenant-api.md) (the tenant API and its keys), [ADR 0021](0021-data-entry-api-closed.md) §3 (the client's address behind the trusted proxies), [ADR 0072](0072-second-factor.md) (two-step verification), [ADR 0004](0004-e-mail.md) (the invitation and recovery links that set a password) |
@@ -35,6 +35,10 @@ leaked from a log, a repository or a backup useless elsewhere.
    `breached`): the portal opens *Options* as for a temporary password, saying why, and the sign-in is journalled
    (`password-breached`). The account's owner is not told by e-mail: the portal says it at once.
 4. **Not stored**: the list is read once per process into a set; nothing records which password matched.
+5. **Settled in the delivery**: the check comes after the length (a short password keeps its own message); a link
+   with a breached password is not used up, so the person can try another; the reason `breached` is kept beside
+   `mustChange` (`mustChangeReason`) and cleared by any new password; a sign-in marks the account once (a second sign-in
+   before the change journals nothing more); a sign-in through single sign-on is not concerned (no password).
 
 ## 3. Addresses an API key may be used from (second delivery)
 
