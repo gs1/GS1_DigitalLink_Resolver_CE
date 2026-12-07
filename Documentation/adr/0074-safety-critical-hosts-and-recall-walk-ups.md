@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (7 December 2026): §2 and §3 decided; §2 delivered first (its mock-ups first), §3 next |
+| Status | **Accepted** (7 December 2026): §2 and §3 decided; §2 delivered on 7 December with its approved mock-ups, §3 next |
 | Backlog item | 10.3, controls for healthcare chosen by the owner; the rest of gaps G-12 and G-7, threats T-D2 and hazards H-1, H-3 of the [threat model](../threat-model.md) |
 | Decided by | the owner, 7 December 2026, each time the recommended option: (1) the list of hosts an organisation's targets may point to gets a **scope** chosen by each organisation — every link, as today, or only the five safety-critical types — and the operator may **require**, for the whole installation, that safety-critical links be saved only in organisations that have a list; both off by default, so nothing changes on the update; (2) an **alert on recall walk-ups**, checked **once a day** per organisation from the request log: requests for `gs1:recallStatus` answered by a less specific record than the one asked for raise an alert to the organisation's administrators with the codes and batches, reminded daily while it lasts and resolved with a message; (3) **one ADR, two deliveries**: the list first, the alert next, each with its mock-ups. Not taken: the scope alone without the operator's requirement; a list mandatory everywhere on the update (recall and leaflet links would stop saving until someone listed hosts: ADR 0037 §2.3); an hourly check (more messages for a hazard that a day still catches); an indicator without messages |
 | Related | [ADR 0037](0037-target-addresses.md) (the list of hosts per organisation), [ADR 0022](0022-answering-level.md) (the level that answered, the strict mode), [ADR 0006](0006-resolver-request-log.md) (the request log, its level and qualifiers), [ADR 0008](0008-monitoring-and-alerts.md) (alerts), [ADR 0073](0073-safety-critical-links.md) (safety-critical links as a class) |
@@ -47,6 +47,11 @@ qualifiers masked) and the level that answered (`lvl`).
    owner without a list is reported as `safetyNoList`.
 5. **The record's own page** (the item's page, `gs1:defaultLink`) is not a safety-critical type: neither the scope nor
    the requirement concerns it, as before.
+6. **Only for a key the request may write** (settled in the delivery): the owner's list and the requirement are checked
+   for a record the request may change (`allowed()`); for another organisation's key the access check refuses it
+   (403), and the answer never says whether that organisation has a list or which hosts it holds. Under the scope `all`
+   the refusal keeps its code `link.urlNotAllowed`; under `safety` it is `link.urlNotAllowedSafety`, which names the
+   safety-critical types.
 
 ## 3. An alert on recall walk-ups (second delivery)
 

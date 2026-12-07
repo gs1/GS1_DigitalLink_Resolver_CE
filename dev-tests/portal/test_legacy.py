@@ -166,7 +166,8 @@ data = r.get_json() or {}
 check("report: a server administrator gets the counts (200, JSON by default)",
       r.status_code == 200 and (data.get("total"), data.get("anchors"), data.get("targets")) == (6, 2, 4), data)
 check("report: …by problem", data.get("byProblem") == {"anchorShape": 1, "keyValue": 1, "targetNotHttps": 3,
-                                                        "targetHost": 1, "targetForm": 0, "targetNotListed": 0},
+                                                        "targetHost": 1, "targetForm": 0, "targetNotListed": 0,
+                                                        "safetyNoList": 0},
       data.get("byProblem"))
 rows = data.get("rows") or []
 check("report: …anchors first, one row per anchor, then the targets in the summary's order",

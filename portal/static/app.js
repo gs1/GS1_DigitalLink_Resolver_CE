@@ -2422,11 +2422,30 @@ function orgTargets(d) {
                        placeholder: t("targets.placeholder"), spellcheck: false });
   box.setAttribute("autocapitalize", "off");
   box.setAttribute("aria-describedby", "org-targets-state");
-  const state = el("p", "field-msg", t(x.hosts.length ? "targets.stateList" : "targets.stateAny",
-                                         { count: nf(x.hosts.length), max: nf(x.max) })
+  const listed = x.hosts.length ? (x.scope === "safety" ? "targets.stateListSafety" : "targets.stateList") : "targets.stateAny";
+  const state = el("p", "field-msg", t(listed, { count: nf(x.hosts.length), max: nf(x.max) })
     + (x.updated ? " · " + t("resolution.updated", { when: formatWhen(x.updated), user: x.updatedBy || "—" }) : ""));
   state.id = "org-targets-state";
-  out.push(label, box, state);
+  out.push(label, box);
+  // the installation requires a list for the safety-critical links, and this one is empty (ADR 0074 §2.2)
+  if (x.required && !x.hosts.length) {
+    const warn = el("p", "status is-warn", t("targets.requiredWarning"));
+    warn.id = "org-targets-required";
+    out.push(warn);
+  }
+  // the links the list applies to (ADR 0074 §2.1)
+  const scope = el("fieldset", "target-scope");
+  scope.id = "org-targets-scope";
+  scope.append(el("legend", "", t("targets.scopeLegend")));
+  for (const value of ["all", "safety"]) {
+    const option = el("label", "choice");
+    const radio = el("input");
+    Object.assign(radio, { type: "radio", name: "org-targets-scope", value, checked: x.scope === value,
+                           disabled: !x.editable });
+    option.append(radio, el("span", "", t(value === "all" ? "targets.scopeAll" : "targets.scopeSafety")));
+    scope.append(option);
+  }
+  out.push(scope, state);
   if (x.editable) {
     const save = el("button", "btn btn-primary", t("targets.save"));
     save.type = "button";
@@ -2443,7 +2462,8 @@ function orgTargets(d) {
 async function saveOrgTargets() {
   const d = orgState.data;
   try {
-    const result = await api("PUT", "targets/hosts", { tenant: d.id, hosts: $("#org-target-hosts").value });
+    const scope = $("input[name='org-targets-scope']:checked")?.value || "all";
+    const result = await api("PUT", "targets/hosts", { tenant: d.id, hosts: $("#org-target-hosts").value, scope });
     d.targets = { ...d.targets, ...result.targets };
     renderOrganisation();
     orgStatus("ok", result.code, result.params);
@@ -3253,7 +3273,8 @@ async function uploadGcp(event) {
 /* Records outside the rules (Documentation/adr/0056-records-outside-the-rules.md): anchors and targets the resolver
    holds that the data entry API now refuses, the whole installation's; the screen shows the counts and the first rows,
    the files every row. */
-const LEGACY_PROBLEMS = ["anchorShape", "keyValue", "targetNotHttps", "targetHost", "targetForm", "targetNotListed"];
+const LEGACY_PROBLEMS = ["anchorShape", "keyValue", "targetNotHttps", "targetHost", "targetForm", "targetNotListed",
+                         "safetyNoList"];
 const LEGACY_COLUMNS = ["problem", "anchor", "qualifiers", "organisation", "linkType", "target"];
 
 function legacyStatus(kind, key, params) {
@@ -3345,11 +3366,38 @@ async function saveExportMaximum(event) {
   }
 }
 
+/* The installation's requirement of a list of hosts before safety-critical links are saved (ADR 0074 §2.2), with the
+   organisations (and the operator) that have no list yet. */
+function showTargetsRequired(x) {
+  if (!x) return;
+  $("#targets-required").checked = x.enabled;
+  const missing = $("#targets-required-missing");
+  const names = x.organisations || [];
+  const key = names.length ? (x.operator ? "targets.requiredMissingOperator" : "targets.requiredMissing")
+                           : (x.operator ? "targets.requiredMissingOnlyOperator" : null);
+  missing.hidden = !key;
+  if (key) I18N.set(missing, key, { count: nf(names.length), names: names.join(", ") });
+  I18N.set($("#targets-required-state"), x.enabled ? "targets.requiredStateOn" : "targets.requiredStateOff");
+  if (x.updated) $("#targets-required-state").textContent += " · "
+    + t("targets.requiredUpdated", { when: formatWhen(x.updated), user: x.updatedBy || "—" });
+}
+
+async function saveTargetsRequired() {
+  try {
+    const result = await api("PUT", "targets/required", { enabled: $("#targets-required").checked });
+    showTargetsRequired(result.targetsRequired);
+    tenantsStatus("ok", result.code, result.params);
+  } catch (e) {
+    tenantsStatus("error", e.code, e.params);
+  }
+}
+
 async function loadTenants() {
   if (!newTenantRows) newTenantRows = prefixRows($("#new-tenant-prefixes"));
   try {
     const data = await api("GET", "tenants");
     $("#export-maximum").value = data.exportMaximum ?? "";
+    showTargetsRequired(data.targetsRequired);
     showGcpTable();
     $("#tenants-body").replaceChildren(...data.tenants.map(tenantRow));
     $("#tenants-empty").hidden = data.tenants.length > 0;
@@ -6787,6 +6835,7 @@ async function init() {
   $("#users-tenant-filter").addEventListener("change", renderUsers);
   $("#tenants-create").addEventListener("submit", createTenant);
   $("#export-maximum-form").addEventListener("submit", saveExportMaximum);
+  $("#targets-required-save").addEventListener("click", saveTargetsRequired);
   $("#gcp-form").addEventListener("submit", uploadGcp);
   $("#legacy-check").addEventListener("click", checkLegacy);
   $("#legacy-xlsx").addEventListener("click", () => exportLegacy("xlsx"));

@@ -1053,3 +1053,5 @@ body:not([data-operator-view="true"]) .needs-operator-view { display: none !impo
 .approval-notice a, .status a.approvals-link { font-weight: 600; margin-inline-start: .35rem; }
 #reject-reason { width: 100%; margin-bottom: 1rem; }
 .approvals-table td .code { display: block; font-family: var(--mono); white-space: nowrap; }
+.target-scope { border: 0; padding: 0; margin: .75rem 0 .5rem; }
+.target-scope legend { font-weight: 600; margin-bottom: .35rem; }

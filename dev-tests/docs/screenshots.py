@@ -464,6 +464,14 @@ def approval_images(browser, folder: str, locale: str) -> None:
     save_element(page, f"{folder}/approval-setting.png", "#org-approval")
     page.goto(BASE + "#approvals"); page.wait_for_timeout(1000)
     save(page, f"{folder}/approvals.png", clip={"x": 0, "y": 0, "width": 1280, "height": 760})
+    # the list of hosts for the safety-critical links only (ADR 0074 §2), put back as it was afterwards
+    import targets
+    kept = targets.hosts(acme_id)
+    targets.set_hosts(acme_id, ["leaflets.acme.example", "regulator.example"], "ana.acme", "safety")
+    page.goto(BASE + "#organisation"); page.wait_for_timeout(900)
+    page.click("#org-tab-targets"); page.wait_for_timeout(400)
+    save_element(page, f"{folder}/targets-scope.png", "#org-panel")
+    targets.set_hosts(acme_id, kept["hosts"], "ana.acme", kept["scope"])
     ctx.close()
     approvals._col().delete_many({})
     approvals.set_required(acme_id, False, "ana.acme")

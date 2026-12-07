@@ -421,6 +421,7 @@ ROUTES = [
           {"reason": "matrix"}, other="pending"),
     Route("DELETE", "/portal/api/approvals/<pending_id>", ED, "/portal/api/approvals/{pending}", other="pending"),
     Route("PUT", "/portal/api/targets/hosts", AD, "/portal/api/targets/hosts", {}),
+    Route("PUT", "/portal/api/targets/required", SV, "/portal/api/targets/required", {}),
     Route("GET", "/portal/api/alerts", AD, "/portal/api/alerts?tenant={tenant}", other="tenant", expect="ignored",
           server="reach"),
     Route("GET", "/portal/api/domains", AD, "/portal/api/domains"),

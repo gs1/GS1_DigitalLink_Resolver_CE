@@ -820,6 +820,14 @@
       </form>
       <p class="field-msg" id="export-maximum-hint" data-i18n="tenants.exportsHint"></p>
 
+      <!-- The installation's requirement of a list of hosts before safety-critical links are saved (ADR 0074 §2.2) -->
+      <h2 data-i18n="targets.requiredTitle"></h2>
+      <p class="field-msg" data-i18n="targets.requiredIntro"></p>
+      <label class="choice"><input type="checkbox" id="targets-required"> <span data-i18n="targets.requiredLabel"></span></label>
+      <p class="status is-warn" id="targets-required-missing" hidden></p>
+      <p class="field-msg" id="targets-required-state"></p>
+      <button type="button" class="btn btn-primary" id="targets-required-save" data-i18n="targets.requiredSave"></button>
+
       <!-- GS1's GCP length table (Documentation/adr/0015-gcp-length-table.md) -->
       <h2 data-i18n="gcp.title"></h2>
       <p class="field-msg" data-i18n="gcp.intro"></p>

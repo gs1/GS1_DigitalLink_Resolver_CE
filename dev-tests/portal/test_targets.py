@@ -375,5 +375,115 @@ del os.environ["TARGET_PRIVATE_NAMES"]
 check("TARGET_PRIVATE_NAMES: a name under one is no target (link.urlHost) and cannot be listed (targets.hostInvalid)",
       saved == "link.urlHost" and listed == "targets.hostInvalid", (saved, listed))
 
+# --------------------------------------------------------------------------- ADR 0074 §2: the scope and the requirement
+import journal  # noqa: E402
+import legacy  # noqa: E402
+
+root.delete("/portal/api/support", headers=ORIGIN)
+SAFE_A, SAFE_B, SAFE_C = gtin("789123400011"), gtin("789123400012"), gtin("789555500011")
+
+
+def put_scope(c, tenant, hosts, scope):
+    return c.put("/portal/api/targets/hosts", json={"tenant": tenant, "hosts": hosts, "scope": scope}, headers=ORIGIN)
+
+
+def events(action):
+    return [(e.get("tenant") or "-", e.get("detail")) for e in store.col("journal").find({"action": action})]
+
+
+check("scope: every link by default, on the Targets tab", page(ana)["targets"]["scope"] == "all"
+      and page(ana)["targets"]["required"] is False)
+r = put_scope(ana, acme["id"], ["bula.example.org"], "safety")
+check("scope: the organisation's administrator chooses the safety-critical links only; journalled with the list",
+      r.status_code == 200 and r.get_json()["targets"]["scope"] == "safety"
+      and store.col("tenants").find_one({"_id": acme["id"]})["targetHostsScope"] == "safety"
+      and (acme["id"], "hosts=bula.example.org scope=safety") in events("target-hosts"), r.get_json())
+r = put_scope(ana, acme["id"], ["bula.example.org"], "some")
+check("scope: another value refused (422 targets.scopeInvalid), the list kept",
+      r.status_code == 422 and code(r) == "targets.scopeInvalid" and page(ana)["targets"]["scope"] == "safety",
+      r.get_json())
+check("scope: a save of the list without a scope keeps it",
+      put_hosts(ana, acme["id"], ["bula.example.org"]).get_json()["targets"]["scope"] == "safety")
+r = save(edu, SAFE_A, "https://marketing.example.net/p", "https://bula.example.org/leaflet")
+check("scope safety: a product page on any public host and a leaflet on a listed host are saved",
+      r.status_code in (200, 201), r.get_json())
+r = save(edu, SAFE_A, "https://marketing.example.net/p", "https://files.example.net/leaflet")
+check("scope safety: a leaflet on another host refused (422 link.urlNotAllowedSafety, its position and host)",
+      r.status_code == 422 and code(r) == "link.urlNotAllowedSafety"
+      and r.get_json()["params"]["position"] == 2 and r.get_json()["params"]["host"] == "files.example.net",
+      r.get_json())
+check("scope safety: a safety-critical type in another case is recognised (as the resolver does)",
+      targets.applies("GS1:RecallStatus", "safety") and targets.applies("epil", "safety")
+      and not targets.applies("gs1:pip", "safety") and targets.applies("gs1:pip", "all"))
+put_scope(ana, acme["id"], ["bula.example.org"], "all")
+r = save(edu, SAFE_A, "https://marketing.example.net/p", "https://bula.example.org/leaflet")
+check("scope all again: the product page's host refused as before (link.urlNotAllowed)",
+      code(r) == "link.urlNotAllowed" and r.get_json()["params"]["position"] == 1, r.get_json())
+
+# the installation's requirement
+r = ana.put("/portal/api/targets/required", json={"enabled": True}, headers=ORIGIN)
+check("requirement: not for an organisation's administrator (403)", r.status_code == 403)
+put_hosts(root, beta["id"], [])
+put_hosts(root, "operator", [])
+before = len(events("target-hosts-required"))
+r = root.put("/portal/api/targets/required", json={"enabled": "yes"}, headers=ORIGIN)
+check("requirement: a value that is not true or false refused (targets.requiredInvalid)",
+      code(r) == "targets.requiredInvalid", r.get_json())
+r = root.put("/portal/api/targets/required", json={"enabled": True}, headers=ORIGIN)
+data = r.get_json()
+check("requirement: a server administrator switches it on; the answer names who has no list; journalled once",
+      r.status_code == 200 and code(r) == "targets.requiredOn" and data["targetsRequired"]["enabled"] is True
+      and data["targetsRequired"]["organisations"] == ["Beta Health"] and data["targetsRequired"]["operator"] is True
+      and len(events("target-hosts-required")) == before + 1
+      and events("target-hosts-required")[-1] == ("-", "required=on"), data)
+listing = root.get("/portal/api/tenants").get_json()["targetsRequired"]
+check("requirement: the Organisations screen shows it and who has no list", listing["enabled"] is True
+      and listing["organisations"] == ["Beta Health"] and listing["updatedBy"] == "root", listing)
+check("requirement: the organisation's Targets tab knows it", page(bia)["targets"]["required"] is True)
+bia = client("bia", "bia-password-long")
+r = save(bia, SAFE_C, "https://beta.example.net/p", "https://beta.example.net/leaflet")
+check("requirement: an organisation without a list cannot save a safety-critical link (link.safetyListRequired, "
+      "its position)", r.status_code == 422 and code(r) == "link.safetyListRequired"
+      and r.get_json()["params"]["position"] == 2, r.get_json())
+r = save(bia, SAFE_C, "https://beta.example.net/p")
+check("…while a record without one is saved", r.status_code in (200, 201), r.get_json())
+r = save(ope, OPER_A, "https://elsewhere.example.net/x", "https://elsewhere.example.net/leaflet")
+check("…and the operator's keys without the operator's list are held to it too", code(r) == "link.safetyListRequired",
+      r.get_json())
+r = save(edu, SAFE_B, "https://bula.example.org/p", "https://bula.example.org/leaflet")
+check("…an organisation with a list saves as its list says", r.status_code in (200, 201), r.get_json())
+r = api.put(f"/portal/api/v1/records/01/{SAFE_C}", headers={"Authorization": f"Bearer {key}"}, json={
+    "description": "Item", "links": [{"linkType": "gs1:smpc", "url": "https://bula.example.org/s", "hreflang": ["en"]}]})
+check("…another organisation's key: refused by the access check, which does not tell whether that organisation has a "
+      "list (403 access.prefix)", r.status_code == 403 and code(r) == "access.prefix", r.get_json())
+store.col("tenants").update_one({"_id": beta["id"]}, {"$set": {"targetHostsScope": "safety"}})
+table = ("gtin;description;linkType;url\n"
+         f"{gtin('789555500012')};A;gs1:pip;https://beta.example.net/a\n"
+         f"{gtin('789555500012')};A;gs1:eifu;https://beta.example.net/ifu\n")
+preview = bia.post("/portal/api/import/preview", headers=ORIGIN, json={
+    "filename": "t.csv", "content": base64.b64encode(table.encode()).decode(), "labels": {}}).get_json()
+check("…an import reports the row (link.safetyListRequired)",
+      [(e["row"], e["code"]) for e in preview.get("errors", [])] == [(3, "link.safetyListRequired")], preview)
+lines = [{"anchor": f"/01/{SAFE_C}", "links": [{"linktype": "gs1:pip", "href": "https://beta.example.net/p"},
+                                               {"linktype": "gs1:epil", "href": "https://beta.example.net/l"}]},
+         {"anchor": f"/01/{SAFE_A}", "links": [{"linktype": "gs1:pip", "href": "https://marketing.example.net/p"},
+                                               {"linktype": "gs1:epil", "href": "https://files.example.net/l"}]}]
+store.col("tenants").update_one({"_id": acme["id"]}, {"$set": {"targetHostsScope": "safety"}})
+found = sorted((row["problem"], row["target"]) for row in legacy.rows(lines, tenants.load(), [], "all", True))
+check("the report: a safety-critical target of an owner without a list (safetyNoList); under the scope safety only "
+      "a safety-critical target off the list (targetNotListed)",
+      found == [("safetyNoList", "https://beta.example.net/l"), ("targetNotListed", "https://files.example.net/l")],
+      found)
+check("…without the requirement, no safetyNoList",
+      [r["problem"] for r in legacy.rows(lines, tenants.load(), [], "all", False)] == ["targetNotListed"])
+root.post("/portal/api/support", json={"tenant": acme["id"], "reason": "Ticket 8"}, headers=ORIGIN)
+r = root.put("/portal/api/targets/required", json={"enabled": False}, headers=ORIGIN)
+check("requirement: read only in support access (403 targets.readOnly)", code(r) == "targets.readOnly")
+root.delete("/portal/api/support", headers=ORIGIN)
+r = root.put("/portal/api/targets/required", json={"enabled": False}, headers=ORIGIN)
+check("requirement: switched off, an organisation without a list saves safety-critical links again",
+      code(r) == "targets.requiredOff"
+      and save(bia, SAFE_C, "https://beta.example.net/p", "https://beta.example.net/leaflet").status_code in (200, 201))
+
 print(f"\n{'ALL PASSED' if not failures else f'{len(failures)} FAILED'}")
 sys.exit(1 if failures else 0)

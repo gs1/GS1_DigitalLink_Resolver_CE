@@ -3,7 +3,10 @@ The portal's warnings on safety-critical link types in a real browser (Playwrigh
 answering-level.md, section 2.5): the editor's box under the targets when a batch lacks the product's safety-critical
 links (with the types named and what the strict mode would do), the box under the qualifiers for a batch value close to
 an existing one, the product's box listing its batches, the box gone once the batch has its own links, the import's
-preview marking the row and counting it, the count on the organisation's Resolution tab, in English and Portuguese.
+preview marking the row and counting it, the count on the organisation's Resolution tab, in English and Portuguese; and
+the list of hosts for the safety-critical links (Documentation/adr/0074-safety-critical-hosts-and-recall-walk-ups.md,
+section 2): the Targets tab's scope, a safety-critical link off the list refused in the editor, the installation's
+requirement on the Organisations screen.
 
   pip install -r portal/requirements.txt playwright mongomock && playwright install chromium
   python dev-tests/portal/test_safety_warnings_e2e.py          # SCREENSHOTS=<folder> keeps a picture of each step
@@ -168,6 +171,43 @@ with sync_playwright() as p:
     box = pt.inner_text("#safety-warnings") if pt.is_visible("#safety-warnings") else ""
     check("…the editor's box in Portuguese", "Este cadastro não tem todos os links críticos" in box
           and "o próprio GTIN (todas as unidades)" in box, box)
+
+    # ------------------------------------------------------------ the list of hosts for safety-critical links (ADR 0074)
+    page = browser.new_context(locale="en-GB", viewport={"width": 1280, "height": 900}).new_page()
+    sign_in(page, "ana", "ana-password-long")
+    page.goto(BASE + "#organisation"); page.wait_for_timeout(900)
+    page.click("#org-tab-targets"); page.wait_for_timeout(400)
+    check("the Targets tab: the list applies to every link by default, or only to the safety-critical ones",
+          page.is_checked("#org-targets-scope input[value='all']") and "Only the safety-critical links"
+          in page.inner_text("#org-targets-scope"), page.inner_text("#org-targets-scope"))
+    page.fill("#org-target-hosts", "leaflets.example.org"); page.check("#org-targets-scope input[value='safety']")
+    page.click("#org-save-targets"); page.wait_for_timeout(800)
+    check("…saved with the scope: the state says the safety-critical links only",
+          "for the safety-critical links only" in page.inner_text("#org-targets-state"), page.inner_text("#org-targets-state"))
+    open_record(page, "LOTC")
+    page.click("#add"); page.wait_for_timeout(200)
+    row = page.locator("#links .link-row").last
+    row.locator(".link-type").select_option("gs1:smpc"); row.locator(".url").fill("https://other.example.net/smpc")
+    page.click("#save"); page.wait_for_timeout(900)
+    status = page.inner_text("#status")
+    check("…a safety-critical link on a host off the list is refused, naming it; the product page on that host is not",
+          "is not on this organisation's list for the safety-critical links" in status
+          and not status.startswith("Link 1:"), status)
+    root = browser.new_context(locale="en-GB", viewport={"width": 1280, "height": 900}).new_page()
+    sign_in(root, "root", "root-password-long")
+    root.goto(BASE + "#tenants"); root.wait_for_timeout(1000)
+    check("the Organisations screen: the requirement, off, and the operator without a list",
+          not root.is_checked("#targets-required") and "Off" in root.inner_text("#targets-required-state")
+          and "The operator has no list" in root.inner_text("#targets-required-missing"),
+          root.inner_text("#targets-required-missing"))
+    root.check("#targets-required"); root.click("#targets-required-save"); root.wait_for_timeout(800)
+    check("…switched on and saved", "now required" in root.inner_text("#tenants-status")
+          and root.inner_text("#targets-required-state").startswith("On"), root.inner_text("#tenants-status"))
+    root.goto(BASE + "#organisation"); root.wait_for_timeout(900)
+    root.click("#org-tab-targets"); root.wait_for_timeout(400)
+    check("…the operator's Targets tab, without a list, warns that safety-critical links cannot be saved",
+          root.is_visible("#org-targets-required") and "requires a list of hosts for the safety-critical links"
+          in root.inner_text("#org-targets-required"))
     browser.close()
 
 print(f"\n{len(failures)} failure(s)")

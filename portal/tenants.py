@@ -41,13 +41,15 @@ def _tenants():
 
 def _tenant(doc: dict) -> dict:
     """A tenant as the rest of the portal sees it: {"id", "name", "prefixes", "disabled", "created", "createdBy",
-    "logDays", "exportLimits", "targetHosts"} (logDays: how long its requests are kept, None for the installation's;
-    requestlog.py; exportLimits: its own limits on exports per role, exportlimits.py; targetHosts: the hosts its targets
-    may point to, empty for any, targets.py)."""
+    "logDays", "exportLimits", "targetHosts", "targetHostsScope"} (logDays: how long its requests are kept, None for the
+    installation's; requestlog.py; exportLimits: its own limits on exports per role, exportlimits.py; targetHosts: the
+    hosts its targets may point to, empty for any, and targetHostsScope the links the list applies to, "all" or
+    "safety", targets.py)."""
     return {"id": doc["_id"], "name": doc.get("name", ""), "prefixes": list(doc.get("prefixes") or []),
             "disabled": bool(doc.get("disabled")), "created": doc.get("created"), "createdBy": doc.get("createdBy"),
             "logDays": doc.get("logDays"), "exportLimits": dict(doc.get("exportLimits") or {}),
-            "targetHosts": list(doc.get("targetHosts") or [])}
+            "targetHosts": list(doc.get("targetHosts") or []),
+            "targetHostsScope": "safety" if doc.get("targetHostsScope") == "safety" else "all"}
 
 
 def load() -> list[dict]:

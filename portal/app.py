@@ -850,18 +850,29 @@ def landing_link(anchor: str, pairs) -> dict:
             "title": "Item page", "type": "text/html", "hreflang": ["und"]}
 
 
-def target_hosts(anchor: str) -> list[str]:
-    """The hosts a record's targets may point to (Documentation/adr/0037-target-addresses.md, section 2.2): the list
-    of the organisation holding the key, the operator's for keys no organisation holds; empty for any public host."""
+def target_hosts(anchor: str) -> tuple[list[str], str]:
+    """The hosts a record's targets may point to (Documentation/adr/0037-target-addresses.md, section 2.2) and the
+    links the list applies to ("all" or "safety", ADR 0074 §2.1): the list of the organisation holding the key, the
+    operator's for keys no organisation holds; empty for any public host."""
     tenant_list = getattr(g, "tenants", None)
     if tenant_list is None:
         tenant_list = tenants.load()
     owner = tenants.owner(anchor, tenant_list)
     if owner is None:
         if g.get("operator_target_hosts") is None:     # read once per request (an import saves many records)
-            g.operator_target_hosts = targets.hosts(None)["hosts"]
+            view = targets.hosts(None)
+            g.operator_target_hosts = (view["hosts"], view["scope"])
         return g.operator_target_hosts
-    return next((t.get("targetHosts") or [] for t in tenant_list if t["id"] == owner), [])
+    tenant = next((t for t in tenant_list if t["id"] == owner), {})
+    return list(tenant.get("targetHosts") or []), tenant.get("targetHostsScope") or "all"
+
+
+def safety_list_required() -> bool:
+    """Whether the installation requires a list of hosts before safety-critical links are saved (ADR 0074 §2.2), read
+    once per request."""
+    if g.get("target_list_required") is None:
+        g.target_list_required = targets.required()
+    return g.target_list_required
 
 
 def own_page(link_type: str, href: str) -> bool:
@@ -877,7 +888,10 @@ def build_document(data: dict) -> tuple[str, str | None, dict]:
     """
     anchor = request_key(data)
     pairs, informative = request_record(data, anchor)
-    listed = target_hosts(anchor)
+    # the owner's list and the installation's requirement only for a key the request may write: a refusal for another
+    # organisation's key comes from the access check, and never tells whether that organisation has a list (ADR 0074)
+    reachable = allowed(anchor)
+    listed, scope = target_hosts(anchor) if reachable else ([], "all")
 
     description = gs1.clean_text(data.get("description"))
     if not description:
@@ -898,8 +912,10 @@ def build_document(data: dict) -> tuple[str, str | None, dict]:
         if link_type not in gs1.LINK_TYPE_CODES and link_type != gs1.LANDING_TYPE:
             raise ValidationError("link.typeRequired", position=position)
         href = gs1.normalise_url(row.get("url"), position)
-        if listed and not own_page(link_type, href):
-            targets.check(href, listed, position)
+        if listed and targets.applies(link_type, scope) and not own_page(link_type, href):
+            targets.check(href, listed, position, scope)
+        elif reachable and not listed and safetylinks.is_critical(link_type) and safety_list_required():
+            raise ValidationError("link.safetyListRequired", position=position)     # ADR 0074 §2.2
         hreflang = [gs1.normalise_language(h) for h in (row.get("hreflang") or []) if isinstance(h, str) and h]
         if not hreflang or not all(hreflang):
             raise ValidationError("link.languageRequired", position=position)
@@ -3471,7 +3487,9 @@ def list_tenants():
     return jsonify({"tenants": [{**t, "users": members.get(t["id"], 0), "prefixChecks": prefix_checks(t["prefixes"]),
                                  "records": None if owners is None else owners.get(t["id"], 0)} for t in g.tenants],
                     "operatorRecords": None if owners is None else owners.get(None, 0),
-                    "exportMaximum": exportlimits.maximum(), "gcpTable": gcp_summary(), "support": g.support})
+                    "exportMaximum": exportlimits.maximum(), "gcpTable": gcp_summary(), "support": g.support,
+                    # the installation's requirement of a list for safety-critical links (ADR 0074 §2.2)
+                    "targetsRequired": {**targets.required_setting(), **targets.without_list(g.tenants)}})
 
 
 @app.post("/portal/api/tenants")
@@ -3554,7 +3572,7 @@ def organisation_page():
         "exports": {**exportlimits.describe(tenant), "editable": not g.support},
         "resolution": {**resolution.strict(chosen), "editable": not g.support, "lacking": lacking_safety(chosen)},
         "safetyChecks": {**safetylinks.view(chosen), "editable": not g.support},
-        "targets": {**targets.hosts(chosen), "editable": not g.support},
+        "targets": {**targets.hosts(chosen), "editable": not g.support, "required": targets.required()},
         "secondFactor": {**secondfactor.required_setting(chosen), "editable": not g.support,
                          "missing": secondfactor.missing(chosen)},
         "approval": {**approvals.view(chosen), "editable": not g.support},
@@ -3871,8 +3889,9 @@ def on_targets_error(err):
 @require_login
 @admin_required
 def set_target_hosts():
-    """{"tenant": id or "operator", "hosts": [name, ...] or text}: the hosts the organisation's targets may point to
-    (Documentation/adr/0037-target-addresses.md, section 2.2); empty for any public host. An organisation's
+    """{"tenant": id or "operator", "hosts": [name, ...] or text, "scope": "all" | "safety" (optional, kept when absent)}:
+    the hosts the organisation's targets may point to (Documentation/adr/0037-target-addresses.md, section 2.2; the
+    scope: ADR 0074 §2.1); empty for any public host. An organisation's
     administrators set their own; a server administrator any, and the operator's scope, outside support access.
     Journalled."""
     data = request.get_json(silent=True) or {}
@@ -3885,12 +3904,34 @@ def set_target_hosts():
     elif chosen != "operator" and not any(t["id"] == chosen for t in g.tenants):
         return message("tenants.unknown", 404)
     tenant_id = None if chosen == "operator" else chosen
-    kept, changed = targets.set_hosts(tenant_id, data.get("hosts"), g.user)
+    scope_before = targets.hosts(tenant_id)["scope"]
+    kept, changed = targets.set_hosts(tenant_id, data.get("hosts"), g.user, data.get("scope"))
     if changed:
         detail = "hosts=" + (",".join(kept["hosts"]) or "-")
+        if kept["scope"] != "all" or scope_before != "all":     # the scope named once it is not the default
+            detail += f" scope={kept['scope']}"
         audit.info("user=%s action=target-hosts tenant=%s %s", g.user, tenant_id or "-", detail)
         log_event("target-hosts", tenant=tenant_id, detail=detail[:500])
-    return message("targets.saved" if kept["hosts"] else "targets.savedAny", 200, targets=kept)
+    return message("targets.saved" if kept["hosts"] else "targets.savedAny", 200,
+                   targets={**kept, "required": targets.required()})
+
+
+@app.put("/portal/api/targets/required")
+@require_login
+@server_admin_required
+def set_targets_required():
+    """{"enabled": bool}: whether the installation requires a list of hosts before an organisation (or the operator)
+    saves safety-critical links (ADR 0074 §2.2); server administrators, outside support access. Journalled."""
+    data = request.get_json(silent=True) or {}
+    if g.support:
+        return message("targets.readOnly", 403)
+    kept, changed = targets.set_required(data.get("enabled"), g.user)
+    if changed:
+        detail = f"required={'on' if kept['enabled'] else 'off'}"
+        audit.info("user=%s action=target-hosts-required %s", g.user, detail)
+        log_event("target-hosts-required", tenant=None, detail=detail)
+    return message("targets.requiredOn" if kept["enabled"] else "targets.requiredOff", 200,
+                   targetsRequired={**kept, **targets.without_list(g.tenants)})
 
 
 @app.errorhandler(gcp.GcpError)
@@ -3955,7 +3996,8 @@ def legacy_records():
         raise UpstreamError("upstream.readFailed", 502, body)
     else:
         lines = body.get("data") or []
-    found = legacy.rows(lines, tenants.load(), targets.hosts(None)["hosts"])
+    operator = targets.hosts(None)
+    found = legacy.rows(lines, tenants.load(), operator["hosts"], operator["scope"], targets.required())
     numbers = legacy.counts(found)
     if fmt == "json":
         return jsonify({**numbers, "rows": found[:legacy.SCREEN_ROWS]})

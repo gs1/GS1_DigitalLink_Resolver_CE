@@ -163,7 +163,8 @@ SEEDS = {
     ("PUT", "/portal/api/sso/<scope>"): {"clientId": "portal-client", "clientSecret": "s3cret-value", "domains": ["gamma.example"],
                                          "enabled": False, "issuer": "https://login.gamma.example", "passwordOff": False,
                                          "emailVerifiedOptional": False},
-    ("PUT", "/portal/api/targets/hosts"): {"hosts": ["example.org", "cdn.example.net"], "tenant": T},
+    ("PUT", "/portal/api/targets/hosts"): {"hosts": ["example.org", "cdn.example.net"], "tenant": T, "scope": "all"},
+    ("PUT", "/portal/api/targets/required"): {"enabled": False},
     ("PUT", "/portal/api/tenants/<tenant_id>"): {"disabled": False, "name": "Gamma Labs", "prefixes": ["7895555"]},
     ("PUT", "/portal/api/users/<username>"): {"email": "zed@gamma.example", "role": "editor", "disabled": False,
                                               "ssoForget": False, "prefixes": []},
@@ -317,6 +318,7 @@ check("an array, a text, a number or null as the body is refused by bodies.probl
 
 send(client("root"), "PUT", "/portal/api/targets/hosts", body={"tenant": T, "hosts": []})   # as the seeds left it
 send(client("root"), "PUT", "/portal/api/approval/required", body={"tenant": T, "enabled": False})   # likewise
+send(client("root"), "PUT", "/portal/api/targets/required", body={"enabled": False})              # likewise
 ana = client("ana")
 r = send(ana, "POST", "/portal/api/record", body=SEEDS[("POST", "/portal/api/record")] | {"keyRecord": None, "qualifiers": None})
 check("a valid record is still saved (the seeds made it: 200 save.updated), with null for fields the route reads as "
