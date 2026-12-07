@@ -2,6 +2,21 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### Passwords found in breaches refused (session 90)
+- **Added: passwords from public lists of breached passwords are refused** (backlog item 10.3, gap G-26;
+  [ADR 0076](../adr/0076-breached-passwords-and-api-key-addresses.md) §2; code `8a3df15`): a new password — in
+  **Options**, through an invitation or recovery link, with `create_user.py`, or the first administrator's in `.env` —
+  is compared with a list of about 46,800 breached passwords of 12 characters or more (from SecLists: the xato.net
+  collection's most frequent million and the NCSC's 100,000 from Have I Been Pwned), kept with the portal: nothing is
+  sent anywhere. A password found is refused (*This password appears in public lists of breached passwords…*).
+- **Added: a breached password must be replaced**: whoever signs in with a password found in the list is signed in
+  but asked for a new one before going on, as with a temporary password, and the sign-in is recorded in the audit trail
+  (*Signed in with a password found in lists of breached passwords*).
+- **Operators:** `git pull`, then `docker compose up -d --build`; nothing to add to `.env`. A first administrator in
+  `.env` whose password is in the list is not created (a warning in the portal's log). People whose password is in the
+  list are asked to change it at their next sign-in. **Translators:** the new texts are drafts in the ten languages
+  other than Portuguese and English.
+
 ### An electronic signature on safety-critical links (session 90)
 - **Added: an electronic signature that an organisation may require** (backlog item 10.3, gap G-25 completed;
   [ADR 0075](../adr/0075-reason-for-change-and-signature.md) §3; code `876fc0b`): on the Organisation page's

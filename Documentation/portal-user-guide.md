@@ -103,6 +103,9 @@ page, and the language you chose on one name may have to be chosen again on the 
   forget it. If your organisation has switched password sign-in off, the portal tells you to use this button.
 - **Temporary password.** A new account, or one whose password an administrator has reset, starts with a
   temporary password. After signing in the portal asks you to set your own password before going on.
+- **A password found in breaches.** When your password appears in public lists of breached passwords, which attackers
+  try first, the portal signs you in but asks for a new password before going on, saying why
+  ([ADR 0076](adr/0076-breached-passwords-and-api-key-addresses.md)).
 - **Two-step verification.** When your account has it, the page asks for the code of your authenticator app after
   the password (section 3, *Two-step verification*).
 - **Show the password.** The eye button inside a password field shows what you typed; it hides again when
@@ -184,7 +187,10 @@ key) keeps everything as it was. What cannot be undone has a red button.
 ![Options: change password](images/guide/password.png)
 
 **Options** opens the password form. Enter the **Current password**, the **New password** (at least
-12 characters) and **Repeat the new password**, then **Save password**. Every other session open with your
+12 characters, and not one of the passwords found in public lists of breached passwords: *This password appears in
+public lists of breached passwords…*; a phrase of a few words only you know is a good choice) and **Repeat the new
+password**, then **Save password**. A link that sets a password (an invitation, a recovery) refuses those passwords
+too. Every other session open with your
 account (another browser, another computer) is signed out; the current one stays open.
 
 ### Your sessions

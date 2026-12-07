@@ -2378,6 +2378,18 @@ refusals were approved first; thirteen mutations were tried, one caught only aft
 warning was added. From this point the owner asked for the recommended option to be taken on every question.
 
 
+## Session 90 — breached passwords refused
+
+ADR 0076 (`6207bdb`) decided G-26 by the owner's standing decision: passwords found in public lists of breached
+passwords refused, and the addresses each API key may be used from, in two deliveries. The first (`8a3df15`) keeps the
+list with the portal rather than asking an online service: the most frequent breached passwords of SecLists' two
+public lists, only those of 12 characters or more since shorter ones are refused already, about 46,800 in lower case,
+built by a tool that pins its sources' SHA-256 so that anyone can rebuild and compare it. Nothing leaves the
+installation, and an installation without the internet checks the same. Every place where a person chooses a password
+refuses one from the list; a person who signs in with one is let in but asked for a new password first, as with a
+temporary one, which also catches the passwords chosen before the check. The mock-ups of the refusal and of the note
+after such a sign-in were made, saved and followed.
+
 ## Session 90 — the electronic signature
 
 The second part of G-25 ([ADR 0075](adr/0075-reason-for-change-and-signature.md) §3, code `876fc0b`) lets an organisation
