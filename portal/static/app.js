@@ -2300,7 +2300,7 @@ function orgResolution(d) {
     out.push(el("p", "field-msg", t("resolution.readOnly")));
   }
   out.push(el("p", "field-msg", t("resolution.journalNote")));
-  out.push(...orgSafetyChecks(d));
+  out.push(...orgSafetyChecks(d), ...orgRecallWalkups(d));
   return out;
 }
 
@@ -2343,6 +2343,51 @@ function orgSafetyChecks(d) {
     box.append(save);
   }
   box.append(el("p", "field-msg", t("safety.changesNote")));
+  return [box];
+}
+
+/* The daily check of recall walk-ups (ADR 0074, section 3): requests for gs1:recallStatus of the last 24 hours answered
+   by a less specific record than the one asked for, the last check and what it found; nothing to set. Says when the
+   organisation keeps no request log (the check has no data) and when the strict mode answers such requests 404. */
+function recallPath(path) {
+  const parts = String(path || "").split("/").slice(1);
+  const pairs = [];
+  for (let i = 2; i + 1 < parts.length; i += 2) pairs.push([parts[i], parts[i + 1]]);
+  return { ai: parts[0], value: parts[1], pairs };
+}
+
+function orgRecallWalkups(d) {
+  const x = d.recallWalkups;
+  if (!x) return [];
+  const box = el("section", "safety-checks recall-walkups");
+  box.id = "org-recall-walkups";
+  box.append(el("h3", "", t("recall.title")), el("p", "field-msg", t("recall.intro")));
+  const run = el("p", "field-msg", !x.checkedAt ? t("recall.neverRun")
+    : x.state === "alert" ? t("recall.lastRun", { when: formatWhen(x.checkedAt), count: nf(x.count), codes: nf(x.codes) })
+    : x.state === "ok" ? t("recall.lastRunNone", { when: formatWhen(x.checkedAt) })
+    : t("recall.lastRunUnknown", { when: formatWhen(x.checkedAt) }));
+  run.id = "org-recall-run";
+  box.append(run);
+  if (x.noLog) {
+    const warn = el("p", "status is-warn", t("recall.noLog"));
+    warn.id = "org-recall-nolog";
+    box.append(warn);
+  }
+  if (x.state === "alert" && x.groups.length) {
+    const warn = el("div", "status is-warn");
+    warn.id = "org-recall-found";
+    const ul = document.createElement("ul");
+    x.groups.forEach(g => {
+      const code = recallPath(g.code), level = recallPath(g.level);
+      ul.append(el("li", "", `${keyText(code.ai, code.value)} · ${qualText(code.pairs)} — `
+        + t("recall.requests", { count: nf(g.requests) }) + " — "
+        + (level.pairs.length ? t("recall.byLevel", { level: qualText(level.pairs) }) : t("recall.byKey"))));
+    });
+    warn.append(el("strong", "", t("recall.foundTitle")), ul);
+    if (x.codes > x.groups.length) warn.append(el("p", "", t("recall.more", { count: nf(x.codes - x.groups.length) })));
+    box.append(warn, el("p", "field-msg", t("recall.hint")));
+  }
+  if (d.resolution?.strict) box.append(el("p", "field-msg", t("recall.strictNote")));
   return [box];
 }
 
@@ -2534,6 +2579,7 @@ function alertText(a) {
     : a.kind === "gcptable" && d.days !== undefined ? t("overview.alert.gcptable", { days: d.days })
     : a.kind === "journal" && d.count !== undefined ? t("overview.alert.journal", { count: d.count })
     : a.kind === "secrets" && d.names?.length ? t("overview.alert.secrets", { names: d.names.join(", ") })
+    : a.kind === "safety" || a.kind === "recallwalk" ? t("overview.alert." + a.kind, { count: d.count ?? "" })
     : t("overview.check." + a.kind);
   const extra = d.error || d.reason || (d.host ? d.host : "") || "";
   return extra ? `${what} · ${extra}` : what;
@@ -2551,7 +2597,7 @@ async function loadAlerts(event) {
   const kinds = $("#alerts-kind");
   if (!kinds.options.length) {
     kinds.replaceChildren(i18nOption("alerts.anyKind", ""),
-                          ...["resolver", "settings", "backup", "certificate", "logspace", "gcptable", "journal", "secrets", "hostname", "404"].map(k => i18nOption("alerts.kind." + k, k)));
+                          ...["resolver", "settings", "backup", "certificate", "logspace", "gcptable", "journal", "secrets", "hostname", "404", "safety", "recallwalk"].map(k => i18nOption("alerts.kind." + k, k)));
   }
   const fromHash = new URLSearchParams(location.hash.split("?")[1] || "").get("tenant");
   if (fromHash !== null && !event) $("#alerts-tenant").value = fromHash;

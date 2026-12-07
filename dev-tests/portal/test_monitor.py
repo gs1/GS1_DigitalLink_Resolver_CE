@@ -619,7 +619,8 @@ check("…monitoring again after its interval, housekeeping not before its hour"
 w0 = worker.Worker({}, "embedded", monitoring=[lambda: calls.append("never")], monitor_seconds=0)
 w0.housekeep()
 check("…no monitoring with an interval of 0", "never" not in calls)
-check("the worker service and the embedded worker get the monitoring", portal.MONITORING == [monitor.run]
+check("the worker service and the embedded worker get the monitoring (and the daily check of recall walk-ups, "
+      "ADR 0074)", portal.MONITORING == [monitor.run, portal.recallwalk.run]
       and portal.MONITOR_SECONDS == 300)
 check("the category alerts: optional and on by default", notify.CATEGORIES["alerts"] == (True, True)
       and all(notify.TEMPLATES[t] == "alerts" for t in mailtexts.TEXTS if t.startswith("alert-")))
@@ -632,7 +633,8 @@ monitor._run(S + timedelta(minutes=30))
 job = MAIL.find_one({"template": "alert-404-spike", "user": "ana"})
 check("…messages in the recipient's language", job and "códigos sem cadastro" in job["subject"], job and job["subject"])
 templates = [t for t in mailtexts.TEXTS if t.startswith("alert-")]
-check("twenty-three alert messages (the safety-critical links: ADR 0073)", len(templates) == 23, templates)
+check("twenty-five alert messages (the safety-critical links: ADR 0073; recall walk-ups: ADR 0074)",
+      len(templates) == 25, templates)
 for template in templates:
     en, pt = mailtexts.TEXTS[template]["en-GB"], mailtexts.TEXTS[template]["pt-BR"]
     same = mailtexts.placeholders(en[0] + en[1]) == mailtexts.placeholders(pt[0] + pt[1])

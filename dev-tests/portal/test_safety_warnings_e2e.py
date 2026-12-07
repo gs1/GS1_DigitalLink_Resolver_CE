@@ -167,6 +167,31 @@ with sync_playwright() as p:
     check("…set to weekly and saved", pt.input_value("#org-safety-frequency") == "weekly"
           and portal.safetylinks.frequency(ana_tenant)["frequency"] == "weekly"
           and "Verificações agendadas salvas." in pt.inner_text("#org-status"), pt.inner_text("#org-status"))
+    # the daily check of recall walk-ups (ADR 0074, section 3)
+    walk = pt.inner_text("#org-recall-walkups") if pt.is_visible("#org-recall-walkups") else ""
+    check("the Resolution tab (Portuguese): the daily check of recall walk-ups, not run yet, nothing to set",
+          "Pedidos de status de recall respondidos por um registro menos específico" in walk
+          and "Ainda não verificado" in walk and not pt.is_visible("#org-recall-found")
+          and pt.locator("#org-recall-walkups button, #org-recall-walkups input").count() == 0, walk)
+    portal.recallwalk.check_scope(ana_tenant, {ana_tenant: {"count": 12, "groups": [
+        {"code": f"/01/{G}/10/B43", "level": f"/01/{G}", "requests": 9},
+        {"code": f"/01/{G}/22/V1/10/B44/21/*", "level": f"/01/{G}/22/V1", "requests": 3}]}}, 90, portal.store.now())
+    pt.reload(); pt.wait_for_timeout(900)
+    pt.click("#org-tab-resolution"); pt.wait_for_timeout(400)
+    found = pt.inner_text("#org-recall-found") if pt.is_visible("#org-recall-found") else ""
+    check("…after a check that found walk-ups: the requests and codes, each code and batch with its requests and the "
+          "record that answered", "12 pedidos em 2 códigos e lotes" in pt.inner_text("#org-recall-run")
+          and f"(01) {G} · Lote B43 — 9 pedidos — respondidos pelo registro da chave" in found
+          and "Variante V1 · Lote B44 · Série * — 3 pedidos — respondidos por Variante V1" in found, found)
+    shot(pt, "organisation-recall-walkups-pt")
+    pt.goto(BASE + "#overview"); pt.wait_for_timeout(1200)
+    facts = pt.inner_text("#overview-records-facts")
+    check("…the overview names the active alert", "respondidos por um registro menos específico (12 em 24 h)" in facts,
+          facts)
+    pt.goto(BASE + "#alerts"); pt.wait_for_timeout(1000)
+    check("…and the Alerts screen lists it, and filters by it", "Recall respondido por registro menos específico"
+          in pt.inner_text("#alerts-body") and pt.locator("#alerts-kind option[value='recallwalk']").count() == 1
+          and pt.locator("#alerts-kind option[value='safety']").count() == 1, pt.inner_text("#alerts-body"))
     open_record(pt, "LOTE")
     box = pt.inner_text("#safety-warnings") if pt.is_visible("#safety-warnings") else ""
     check("…the editor's box in Portuguese", "Este cadastro não tem todos os links críticos" in box

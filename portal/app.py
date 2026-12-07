@@ -60,6 +60,7 @@ import forwarding
 import overview
 import privacy
 import about
+import recallwalk
 import requestlog
 import revision
 import resolution
@@ -3572,6 +3573,7 @@ def organisation_page():
         "exports": {**exportlimits.describe(tenant), "editable": not g.support},
         "resolution": {**resolution.strict(chosen), "editable": not g.support, "lacking": lacking_safety(chosen)},
         "safetyChecks": {**safetylinks.view(chosen), "editable": not g.support},
+        "recallWalkups": recallwalk.view(chosen, g.tenants),
         "targets": {**targets.hosts(chosen), "editable": not g.support, "required": targets.required()},
         "secondFactor": {**secondfactor.required_setting(chosen), "editable": not g.support,
                          "missing": secondfactor.missing(chosen)},
@@ -5090,7 +5092,8 @@ HOUSEKEEPING = [notify_expiring_keys, requestlog.aggregate, requestlog.fold_nois
                 requestlog.apply_size_limit, recheck_domains, retire_refused_stems, journal.checkpoint, failcount.journal_closed_hours,
                 safety_checks, expire_approvals]
 # What the worker runs every PORTAL_MONITOR_MINUTES (Documentation/adr/0008-monitoring-and-alerts.md)
-MONITORING = [monitor.run]
+# and the daily check of recall walk-ups (ADR 0074, section 3)
+MONITORING = [monitor.run, recallwalk.run]
 MONITOR_SECONDS = monitor.minutes() * 60
 EMBEDDED_WORKER = (worker.start_embedded(JOB_RUNNERS, HOUSEKEEPING, MONITORING, MONITOR_SECONDS)
                    if worker.mode() == "embedded" and not worker.IN_WORKER_PROCESS else None)

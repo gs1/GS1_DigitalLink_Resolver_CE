@@ -182,6 +182,14 @@
     "Resuelto: todos los enlaces críticos vuelven a responder",
     "Hola:\n\nLas comprobaciones programadas del portal de gestión de enlaces encontraron que todas las direcciones de los enlaces críticos vuelven a responder. La alerta duraba desde {since}.\n\nRecibe este mensaje como administrador; puede desactivar las alertas en Opciones → Correo electrónico."
    ],
+   "alert-recall-walkup": [
+    "Alerta: {count} solicitudes del estado de retirada respondidas por un registro menos específico",
+    "Hola:\n\nEn las últimas 24 horas, {count} solicitudes del estado de retirada (gs1:recallStatus) de códigos de su organización fueron respondidas por un registro menos específico que el solicitado; por ejemplo, un lote sin registro propio respondido por el enlace de retirada del producto. Quien escaneó estos códigos puede haber recibido el estado de retirada de otro lote. La alerta empezó el {since}:\n\n{codes}\n\nEntre paréntesis, cuántas solicitudes; tras la flecha, el registro que respondió (* un número de serie, que el registro de accesos no guarda). Si uno de estos lotes está retirado, guarde un registro para él con su propio enlace de estado de retirada; si no, compruebe que el enlace del producto vale para todos los lotes. El modo estricto, en la pestaña Resolución de la página de la organización, responde a estas solicitudes con 404 en lugar de con otro registro. Recibirá un recordatorio cada día mientras haya solicitudes así, y un mensaje cuando pase un día sin ninguna.\n\nRecibe este mensaje como administrador; puede desactivar las alertas en Opciones → Correo electrónico."
+   ],
+   "alert-recall-walkup-ok": [
+    "Resuelto: ninguna solicitud del estado de retirada respondida por un registro menos específico",
+    "Hola:\n\nLa comprobación diaria del portal de gestión de enlaces no encontró, en las últimas 24 horas, solicitudes del estado de retirada de códigos de su organización respondidas por un registro menos específico. La alerta duraba desde {since}.\n\nRecibe este mensaje como administrador; puede desactivar las alertas en Opciones → Correo electrónico."
+   ],
    "approval-requested": [
     "Un cambio de enlaces críticos espera su aprobación: {record}",
     "Hola:\n\n{by} cambió los enlaces críticos (estado de retirada, información de seguridad, prospecto, ficha técnica o instrucciones de uso) del registro {record} en el portal de gestión de enlaces. Su organización exige la aprobación de una segunda persona antes de que un cambio así surta efecto:\n\n{changes}\n\n+ añadido, − eliminado, ~ cambiado (antes → después). Nada cambia para quien escanea el código hasta que otro editor o administrador lo apruebe. Apruébelo o recházelo en la pantalla Aprobaciones; caduca el {expires}:\n\n{link}\n\nRecibe este mensaje como editor o administrador que puede aprobarlo."
@@ -386,6 +394,14 @@
    "alert-safety-links-ok": [
     "Résolu : tous les liens critiques répondent à nouveau",
     "Bonjour,\n\nLes vérifications planifiées du portail de gestion des liens ont trouvé toutes les adresses des liens critiques de nouveau en état de répondre. L'alerte durait depuis le {since}.\n\nVous recevez ce message en tant qu'administrateur ; vous pouvez désactiver les alertes dans Options → E-mail."
+   ],
+   "alert-recall-walkup": [
+    "Alerte : {count} demandes du statut de rappel servies par une fiche moins précise",
+    "Bonjour,\n\nAu cours des dernières 24 heures, {count} demandes du statut de rappel (gs1:recallStatus) de codes de votre organisation ont été servies par une fiche moins précise que celle demandée — par exemple, un lot sans fiche propre servi par le lien de rappel du produit. Les personnes qui ont scanné ces codes ont peut-être reçu le statut de rappel d'un autre lot. L'alerte a commencé le {since} :\n\n{codes}\n\nEntre parenthèses, le nombre de demandes ; après la flèche, la fiche qui a répondu (* un numéro de série, que le journal des accès ne conserve pas). Si l'un de ces lots fait l'objet d'un rappel, enregistrez une fiche pour lui avec son propre lien de statut de rappel ; sinon, vérifiez que le lien du produit vaut pour tous les lots. Le mode strict, dans l'onglet Résolution de la page de l'organisation, répond à ces demandes par 404 au lieu d'une autre fiche. Vous recevrez un rappel chaque jour tant qu'il y aura de telles demandes, et un message quand une journée passera sans aucune.\n\nVous recevez ce message en tant qu'administrateur ; vous pouvez désactiver les alertes dans Options → E-mail."
+   ],
+   "alert-recall-walkup-ok": [
+    "Résolu : aucune demande du statut de rappel servie par une fiche moins précise",
+    "Bonjour,\n\nLa vérification quotidienne du portail de gestion des liens n'a trouvé, au cours des dernières 24 heures, aucune demande du statut de rappel de codes de votre organisation servie par une fiche moins précise. L'alerte durait depuis le {since}.\n\nVous recevez ce message en tant qu'administrateur ; vous pouvez désactiver les alertes dans Options → E-mail."
    ],
    "approval-requested": [
     "Une modification de liens critiques attend votre approbation : {record}",
@@ -592,6 +608,14 @@
     "Behoben: alle sicherheitskritischen Links antworten wieder",
     "Guten Tag,\n\ndie geplanten Prüfungen des Portals zur Linkverwaltung haben festgestellt, dass alle Adressen der sicherheitskritischen Links wieder antworten. Die Warnung bestand seit {since}.\n\nSie erhalten diese Nachricht als Administrator; Warnungen können Sie unter Optionen → E-Mail ausschalten."
    ],
+   "alert-recall-walkup": [
+    "Warnung: {count} Anfragen nach dem Rückrufstatus von einem weniger genauen Datensatz beantwortet",
+    "Guten Tag,\n\nin den letzten 24 Stunden wurden {count} Anfragen nach dem Rückrufstatus (gs1:recallStatus) von Codes Ihrer Organisation von einem weniger genauen Datensatz beantwortet als dem angefragten — zum Beispiel eine Charge ohne eigenen Datensatz, beantwortet vom Rückruf-Link des Produkts. Wer diese Codes gescannt hat, hat möglicherweise den Rückrufstatus einer anderen Charge erhalten. Die Warnung begann am {since}:\n\n{codes}\n\nIn Klammern die Zahl der Anfragen; nach dem Pfeil der Datensatz, der geantwortet hat (* eine Seriennummer, die das Zugriffsprotokoll nicht speichert). Wird eine dieser Chargen zurückgerufen, legen Sie für sie einen Datensatz mit eigenem Link zum Rückrufstatus an; sonst prüfen Sie, ob der Link des Produkts für alle Chargen gilt. Der strenge Modus auf der Registerkarte Auflösung der Organisationsseite beantwortet solche Anfragen mit 404 statt mit einem anderen Datensatz. Sie erhalten jeden Tag eine Erinnerung, solange es solche Anfragen gibt, und eine Nachricht, wenn ein Tag ohne sie vergeht.\n\nSie erhalten diese Nachricht als Administrator; Warnungen können Sie unter Optionen → E-Mail ausschalten."
+   ],
+   "alert-recall-walkup-ok": [
+    "Behoben: keine Anfrage nach dem Rückrufstatus von einem weniger genauen Datensatz beantwortet",
+    "Guten Tag,\n\ndie tägliche Prüfung des Portals zur Linkverwaltung hat in den letzten 24 Stunden keine Anfrage nach dem Rückrufstatus von Codes Ihrer Organisation gefunden, die von einem weniger genauen Datensatz beantwortet wurde. Die Warnung bestand seit {since}.\n\nSie erhalten diese Nachricht als Administrator; Warnungen können Sie unter Optionen → E-Mail ausschalten."
+   ],
    "approval-requested": [
     "Eine Änderung sicherheitskritischer Links wartet auf Ihre Freigabe: {record}",
     "Guten Tag,\n\n{by} hat die sicherheitskritischen Links (Rückrufstatus, Sicherheitsinformationen, Packungsbeilage, Fachinformation oder Gebrauchsanweisung) des Datensatzes {record} im Portal zur Linkverwaltung geändert. Ihre Organisation verlangt die Freigabe durch eine zweite Person, bevor eine solche Änderung wirksam wird:\n\n{changes}\n\n+ hinzugefügt, − entfernt, ~ geändert (vorher → nachher). Für alle, die den Code scannen, ändert sich nichts, bis ein anderer Bearbeiter oder Administrator sie freigibt. Geben Sie sie im Bildschirm Freigaben frei oder lehnen Sie sie ab; sie verfällt am {expires}:\n\n{link}\n\nSie erhalten diese Nachricht als Bearbeiter oder Administrator, der sie freigeben kann."
@@ -796,6 +820,14 @@
    "alert-safety-links-ok": [
     "Risolto: tutti i link critici rispondono di nuovo",
     "Gentile utente,\n\nle verifiche programmate del portale di gestione dei link hanno trovato che tutti gli indirizzi dei link critici rispondono di nuovo. L'avviso durava dal {since}.\n\nRiceve questo messaggio come amministratore; può disattivare gli avvisi in Opzioni → E-mail."
+   ],
+   "alert-recall-walkup": [
+    "Avviso: {count} richieste dello stato di richiamo servite da un record meno specifico",
+    "Gentile utente,\n\nnelle ultime 24 ore, {count} richieste dello stato di richiamo (gs1:recallStatus) di codici della sua organizzazione sono state servite da un record meno specifico di quello richiesto — per esempio, un lotto senza un record proprio servito dal link di richiamo del prodotto. Chi ha scansionato questi codici potrebbe aver ricevuto lo stato di richiamo di un altro lotto. L'avviso è iniziato il {since}:\n\n{codes}\n\nTra parentesi, quante richieste; dopo la freccia, il record che ha risposto (* un numero di serie, che il registro degli accessi non conserva). Se uno di questi lotti è richiamato, registri un record per esso con il suo link dello stato di richiamo; altrimenti, verifichi che il link del prodotto valga per tutti i lotti. La modalità rigorosa, nella scheda Risoluzione della pagina dell'organizzazione, risponde a queste richieste con 404 invece che con un altro record. Riceverà un promemoria ogni giorno finché ci saranno richieste di questo tipo, e un messaggio quando passerà un giorno senza alcuna.\n\nRiceve questo messaggio come amministratore; può disattivare gli avvisi in Opzioni → E-mail."
+   ],
+   "alert-recall-walkup-ok": [
+    "Risolto: nessuna richiesta dello stato di richiamo servita da un record meno specifico",
+    "Gentile utente,\n\nla verifica giornaliera del portale di gestione dei link non ha trovato, nelle ultime 24 ore, richieste dello stato di richiamo di codici della sua organizzazione servite da un record meno specifico. L'avviso durava dal {since}.\n\nRiceve questo messaggio come amministratore; può disattivare gli avvisi in Opzioni → E-mail."
    ],
    "approval-requested": [
     "Una modifica di link critici attende la sua approvazione: {record}",
@@ -1002,6 +1034,14 @@
     "Çözüldü: tüm kritik bağlantılar yeniden yanıt veriyor",
     "Merhaba,\n\nBağlantı yönetim portalının planlı denetimleri, kritik bağlantıların tüm adreslerinin yeniden yanıt verdiğini buldu. Uyarı {since} tarihinden beri sürüyordu.\n\nBu mesajı yönetici olarak alıyorsunuz; uyarıları Seçenekler → E-posta bölümünden kapatabilirsiniz."
    ],
+   "alert-recall-walkup": [
+    "Uyarı: geri çağırma durumu için {count} istek daha az belirli bir kayıtla yanıtlandı",
+    "Merhaba,\n\nSon 24 saatte, kuruluşunuzun kodlarının geri çağırma durumu (gs1:recallStatus) için {count} istek, istenenden daha az belirli bir kayıtla yanıtlandı; örneğin kendi kaydı olmayan bir parti, ürünün geri çağırma bağlantısıyla yanıtlandı. Bu kodları tarayanlar başka bir partinin geri çağırma durumunu almış olabilir. Uyarı {since} tarihinde başladı:\n\n{codes}\n\nParantez içinde istek sayısı; oktan sonra yanıt veren kayıt (* seri numarası; erişim kaydı bunu saklamaz). Bu partilerden biri geri çağrıldıysa, onun için kendi geri çağırma durumu bağlantısını içeren bir kayıt oluşturun; çağrılmadıysa ürünün bağlantısının tüm partiler için geçerli olduğunu kontrol edin. Kuruluş sayfasının Çözümleme sekmesindeki katı mod, bu isteklere başka bir kayıt yerine 404 ile yanıt verir. Bu tür istekler sürdükçe her gün bir hatırlatma, hiç istek olmadan bir gün geçtiğinde de bir mesaj alacaksınız.\n\nBu mesajı yönetici olarak alıyorsunuz; uyarıları Seçenekler → E-posta bölümünden kapatabilirsiniz."
+   ],
+   "alert-recall-walkup-ok": [
+    "Çözüldü: geri çağırma durumu için daha az belirli bir kayıtla yanıtlanan istek yok",
+    "Merhaba,\n\nBağlantı yönetim portalının günlük denetimi, son 24 saatte kuruluşunuzun kodlarının geri çağırma durumu için daha az belirli bir kayıtla yanıtlanan bir istek bulmadı. Uyarı {since} tarihinden beri sürüyordu.\n\nBu mesajı yönetici olarak alıyorsunuz; uyarıları Seçenekler → E-posta bölümünden kapatabilirsiniz."
+   ],
    "approval-requested": [
     "Kritik bağlantılardaki bir değişiklik onayınızı bekliyor: {record}",
     "Merhaba,\n\n{by}, bağlantı yönetim portalındaki {record} kaydının kritik bağlantılarını (geri çağırma durumu, güvenlik bilgisi, hasta prospektüsü, ürün özellikleri özeti veya kullanım talimatı) değiştirdi. Kuruluşunuz böyle bir değişikliğin geçerli olmasından önce ikinci bir kişinin onayını istiyor:\n\n{changes}\n\n+ eklendi, − kaldırıldı, ~ değiştirildi (önce → sonra). Başka bir düzenleyici veya yönetici onaylayana kadar kodu tarayanlar için hiçbir şey değişmez. Değişikliği Onaylar ekranında onaylayın veya reddedin; {expires} tarihinde süresi doluyor:\n\n{link}\n\nBu mesajı, onu onaylayabilecek bir düzenleyici veya yönetici olarak alıyorsunuz."
@@ -1206,6 +1246,14 @@
    "alert-safety-links-ok": [
     "已解决：所有安全关键链接已恢复访问",
     "您好：\n\n链接管理门户的定期检查发现，所有安全关键链接的地址均已恢复访问。该警报自 {since} 起持续。\n\n您以管理员身份收到此消息；可以在“选项 → 电子邮件”中关闭警报。"
+   ],
+   "alert-recall-walkup": [
+    "告警：{count} 个召回状态请求由不够具体的记录应答",
+    "您好：\n\n在过去 24 小时内，贵组织代码的召回状态（gs1:recallStatus）请求中有 {count} 个由比所请求记录更不具体的记录应答——例如，一个没有自己记录的批次由产品的召回链接应答。扫描这些代码的人可能收到的是另一个批次的召回状态。该告警自 {since} 开始：\n\n{codes}\n\n括号内为请求数；箭头后为应答的记录（* 表示序列号，访问日志不保存序列号）。如果其中某个批次已被召回，请为它保存一条记录，并附上它自己的召回状态链接；如果没有，请确认产品的链接适用于所有批次。组织页面“解析”选项卡中的严格模式会以 404 应答此类请求，而不是由另一条记录应答。只要仍有此类请求，您每天都会收到提醒；一天内没有此类请求时，您会收到一条消息。\n\n您以管理员身份收到此消息；可以在“选项 → 电子邮件”中关闭警报。"
+   ],
+   "alert-recall-walkup-ok": [
+    "已解决：没有由不够具体的记录应答的召回状态请求",
+    "您好：\n\n链接管理门户的每日检查在过去 24 小时内没有发现贵组织代码的召回状态请求由不够具体的记录应答。该告警自 {since} 起持续。\n\n您以管理员身份收到此消息；可以在“选项 → 电子邮件”中关闭警报。"
    ],
    "approval-requested": [
     "安全关键链接的更改正在等待您的批准：{record}",
@@ -1412,6 +1460,14 @@
     "解決：安全上重要なリンクがすべて再び応答しています",
     "こんにちは。\n\nリンク管理ポータルの定期チェックで、安全上重要なリンクのすべてのアドレスが再び応答していることを確認しました。アラートは {since} から続いていました。\n\n管理者としてこのメッセージを受け取っています。［オプション］→［メール］でアラートをオフにできます。"
    ],
+   "alert-recall-walkup": [
+    "アラート：リコール状況のリクエスト {count} 件がより具体的でないレコードで応答されました",
+    "こんにちは。\n\n過去24時間に、貴組織のコードのリコール状況（gs1:recallStatus）のリクエスト {count} 件が、要求されたものより具体的でないレコードで応答されました。たとえば、独自のレコードがないバッチが製品のリコールリンクで応答された場合です。これらのコードを読み取った人は、別のバッチのリコール状況を受け取った可能性があります。アラートは {since} に始まりました：\n\n{codes}\n\n括弧内はリクエスト数、矢印の後は応答したレコードです（* はシリアル番号で、アクセスログには保存されません）。これらのバッチのいずれかがリコール対象であれば、そのバッチ専用のリコール状況リンクを持つレコードを保存してください。そうでなければ、製品のリンクがすべてのバッチに当てはまることを確認してください。組織ページの［解決］タブにある厳格モードは、このようなリクエストに別のレコードではなく 404 で応答します。このようなリクエストがある間は毎日リマインダーが届き、1日リクエストがなければメッセージが届きます。\n\n管理者としてこのメッセージを受け取っています。［オプション］→［メール］でアラートをオフにできます。"
+   ],
+   "alert-recall-walkup-ok": [
+    "解決：より具体的でないレコードで応答されたリコール状況のリクエストはありません",
+    "こんにちは。\n\nリンク管理ポータルの毎日のチェックで、過去24時間に貴組織のコードのリコール状況のリクエストがより具体的でないレコードで応答されたものは見つかりませんでした。アラートは {since} から続いていました。\n\n管理者としてこのメッセージを受け取っています。［オプション］→［メール］でアラートをオフにできます。"
+   ],
    "approval-requested": [
     "安全上重要なリンクの変更があなたの承認を待っています：{record}",
     "こんにちは。\n\n{by} がリンク管理ポータルでレコード {record} の安全上重要なリンク（回収状況、安全性情報、患者向け添付文書、製品特性概要または使用説明書）を変更しました。あなたの組織では、このような変更が有効になる前に 2 人目の承認が必要です：\n\n{changes}\n\n+ 追加、− 削除、~ 変更（変更前 → 変更後）。別の編集者または管理者が承認するまで、コードをスキャンする人に見える内容は変わりません。［承認］画面で承認または却下してください。期限は {expires} です：\n\n{link}\n\nこの変更を承認できる編集者または管理者としてこのメッセージを受け取っています。"
@@ -1616,6 +1672,14 @@
    "alert-safety-links-ok": [
     "해결됨: 모든 안전 관련 중요 링크가 다시 응답합니다",
     "안녕하십니까.\n\n링크 관리 포털의 예약 점검에서 안전 관련 중요 링크의 모든 주소가 다시 응답하는 것을 확인했습니다. 알림은 {since}부터 계속되었습니다.\n\n관리자로서 이 메시지를 받습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
+   ],
+   "alert-recall-walkup": [
+    "알림: 리콜 상태 요청 {count}건이 덜 구체적인 레코드로 응답되었습니다",
+    "안녕하십니까.\n\n지난 24시간 동안 귀 조직 코드의 리콜 상태(gs1:recallStatus) 요청 {count}건이 요청한 것보다 덜 구체적인 레코드로 응답되었습니다. 예를 들어 자체 레코드가 없는 배치가 제품의 리콜 링크로 응답된 경우입니다. 이 코드를 스캔한 사람은 다른 배치의 리콜 상태를 받았을 수 있습니다. 알림은 {since}에 시작되었습니다:\n\n{codes}\n\n괄호 안은 요청 수이고, 화살표 뒤는 응답한 레코드입니다(*는 일련번호로, 접근 기록에 저장되지 않습니다). 이 배치 중 하나가 리콜 대상이면 해당 배치의 리콜 상태 링크를 가진 레코드를 저장하십시오. 그렇지 않으면 제품의 링크가 모든 배치에 해당하는지 확인하십시오. 조직 페이지의 해석 탭에 있는 엄격 모드는 이런 요청에 다른 레코드 대신 404로 응답합니다. 이런 요청이 있는 동안 매일 알림을 받고, 하루 동안 요청이 없으면 메시지를 받습니다.\n\n관리자로서 이 메시지를 받습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
+   ],
+   "alert-recall-walkup-ok": [
+    "해결됨: 덜 구체적인 레코드로 응답된 리콜 상태 요청이 없습니다",
+    "안녕하십니까.\n\n링크 관리 포털의 일일 점검에서 지난 24시간 동안 귀 조직 코드의 리콜 상태 요청이 덜 구체적인 레코드로 응답된 경우를 찾지 못했습니다. 알림은 {since}부터 계속되었습니다.\n\n관리자로서 이 메시지를 받습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
    ],
    "approval-requested": [
     "안전 관련 중요 링크 변경이 승인을 기다리고 있습니다: {record}",
@@ -1822,6 +1886,14 @@
     "हल हुआ: सभी सुरक्षा-महत्वपूर्ण लिंक फिर से जवाब दे रहे हैं",
     "नमस्ते,\n\nलिंक प्रबंधन पोर्टल की निर्धारित जाँचों में सुरक्षा-महत्वपूर्ण लिंकों के सभी पते फिर से जवाब देते पाए गए। अलर्ट {since} से चल रहा था।\n\nआपको यह संदेश व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
    ],
+   "alert-recall-walkup": [
+    "अलर्ट: रिकॉल की स्थिति के {count} अनुरोधों का उत्तर कम विशिष्ट रिकॉर्ड ने दिया",
+    "नमस्ते,\n\nपिछले 24 घंटों में, आपके संगठन के कोड की रिकॉल की स्थिति (gs1:recallStatus) के {count} अनुरोधों का उत्तर माँगे गए रिकॉर्ड से कम विशिष्ट रिकॉर्ड ने दिया — उदाहरण के लिए, बिना अपने रिकॉर्ड वाले बैच का उत्तर उत्पाद के रिकॉल लिंक ने दिया। इन कोड को स्कैन करने वालों को किसी दूसरे बैच की रिकॉल की स्थिति मिली हो सकती है। अलर्ट {since} को शुरू हुआ:\n\n{codes}\n\nकोष्ठक में अनुरोधों की संख्या; तीर के बाद वह रिकॉर्ड जिसने उत्तर दिया (* सीरियल नंबर, जिसे अनुरोध लॉग नहीं रखता)। यदि इनमें से कोई बैच रिकॉल हुआ है, तो उसके लिए उसके अपने रिकॉल स्थिति लिंक के साथ एक रिकॉर्ड सहेजें; यदि नहीं, तो जाँचें कि उत्पाद का लिंक सभी बैचों पर लागू होता है। संगठन के पेज के रिज़ॉल्यूशन टैब में सख़्त मोड ऐसे अनुरोधों का उत्तर किसी दूसरे रिकॉर्ड के बजाय 404 से देता है। जब तक ऐसे अनुरोध रहेंगे, आपको हर दिन एक अनुस्मारक मिलेगा, और जब एक दिन बिना किसी अनुरोध के बीतेगा तो एक संदेश मिलेगा।\n\nआपको यह संदेश व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
+   ],
+   "alert-recall-walkup-ok": [
+    "हल हुआ: रिकॉल की स्थिति का कोई अनुरोध कम विशिष्ट रिकॉर्ड से उत्तरित नहीं हुआ",
+    "नमस्ते,\n\nलिंक प्रबंधन पोर्टल की दैनिक जाँच में पिछले 24 घंटों में आपके संगठन के कोड की रिकॉल की स्थिति का ऐसा कोई अनुरोध नहीं मिला जिसका उत्तर कम विशिष्ट रिकॉर्ड ने दिया हो। अलर्ट {since} से चल रहा था।\n\nआपको यह संदेश व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
+   ],
    "approval-requested": [
     "सुरक्षा-महत्वपूर्ण लिंक का एक बदलाव आपकी स्वीकृति की प्रतीक्षा में है: {record}",
     "नमस्ते,\n\n{by} ने लिंक प्रबंधन पोर्टल में रिकॉर्ड {record} के सुरक्षा-महत्वपूर्ण लिंक (रिकॉल स्थिति, सुरक्षा जानकारी, रोगी पत्रक, उत्पाद विशेषताओं का सारांश या उपयोग निर्देश) बदले। आपका संगठन ऐसे बदलाव के लागू होने से पहले किसी दूसरे व्यक्ति की स्वीकृति माँगता है:\n\n{changes}\n\n+ जोड़ा गया, − हटाया गया, ~ बदला गया (पहले → बाद में)। जब तक कोई दूसरा संपादक या व्यवस्थापक इसे स्वीकृत नहीं करता, कोड स्कैन करने वालों के लिए कुछ नहीं बदलता। इसे स्वीकृतियाँ स्क्रीन पर स्वीकृत या अस्वीकार करें; यह {expires} को समाप्त हो जाएगा:\n\n{link}\n\nआपको यह संदेश ऐसे संपादक या व्यवस्थापक के रूप में मिल रहा है जो इसे स्वीकृत कर सकता है।"
@@ -2026,6 +2098,14 @@
    "alert-safety-links-ok": [
     "تم الحل: جميع الروابط البالغة الأهمية للسلامة تستجيب من جديد",
     "مرحبًا،\n\nوجدت الفحوص المجدولة لبوابة إدارة الروابط أن جميع عناوين الروابط البالغة الأهمية للسلامة تستجيب من جديد. استمر التنبيه منذ {since}.\n\nتتلقى هذه الرسالة بصفتك مسؤولًا؛ يمكنك إيقاف التنبيهات من الخيارات ← البريد الإلكتروني."
+   ],
+   "alert-recall-walkup": [
+    "تنبيه: أُجيب عن {count} من طلبات حالة الاستدعاء بسجل أقل تحديدًا",
+    "مرحبًا،\n\nخلال الساعات الأربع والعشرين الماضية، أُجيب عن {count} من طلبات حالة الاستدعاء (gs1:recallStatus) لرموز مؤسستك بسجل أقل تحديدًا من السجل المطلوب — مثل دفعة ليس لها سجل خاص بها أُجيب عنها برابط الاستدعاء الخاص بالمنتج. ربما تلقّى من مسح هذه الرموز حالة الاستدعاء لدفعة أخرى. بدأ التنبيه في {since}:\n\n{codes}\n\nبين القوسين عدد الطلبات؛ وبعد السهم السجل الذي أجاب (* رقم تسلسلي لا يحتفظ به سجل الطلبات). إذا كانت إحدى هذه الدفعات مستدعاة، فاحفظ لها سجلًا برابط حالة استدعاء خاص بها؛ وإلا فتحقق من أن رابط المنتج يصلح لجميع الدفعات. يجيب الوضع الصارم، في علامة التبويب الحلّ من صفحة المؤسسة، عن هذه الطلبات بالرمز 404 بدلًا من سجل آخر. ستصلك رسالة تذكير كل يوم ما دامت هناك طلبات كهذه، ورسالة عندما يمر يوم من دون أي منها.\n\nتتلقى هذه الرسالة بصفتك مسؤولًا؛ يمكنك إيقاف التنبيهات من الخيارات ← البريد الإلكتروني."
+   ],
+   "alert-recall-walkup-ok": [
+    "تم الحل: لم يُجب عن أي طلب لحالة الاستدعاء بسجل أقل تحديدًا",
+    "مرحبًا،\n\nلم يجد الفحص اليومي لبوابة إدارة الروابط، خلال الساعات الأربع والعشرين الماضية، أي طلب لحالة الاستدعاء لرموز مؤسستك أُجيب عنه بسجل أقل تحديدًا. استمر التنبيه منذ {since}.\n\nتتلقى هذه الرسالة بصفتك مسؤولًا؛ يمكنك إيقاف التنبيهات من الخيارات ← البريد الإلكتروني."
    ],
    "approval-requested": [
     "تغيير في روابط بالغة الأهمية للسلامة ينتظر موافقتك: {record}",

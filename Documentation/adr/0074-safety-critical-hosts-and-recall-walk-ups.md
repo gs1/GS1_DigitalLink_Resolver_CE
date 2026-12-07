@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (7 December 2026): §2 and §3 decided; §2 delivered on 7 December with its approved mock-ups, §3 next |
+| Status | **Delivered** (7 December 2026): §2 and §3 decided; §2 delivered on 7 December with its approved mock-ups, §3 the same day with its mock-ups (the Resolution tab's section and the two messages) |
 | Backlog item | 10.3, controls for healthcare chosen by the owner; the rest of gaps G-12 and G-7, threats T-D2 and hazards H-1, H-3 of the [threat model](../threat-model.md) |
 | Decided by | the owner, 7 December 2026, each time the recommended option: (1) the list of hosts an organisation's targets may point to gets a **scope** chosen by each organisation — every link, as today, or only the five safety-critical types — and the operator may **require**, for the whole installation, that safety-critical links be saved only in organisations that have a list; both off by default, so nothing changes on the update; (2) an **alert on recall walk-ups**, checked **once a day** per organisation from the request log: requests for `gs1:recallStatus` answered by a less specific record than the one asked for raise an alert to the organisation's administrators with the codes and batches, reminded daily while it lasts and resolved with a message; (3) **one ADR, two deliveries**: the list first, the alert next, each with its mock-ups. Not taken: the scope alone without the operator's requirement; a list mandatory everywhere on the update (recall and leaflet links would stop saving until someone listed hosts: ADR 0037 §2.3); an hourly check (more messages for a hazard that a day still catches); an indicator without messages |
 | Related | [ADR 0037](0037-target-addresses.md) (the list of hosts per organisation), [ADR 0022](0022-answering-level.md) (the level that answered, the strict mode), [ADR 0006](0006-resolver-request-log.md) (the request log, its level and qualifiers), [ADR 0008](0008-monitoring-and-alerts.md) (alerts), [ADR 0073](0073-safety-critical-links.md) (safety-critical links as a class) |
@@ -71,6 +71,16 @@ qualifiers masked) and the level that answered (`lvl`).
    check without data.
 4. The strict mode (ADR 0022 §2.4) turns these walk-ups into 404 answers; the check counts only answers that walked up,
    so an organisation with the strict mode on sees none.
+5. **Settled in the delivery**: the check is a task of the monitor's job (`app.MONITORING`, `recallwalk.run()`), so it
+   stops when monitoring is off (`PORTAL_MONITOR_MINUTES` 0), runs under its own lock, and checks a scope for the first
+   time at the next round; its state is the monitor's check `recallwalk:<tenant id>` (or `recallwalk:*`), whose detail
+   keeps the requests, the number of codes and batches and the first 20 groups. A disabled organisation is not checked.
+   A scope that keeps no request log (the retention 0 days), or a log the portal cannot read, is *unknown*: no message,
+   and an alert under way is neither reminded nor resolved. A request whose event keeps no answering level (a resolver
+   before ADR 0022) or no key qualifier is not counted. The message lists each group as
+   `<code>  (<requests>) → <record that answered>`, a serial number shown as `*`, and `(+N)` for the groups left out.
+   The Alerts screen's kinds now include the scoped checks (`safety` and `recallwalk`; the filter refused `safety` before),
+   and the overview names a failing safety-critical link alert in words (it showed a text key).
 
 ## 4. Consequences
 
@@ -92,5 +102,7 @@ qualifiers masked) and the level that answered (`lvl`).
 
 §2: `portal/targets.py` (the scope, the requirement, the check by link type), `portal/app.py` (`build_document()`,
 the routes, the Organisation and Organisations pages), `portal/legacy.py` (the report), the *Targets* tab and the
-*Organisations* screen, texts in the twelve languages. §3: `portal/monitor.py` and `portal/requestlog.py` (the daily
-check), two messages in the twelve languages, the *Resolution* tab.
+*Organisations* screen, texts in the twelve languages. §3: `portal/recallwalk.py` (the daily check over
+`requestlog.events()`), `portal/monitor.py` (the scoped kind `recallwalk`), `portal/app.py` (the monitoring task, the
+Organisation page's `recallWalkups`), two messages in the twelve languages, the *Resolution* tab's section, the overview
+and the Alerts screen; `dev-tests/portal/test_recall_walkups.py`.
