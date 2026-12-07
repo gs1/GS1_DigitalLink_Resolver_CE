@@ -2,6 +2,24 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### An alert when recall status requests are answered by a less specific record (session 89)
+- **Added: a daily check of recall walk-ups** (backlog item 10.3, gap G-7;
+  [ADR 0074](../adr/0074-safety-critical-hosts-and-recall-walk-ups.md) §3; code `06ba664`): once a day, the portal reads
+  each organisation's request log of the last 24 hours for requests of the recall status (`gs1:recallStatus`) answered by
+  a less specific record than the one asked for — a batch without a record of its own answered by the product's recall
+  link, for example. When there are some, the organisation's administrators (the server administrators for the codes no
+  organisation holds) receive the alert **alert-recall-walkup** with the first 20 codes and batches, how many requests
+  each and the record that answered; it is reminded daily while it lasts, and **alert-recall-walkup-ok** says when a day
+  passes without any. Both are *alerts*, which each administrator may switch off.
+- **Added: the Organisation page's Resolution tab** shows the last check and what it found, says when the organisation
+  keeps no request log (the check then has no data) and, with the strict mode on, that such requests are answered 404
+  instead. The overview and the **Alerts** screen show the new alert.
+- **Fixed: the Alerts screen** can filter by the failing safety-critical links (ADR 0073), and the overview names that
+  alert in words instead of a text key.
+- **Operators:** `git pull`, then `docker compose up -d --build`; nothing to add to `.env`. The check runs with the
+  monitoring (`PORTAL_MONITOR_MINUTES`, not 0) and needs the request log (`RESOLVER_LOG_DAYS`, not 0). **Translators:**
+  the two messages and the tab's texts are drafts in the ten languages other than Portuguese and English.
+
 ### Safety-critical links: a list of hosts for them, and the operator's requirement (session 88)
 - **Added: the list of hosts can apply to the safety-critical links only** (backlog item 10.3, gap G-12;
   [ADR 0074](../adr/0074-safety-critical-hosts-and-recall-walk-ups.md) §2; code `fb03188`): on the Organisation page's

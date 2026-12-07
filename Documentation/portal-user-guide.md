@@ -229,8 +229,8 @@ Security notices are always sent; **When an import or link check I started has f
 long imports and for **Check every record's links**. Administrators also choose **Monitoring alerts** (on until
 switched off): the resolver not answering, a daily backup that failed, is late or was written unencrypted, the HTTPS
 certificate about to
-expire, and spikes of scans of codes nobody registered (an organisation's administrators receive these for its codes
-only); an organisation's administrators also receive, under the same choice, the DNS record of one of its domains gone
+expire, spikes of scans of codes nobody registered, safety-critical links that stop answering and recall status
+requests answered by a less specific record (an organisation's administrators receive these for its codes only); an organisation's administrators also receive, under the same choice, the DNS record of one of its domains gone
 missing and a forwarding rule of the server administrators that starts or stops sending its codes to another resolver
 (the message names the prefix, the destination and the organisation's prefixes covered), or that already sends the
 codes of a prefix the organisation has just been given. Select **Save preferences**.
@@ -1136,6 +1136,19 @@ address or removed, in the editor, by an import, through the API or by deleting 
 organisation's administrators, an import in one summary; these messages are alerts, which each administrator may switch
 off in Options.
 
+Last on the tab, **Recall status requests answered by a less specific record**
+([ADR 0074](adr/0074-safety-critical-hosts-and-recall-walk-ups.md) §3), with nothing to set: once a day the portal reads
+the organisation's requests of the last 24 hours for a *Recall status* answered by a less specific record than the one
+asked for — a batch without a record of its own answered by the product's recall link, for example, so whoever scanned
+it may have received another batch's status. When there are some, the organisation's administrators receive an alert
+listing the first 20 codes and batches, how many requests each and the record that answered, repeated each day while
+they go on and shown on the overview and the Alerts screen; another message says when a day passes without any. The
+section shows the last check and, after one that found some, the codes and batches (a serial number shows as `*`: the
+request log does not keep it). Register a record with its own recall status link for a batch that is recalled, or
+switch on the strict mode above, which answers such requests 404 and so leaves them out of the check. With no request
+log kept (a retention of 0 days, *Requests*) the section says that the check has no data. On the operator's page it
+covers the codes no organisation holds, and the server administrators receive its alert.
+
 **Targets** lists the **hosts the organisation's links may point to**, also changed on the tab itself
 ([ADR 0037](adr/0037-target-addresses.md)). Empty, as it starts, any public site is accepted. Type the sites one per
 line — the name only, such as `example.com`, without `https://`, a path or a port — and **Save hosts**: from then on a
@@ -1186,9 +1199,9 @@ the changes of the codes no organisation holds, never in support access.
 
 **Alerts** (user menu) lists every alert the monitoring raised (section 17): when it started, when it ended (or
 *Ongoing*), its kind (resolver down, backup, certificate, request log space, GCP length table, audit trail integrity,
-spike of unregistered codes) and its detail, filtered by
-kind and dates and, for the server administrator, by organisation. An organisation's administrators see their
-organisation's spikes. Alerts are listed from this version on (kept 400 days); earlier ones were not recorded.
+spike of unregistered codes, safety-critical links not answering, recall answered by a less specific record) and its
+detail, filtered by kind and dates and, for the server administrator, by organisation. An organisation's administrators
+see their organisation's spikes, failing safety-critical links and recall walk-ups. Alerts are listed from this version on (kept 400 days); earlier ones were not recorded.
 
 ### About
 
@@ -1516,7 +1529,8 @@ GS1-Conformant Resolver 2.5.9); records **without a description**; the **keys no
 records with problems in the **last check of every link** (section 13).
 
 Under it, when every link was last checked, how long requests are kept and the **active alerts** of your scope (an
-organisation's users see its spikes of codes nobody registered).
+organisation's users see its spikes of codes nobody registered, failing safety-critical links and recall status
+requests answered by a less specific record).
 
 **Operation** (server administrator only). Whether the job worker runs, whether e-mail is on, up to which day the
 daily counts are complete, the installation's active alerts and the state of each check of the monitoring: the

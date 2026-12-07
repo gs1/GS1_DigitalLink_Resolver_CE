@@ -2377,3 +2377,22 @@ only for a code the request may write. The mock-ups of the Targets tab, the Orga
 refusals were approved first; thirteen mutations were tried, one caught only after a browser check of the Targets tab's
 warning was added. From this point the owner asked for the recommended option to be taken on every question.
 
+
+## Session 89 — the alert on recall walk-ups
+
+The last part of G-7 ([ADR 0074](adr/0074-safety-critical-hosts-and-recall-walk-ups.md) §3, code `06ba664`) watches the
+hazard ADR 0022 had made visible but left without an alarm: a recall registered for one batch while people scan another,
+or the same batch typed differently, and receive the product's notice. The request log already kept, for each answer,
+the link type asked for, the request's key qualifiers and the level that answered, so the check needed nothing new from
+the resolver: once a day, per organisation and for the operator's codes, the monitor's job reads the last 24 hours for
+requests of `gs1:recallStatus` answered by a less specific record — the rule the resolver uses for `Resolution-Match`,
+in which a serial number's record covers its batch — and raises an alert to the administrators with the codes and
+batches. It is reminded daily and resolved by a message when a day passes without any; a scope without a request log,
+or a log the portal cannot read, says nothing either way. The owner's standing decision applied: the mock-ups of the
+Resolution tab's section and of the two messages were made, saved in the maintainer's folder and followed.
+
+Writing the overview's text showed that an active alert of the failing safety-critical links (session 87) appeared there
+as a text key, and that the Alerts screen refused to filter by it; both are fixed with the new kind. A new program checks
+the rule and the messages, the browser program of the safety warnings the tab, the overview and the Alerts screen;
+eighteen mutations were tried, one escaped at first — a check due every round, which sent no second message only because
+the reminder waited a day — and was caught once the test looked at when the scope was last checked.
