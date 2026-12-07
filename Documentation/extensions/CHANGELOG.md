@@ -2,6 +2,17 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### The addresses an API key may be used from (session 90)
+- **Added: allowed addresses per API key** (backlog item 10.3, gap G-26 completed;
+  [ADR 0076](../adr/0076-breached-passwords-and-api-key-addresses.md) §3; code `6d6c116`): on the **API keys** screen, a
+  key may name the IPv4 or IPv6 addresses or networks (up to 20) it may be used from, when it is created or later with
+  **Addresses**; a call of the tenant API from any other address is refused (403 `api.addressNotAllowed`) before it
+  counts against the key's limit. Keys without addresses, as every existing key, work from anywhere as before.
+- **Operators:** `git pull`, then `docker compose up -d --build`; nothing to add to `.env`. The address is the one the
+  proxy in front of the portal resolves through its trusted proxies (`PROXY_TRUSTED_PROXIES`). **Integrators:** a key
+  limited to addresses answers 403 `api.addressNotAllowed` from any other. **Translators:** the new texts are drafts in
+  the ten languages other than Portuguese and English.
+
 ### Passwords found in breaches refused (session 90)
 - **Added: passwords from public lists of breached passwords are refused** (backlog item 10.3, gap G-26;
   [ADR 0076](../adr/0076-breached-passwords-and-api-key-addresses.md) §2; code `8a3df15`): a new password — in

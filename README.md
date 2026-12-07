@@ -968,7 +968,11 @@ item 9.9, the GS1 Company Prefix's length from GS1's GCP length table, uploaded 
 Standard encodes ([ADR 0010](Documentation/adr/0010-label-studio.md)), and item 9.11, the documents by reader with
 an inventory of every feature drawn from the tests' checks ([ADR 0016](Documentation/adr/0016-documentation-and-feature-inventory.md)),
 and item 7.1, single sign-on per organisation
-with OpenID Connect and per-role limits on exports ([ADR 0012](Documentation/adr/0012-single-sign-on.md)), are
+with OpenID Connect and per-role limits on exports ([ADR 0012](Documentation/adr/0012-single-sign-on.md)), and item
+10.3, the controls for healthcare the owner chose from the threat model (a second factor, safety-critical links told,
+checked and approved by a second person, their hosts and recall walk-ups, a reason for change and an electronic
+signature, breached passwords and API key addresses; [ADR 0072](Documentation/adr/0072-second-factor.md) to
+[ADR 0076](Documentation/adr/0076-breached-passwords-and-api-key-addresses.md)), are
 complete too. What was
 done is in the [history](Documentation/history.md) and the [changelog](Documentation/extensions/CHANGELOG.md).
 The items below are in the agreed order; sizes are relative (S, M, L). The order puts first what later items
@@ -977,8 +981,7 @@ know whose data they handle.
 
 | Phase | # | Item | Size | Depends on |
 |---|---|---|---|---|
-| Security | 10.3 | **Controls for healthcare chosen by the owner** from the threat model's gaps (section 9) and answers (section 11), each with its own ADR; chosen on 5 December 2026: a second factor (G-5, done: [ADR 0072](Documentation/adr/0072-second-factor.md)), then safety-critical link types as a class (G-6, done: [ADR 0073](Documentation/adr/0073-safety-critical-links.md)), then a list of target hosts for them, which the operator may require (the rest of G-12, done: [ADR 0074](Documentation/adr/0074-safety-critical-hosts-and-recall-walk-ups.md)), and an alert on walk-ups for recall status (the rest of G-7, done: ADR 0074 §3), then a reason for change and an electronic signature on safety-critical changes (G-25, done: [ADR 0075](Documentation/adr/0075-reason-for-change-and-signature.md)) and checks against breached passwords and addresses per API key (G-26) | L | the owner's answers |
-| | 10.5 | **Phase 4: dynamic tests on staging** run by the owner with the steps given, and an **independent penetration test** before production | M | 10.1, 7.2 |
+| Security | 10.5 | **Phase 4: dynamic tests on staging** run by the owner with the steps given, and an **independent penetration test** before production | M | 10.1, 7.2 |
 | Production | 7.2 | **Later, when the owner decides (20 October 2026).** **Production readiness**, on the servers: an installation on a clean machine, the off-server copy set up, a restore rehearsal, the staging secrets rotated and the [production checklist](Documentation/extensions/README.md#going-to-production) worked through (the scripts and the installer's final check of a scan through the proxy are done) | S | — |
 | | 7.4 | **More exhaustive load tests before production** (one rehearsal done and written up; the tests recommended are listed in the [procedure](Documentation/extensions/README.md#load-test-and-scale-out-rehearsal)): target load agreed, several replicas of the resolver and the portal, MongoDB replica set if needed, results recorded | S | 2.3, with 7.2 |
 | Standards | 8.1 | **Errata and Work Requests to GS1** (drafted, and the material to send prepared on 20 October; to be reviewed and sent by the owner): E1–E12 of the [conformance review](Documentation/conformance-review.md), and an issue on GS1's resolver test suite for erratum E12 | S | — |

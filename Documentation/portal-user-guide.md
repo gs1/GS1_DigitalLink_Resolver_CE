@@ -1002,14 +1002,19 @@ The keys you create reach your organisation's records (for a server administrato
 
 **Create a key.** Give it a **Name** that says which system uses it, tick its **Scopes** (*Read records*, *Write and
 delete records*, *Make labels*, *Read statistics* — the overview's figures, section 17), choose the **Validity** (30 to 365 days) and, optionally, **GS1 Company
-Prefixes** to limit it further, then **Create key**. The key (`rk_…`) appears **once**, with an example request:
+Prefixes** to limit it further and, optionally, the **Allowed addresses** it may be used from — one per line, IPv4 or
+IPv6 addresses or networks such as `203.0.113.0/24`, up to 20; a call from any other address is refused; empty: any
+address ([ADR 0076](adr/0076-breached-passwords-and-api-key-addresses.md)) —, then **Create key**. The key (`rk_…`)
+appears **once**, with an example request:
 copy it (**Copy key**) straight into the system that will use it. It is not shown again, not even to you; if it is
 lost, revoke it and create another. You receive an e-mail when a key is created and a week before it expires
 (installations with e-mail).
 
 **Keys** lists each key with its id (the part after `rk_`, shown in the audit trail as `api:<id>`), scopes,
-prefixes, who created it and when, its expiry, its last use and its state (*Active*, *Expired*, *Revoked by …*).
-**Revoke** stops a key at once. Changes made with a key appear in the history and the audit trail with the user
+prefixes, the addresses it may be used from (*any address* when none), who created it and when, its expiry, its last
+use and its state (*Active*, *Expired*, *Revoked by …*). **Addresses** changes the addresses of an active key (empty
+the list to allow any address again); the change applies at once and the audit trail records it. **Revoke** stops a key
+at once. Changes made with a key appear in the history and the audit trail with the user
 `api:<id>`. The technical description of the API is linked under the list (`openapi.json`); the README describes
 its operations. This is the way for your systems to reach the records: the resolver's older data entry API (`/api`)
 is closed to the internet unless the server's operator opens it to listed addresses. When it is open, it accepts a key

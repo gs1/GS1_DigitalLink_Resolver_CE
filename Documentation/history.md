@@ -2378,6 +2378,17 @@ refusals were approved first; thirteen mutations were tried, one caught only aft
 warning was added. From this point the owner asked for the recommended option to be taken on every question.
 
 
+## Session 90 — the addresses an API key may be used from
+
+The second part of G-26 (ADR 0076 §3, code `6d6c116`) lets an organisation bind each API key to the servers of its
+integration: a list of addresses and networks, kept in CIDR notation, given when the key is created or changed later,
+and every call of the tenant API from another address refused before it counts against the key's limit. The address is
+the one the portal already uses for the sign-in throttle and the audit trail, the last that the installation's proxy
+wrote after resolving its trusted proxies, so a client cannot put a listed address first to pass. Keys without a list
+keep working from anywhere. The mock-ups of the creation form, the list and the *Addresses* dialog were made, saved and
+followed. With G-25 and G-26 done, backlog item 10.3, the controls for healthcare the owner chose from the threat
+model, is complete and leaves the README's backlog.
+
 ## Session 90 — breached passwords refused
 
 ADR 0076 (`6207bdb`) decided G-26 by the owner's standing decision: passwords found in public lists of breached
