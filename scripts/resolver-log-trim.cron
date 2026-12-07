@@ -1,0 +1,6 @@
+# Daily, at 03:40, the containers' output older than LOG_MAX_DAYS days removed (Documentation/adr/0043-access-logs.md
+# §2.6). Install as /etc/cron.d/resolver-logs (owned by root, mode 644, no extension in the file name) after replacing
+# REPOSITORY with the repository's absolute path.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+40 3 * * * root REPOSITORY/scripts/resolver-log-trim.sh >> /var/log/resolver-log-trim.log 2>&1

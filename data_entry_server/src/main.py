@@ -17,4 +17,4 @@ app = create_app()
 
 if __name__ == "__main__":
     print('Resolver Data Entry API Server starting on port 3000. send a SIGINT or SIGTERM signal to stop the server.')
-    app.run(host='0.0.0.0', port=3000)
+    app.run(host='0.0.0.0', port=3000)  # nosec B104  # development server inside its container; production runs gunicorn

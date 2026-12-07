@@ -1,0 +1,342 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Link management portal — tenant API",
+  "version": "1.0.0",
+  "summary": "Records, labels and statistics of one organisation of a GS1 Digital Link resolver, for its own systems.",
+  "description": "Authenticate every call (except this description) with an API key created by an administrator in the portal (API keys): `Authorization: Bearer rk_<id>.<secret>`. A key belongs to an organisation (or to the operator) and reaches only its records, within the key's GS1 Company Prefixes when it has some; it has scopes, an expiry, a limit of requests per minute and, when its administrator named some, the addresses it may be used from (403 `api.addressNotAllowed` from any other; ADR 0076 §3). Answers are JSON; errors carry a message `code` and its `params` (the portal's message codes). Records are addressed by primary key and value (`/records/01/09506000134352`) and, for a qualified record, its key qualifiers as a path in `qualifiers` (`?qualifiers=/10/L1`). The API follows the portal's rules: the GS1 rules of keys, qualifiers and formats, the registration model of GS1-Conformant Resolver 2.5.9, the default link type shared by every record of a key (`default.sharedMismatch`). It is meant for servers: it sends no CORS headers."
+ },
+ "servers": [{"url": "/portal/api/v1"}],
+ "security": [{"apiKey": []}],
+ "paths": {
+  "/": {
+   "get": {
+    "operationId": "whoami",
+    "summary": "The key itself, its organisation and its request limit",
+    "responses": {
+     "200": {"description": "The key", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WhoAmI"}}}},
+     "401": {"$ref": "#/components/responses/Unauthorised"},
+     "429": {"$ref": "#/components/responses/RateLimit"}
+    }
+   }
+  },
+  "/stats": {
+   "get": {
+    "operationId": "getStats",
+    "summary": "Usage, resolution quality and record quality of the key's reach",
+    "description": "Scope `stats:read`. The figures of the portal's overview for the last 7, 30 or 90 days in the installation's time zone (today included), each compared with the period just before: scans by people and automated requests, per day, the most scanned codes, shares by device class, form, language and link type; the requests answered, scanned codes nobody registered (404 unknown) and codes without a link of the type asked (404 noLink); the records, their quality and the keys nobody scanned. Nothing in it identifies the people who scan.",
+    "parameters": [
+     {"name": "days", "in": "query", "description": "The period", "schema": {"type": "integer", "enum": [7, 30, 90], "default": 30}}
+    ],
+    "responses": {
+     "200": {"description": "The statistics", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Stats"}}}},
+     "401": {"$ref": "#/components/responses/Unauthorised"},
+     "403": {"$ref": "#/components/responses/Forbidden"},
+     "422": {"$ref": "#/components/responses/Invalid"},
+     "429": {"$ref": "#/components/responses/RateLimit"}
+    }
+   }
+  },
+  "/openapi.json": {
+   "get": {
+    "operationId": "openapi",
+    "summary": "This description",
+    "security": [],
+    "responses": {"200": {"description": "OpenAPI 3.1 document", "content": {"application/json": {}}}}
+   }
+  },
+  "/records": {
+   "get": {
+    "operationId": "listRecords",
+    "summary": "The records within the key's reach, a page at a time",
+    "description": "Scope `records:read`. Sorted by `id`; pass the `next` of an answer as `after` to get the next page. The listing reaches at most the export limit the organisation set for its API keys (`exportLimit`): the first that many records; 403 `export.notAllowed` when that limit is 0.",
+    "parameters": [
+     {"name": "key", "in": "query", "description": "Only the records of this primary key (an Application Identifier, e.g. 01)", "schema": {"type": "string", "pattern": "^[0-9]{2,4}$"}},
+     {"name": "limit", "in": "query", "description": "Records per page", "schema": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 100}},
+     {"name": "after", "in": "query", "description": "The `next` of the previous page", "schema": {"type": "string"}}
+    ],
+    "responses": {
+     "200": {"description": "A page of records", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RecordList"}}}},
+     "401": {"$ref": "#/components/responses/Unauthorised"},
+     "403": {"$ref": "#/components/responses/Forbidden"},
+     "422": {"$ref": "#/components/responses/Invalid"},
+     "429": {"$ref": "#/components/responses/RateLimit"}
+    }
+   }
+  },
+  "/records/{key}/{value}": {
+   "parameters": [
+    {"$ref": "#/components/parameters/Key"},
+    {"$ref": "#/components/parameters/Value"},
+    {"$ref": "#/components/parameters/Qualifiers"}
+   ],
+   "get": {
+    "operationId": "getRecord",
+    "summary": "One record",
+    "description": "Scope `records:read`. The `ETag` header is the record's revision: send it back as `If-Match` with a `PUT` or `DELETE` to make the change conditional on the record as read (ADR 0058).",
+    "responses": {
+     "200": {"description": "The record", "headers": {"ETag": {"$ref": "#/components/headers/ETag"}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Record"}}}},
+     "401": {"$ref": "#/components/responses/Unauthorised"},
+     "403": {"$ref": "#/components/responses/Forbidden"},
+     "404": {"$ref": "#/components/responses/NotFound"},
+     "422": {"$ref": "#/components/responses/Invalid"},
+     "429": {"$ref": "#/components/responses/RateLimit"}
+    }
+   },
+   "put": {
+    "operationId": "putRecord",
+    "summary": "Creates or replaces one record",
+    "description": "Scope `records:write`. The first link is the record's default link unless `defaultLinkType` names another of its types. Links are matched on link type, languages and context: links the record had and the body lacks are removed. The answer lists `warnings` about safety-critical link types and near-duplicate batch or serial values (ADR 0022, section 2.5); they never refuse the save. With `If-Match` (the `ETag` of a read, or `*`) or `If-None-Match: *` (create only), the save is made only while the record is as read (ADR 0058), else 412 `record.changed` with nothing written; without them the last save wins. When the organisation requires a second person's approval (ADR 0073 §4) and the change adds, removes or changes a safety-critical link (recall status, safety information, patient leaflet, summary of product characteristics, instructions for use), the answer is 202 `approval.pending` with the pending change's id and nothing is written until another editor or administrator approves it in the portal; while it waits, another change of the record's safety-critical links is refused (409 `approval.pendingExists`). When the organisation requires a reason for change (ADR 0075 §2) and the save changes a safety-critical link, the body's `reason` is required (422 `change.reasonRequired`, nothing written); a reason given otherwise is kept all the same. When the organisation requires an electronic signature (ADR 0075 §3) and the change adds, removes or changes a safety-critical link, an API key cannot sign: 403 `signature.required`, nothing written, unless the organisation also requires approval, when the change is held (202) and the person who approves it signs in the portal; the signature implies the reason.",
+    "parameters": [{"$ref": "#/components/parameters/IfMatch"}, {"$ref": "#/components/parameters/IfNoneMatch"}],
+    "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RecordInput"}}}},
+    "responses": {
+     "200": {"description": "Replaced", "headers": {"ETag": {"$ref": "#/components/headers/ETag"}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Saved"}}}},
+     "201": {"description": "Created", "headers": {"ETag": {"$ref": "#/components/headers/ETag"}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Saved"}}}},
+     "202": {"$ref": "#/components/responses/Held"},
+     "401": {"$ref": "#/components/responses/Unauthorised"},
+     "403": {"$ref": "#/components/responses/Forbidden"},
+     "400": {"$ref": "#/components/responses/Malformed"},
+     "409": {"$ref": "#/components/responses/Conflict"},
+     "412": {"$ref": "#/components/responses/Changed"},
+     "415": {"$ref": "#/components/responses/Invalid"},
+     "422": {"$ref": "#/components/responses/Invalid"},
+     "429": {"$ref": "#/components/responses/RateLimit"},
+     "502": {"$ref": "#/components/responses/Upstream"}
+    }
+   },
+   "delete": {
+    "operationId": "deleteRecord",
+    "summary": "Deletes one record, keeping the key's others",
+    "description": "Scope `records:write`. With `If-Match` (the `ETag` of a read), the record is deleted only while it is as read (ADR 0058), else 412 `record.changed`. When the organisation requires a second person's approval (ADR 0073 §4) and the change adds, removes or changes a safety-critical link (recall status, safety information, patient leaflet, summary of product characteristics, instructions for use), the answer is 202 `approval.pending` with the pending change's id and nothing is written until another editor or administrator approves it in the portal; while it waits, another change of the record's safety-critical links is refused (409 `approval.pendingExists`). When the organisation requires a reason for change (ADR 0075 §2) and the record holds safety-critical links, `reason` is required (422 `change.reasonRequired`, nothing deleted). When the organisation requires an electronic signature (ADR 0075 §3) and the change adds, removes or changes a safety-critical link, an API key cannot sign: 403 `signature.required`, nothing written, unless the organisation also requires approval, when the change is held (202) and the person who approves it signs in the portal; the signature implies the reason.",
+    "parameters": [{"$ref": "#/components/parameters/IfMatch"}, {"name": "reason", "in": "query", "required": false, "description": "The reason for change, kept in the audit trail (at most 500 characters)", "schema": {"type": "string", "maxLength": 500}}],
+    "responses": {
+     "200": {"description": "Deleted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Message"}}}},
+     "202": {"$ref": "#/components/responses/Held"},
+     "401": {"$ref": "#/components/responses/Unauthorised"},
+     "403": {"$ref": "#/components/responses/Forbidden"},
+     "404": {"$ref": "#/components/responses/NotFound"},
+     "409": {"$ref": "#/components/responses/Conflict"},
+     "412": {"$ref": "#/components/responses/Changed"},
+     "422": {"$ref": "#/components/responses/Invalid"},
+     "429": {"$ref": "#/components/responses/RateLimit"},
+     "502": {"$ref": "#/components/responses/Upstream"}
+    }
+   }
+  },
+  "/pending/{pending_id}": {
+   "get": {
+    "operationId": "getPending",
+    "summary": "A change held for a second person's approval",
+    "description": "Scope `records:read`. The state of a change a `PUT` or `DELETE` answered with 202 (ADR 0073 §4.8): `pending` until another editor or administrator of the organisation approves or rejects it in the portal, it is withdrawn or it expires after 7 days; `conflict` when the record had changed before it was approved (nothing written: make the change again). Kept 30 days after it was closed; another organisation's is not found.",
+    "parameters": [{"name": "pending_id", "in": "path", "required": true, "description": "The `pending` of the 202 answer", "schema": {"type": "string"}}],
+    "responses": {
+     "200": {"description": "The pending change", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Pending"}}}},
+     "401": {"$ref": "#/components/responses/Unauthorised"},
+     "403": {"$ref": "#/components/responses/Forbidden"},
+     "404": {"$ref": "#/components/responses/NotFound"},
+     "429": {"$ref": "#/components/responses/RateLimit"}
+    }
+   }
+  },
+  "/labels/{key}/{value}": {
+   "parameters": [
+    {"$ref": "#/components/parameters/Key"},
+    {"$ref": "#/components/parameters/Value"},
+    {"$ref": "#/components/parameters/Qualifiers"}
+   ],
+   "get": {
+    "operationId": "getLabel",
+    "summary": "The record's label: a QR code, a Data Matrix or a GS1 DataMatrix",
+    "description": "Scope `labels:read`. X-Symbol names the 2D symbol and X-Dimension its X-dimension in mm; for a QR code X-QR-Version, X-QR-Level and X-QR-Modules, for a Data Matrix X-DM-Modules (rows x columns).",
+    "parameters": [
+     {"name": "format", "in": "query", "description": "svg (default), png or pdf, as a download; zip: the three and a README.txt", "schema": {"type": "string", "enum": ["svg", "png", "pdf", "zip"]}},
+     {"name": "symbol", "in": "query", "description": "The 2D symbol: qr (GS1 Digital Link QR code), dm (Data Matrix with the GS1 Digital Link URI) or gs1dm (GS1 DataMatrix with the element string: the key, its qualifiers and the data attributes)", "schema": {"type": "string", "enum": ["qr", "dm", "gs1dm"], "default": "qr"}},
+     {"name": "env", "in": "query", "description": "The scanning environment: a symbol specification table of the GS1 General Specifications (release 26.0, section 5.12.3), which sets the X-dimension ranges and the symbols it takes. For trade items: retail (table 1: every symbol, 2D 0.396-0.990 mm, EAN/UPC 0.264-0.660 mm), retail-gd (table 3: retail and general distribution, 2D 0.743-0.990, EAN/UPC 0.495-0.660), distribution (table 2: general distribution only, 2D 0.743-1.50), pharmacy (table 10: regulated healthcare at retail, Data Matrix 0.396-0.990), pharmacy-gd (table 8: healthcare and general distribution, Data Matrix 0.750-1.520), healthcare (table 6: non-retail healthcare, Data Matrix 0.254-0.990, EAN/UPC 0.170-0.660), other (table 4: 2D 0.375-0.990); for other keys: logistics (table 5, SSCC: 2D 0.743-1.50), assets (table 9, GDTI, GRAI, GIAI, GLN: 2D 0.375-0.743), gsrn (table 11: 2D 0.254-0.495); dpm (table 7, direct part marking, any key: 2D 0.254-0.615, no EAN/UPC). By default the key's first: retail, logistics, assets or gsrn; an environment of other keys is refused (label.environmentNotForKey)", "schema": {"type": "string", "enum": ["retail", "retail-gd", "distribution", "pharmacy", "pharmacy-gd", "healthcare", "other", "logistics", "assets", "gsrn", "dpm"]}},
+     {"name": "hritext", "in": "query", "description": "The SVG's human readable text: outline (glyph outlines, no font needed) or text (editable text, needing the fonts where it is printed: OCR-B for EAN/UPC digits)", "schema": {"type": "string", "enum": ["outline", "text"], "default": "outline"}},
+     {"name": "size", "in": "query", "description": "Percentage of the scanning environment's target X-dimensions (retail: the 2D symbol's 0.495 mm, an EAN/UPC's 0.330 mm; each table's target otherwise); refused (label.sizeOutOfRange) outside its ranges: the 2D symbol's, and the EAN/UPC's too when linearsize is not given", "schema": {"type": "integer", "enum": [80, 90, 100, 120, 150, 200], "default": 100}},
+     {"name": "linear", "in": "query", "description": "An EAN/UPC symbol beside the QR code, for GTINs of consumer units: auto (EAN-13, UPC-A or EAN-8 as the GTIN takes) or upce", "schema": {"type": "string", "enum": ["none", "auto", "upce"], "default": "none"}},
+     {"name": "linearsize", "in": "query", "description": "The EAN/UPC's own size, a percentage of the scanning environment's EAN/UPC target; refused (label.linearSizeOutOfRange) outside its EAN/UPC range; the 2D symbol's size then keeps within the 2D range alone. By default the size of the 2D symbol; unused without linear", "schema": {"type": "integer", "enum": [80, 90, 100, 120, 150, 200]}},
+     {"name": "domain", "in": "query", "description": "The domain in the QR code: default (that of the record's prefix, else the installation's), installation, or a verified domain of the organisation", "schema": {"type": "string", "default": "default"}},
+     {"name": "hri", "in": "query", "description": "Human readable text under the symbol", "schema": {"type": "string", "enum": ["full", "key", "none"], "default": "full"}},
+     {"name": "version", "in": "query", "description": "QR version, or auto", "schema": {"type": "string", "default": "auto"}},
+     {"name": "ecl", "in": "query", "description": "Error correction level", "schema": {"type": "string", "enum": ["l", "m", "q", "h"], "default": "m"}},
+     {"name": "attr", "in": "query", "description": "A GS1 Digital Link data attribute in the QR code, AI:value (repeatable; checked by the GS1 Barcode Syntax Engine)", "schema": {"type": "array", "items": {"type": "string"}}, "style": "form", "explode": true}
+    ],
+    "responses": {
+     "200": {"description": "The label", "content": {"image/svg+xml": {}, "image/png": {}, "application/pdf": {}, "application/zip": {}}},
+     "401": {"$ref": "#/components/responses/Unauthorised"},
+     "403": {"$ref": "#/components/responses/Forbidden"},
+     "422": {"$ref": "#/components/responses/Invalid"},
+     "429": {"$ref": "#/components/responses/RateLimit"}
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "apiKey": {"type": "http", "scheme": "bearer", "bearerFormat": "rk_<id>.<secret>", "description": "An API key from the portal (API keys); shown once when it is created."}
+  },
+  "parameters": {
+   "Key": {"name": "key", "in": "path", "required": true, "description": "The primary key's Application Identifier (01, 00, 414, 8004…)", "schema": {"type": "string", "pattern": "^[0-9]{2,4}$"}},
+   "Value": {"name": "value", "in": "path", "required": true, "description": "The key's value (a GTIN of 8, 12, 13 or 14 digits is stored as GTIN-14); percent-encode / and other reserved characters", "schema": {"type": "string"}},
+   "Qualifiers": {"name": "qualifiers", "in": "query", "description": "The record's key qualifiers as a path (/22/V1/10/L1/21/S1); absent: the key's own record", "schema": {"type": "string"}},
+   "IfMatch": {"name": "If-Match", "in": "header", "description": "The record's revision as read (its ETag, quoted), or * for any existing record: the change is made only while the record still has it (ADR 0058)", "schema": {"type": "string"}},
+   "IfNoneMatch": {"name": "If-None-Match", "in": "header", "description": "* to create the record only: refused when it already exists (ADR 0058)", "schema": {"type": "string", "enum": ["*"]}}
+  },
+  "headers": {
+   "ETag": {"description": "The record's revision (ADR 0058): a hash of its content, quoted", "schema": {"type": "string"}}
+  },
+  "responses": {
+   "Unauthorised": {"description": "No key (api.keyMissing), or a key that is unknown, expired, revoked or of a disabled organisation (api.keyInvalid)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+   "Forbidden": {"description": "The key lacks the scope (api.scope), the call comes from an address the key does not name (api.addressNotAllowed, ADR 0076 §3), or the record is outside its reach (access.prefix)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+   "NotFound": {"description": "No record with those qualifiers (record.notFound)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+   "Invalid": {"description": "A rule of GS1 or of the portal refused the request (for example gtin.checkDigit, description.required, links.required, link.typeRequired, default.sharedMismatch, request.jsonRequired, api.limit), or a field of the body holds a value of another kind than the schema gives (request.fieldInvalid, with params.field the path of the field, e.g. links.2.url)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+   "Malformed": {"description": "The body is not one JSON object: not JSON at all, nested past what the parser follows, or an array, a text, a number or null (request.jsonInvalid)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+   "RateLimit": {"description": "Too many requests in this minute for the key (api.rateLimit); Retry-After gives the seconds to wait", "headers": {"Retry-After": {"schema": {"type": "integer"}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+   "Upstream": {"description": "The resolver's data entry API failed or refused the change (upstream.*)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+   "Changed": {"description": "An If-Match or If-None-Match did not hold: someone else saved or deleted the record after it was read, and nothing was written (record.changed; ADR 0058). Read the record again and repeat the change.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+   "Conflict": {"description": "The key's records were being changed by other writers at the same moment, and the data entry API wrote nothing of this change (upstream.conflict; ADR 0027). Read the record again and repeat the change. Also 409 `approval.pendingExists` (`author`, `at`): a change of the record's safety-critical links already waits for a second person's approval (ADR 0073 §4.3).", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+   "Held": {"description": "Held for approval: the organisation requires a second person's approval of changes to safety-critical links (ADR 0073 §4); nothing is written until another editor or administrator approves it in the portal.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Held"}}}}
+  },
+  "schemas": {
+   "Error": {
+    "type": "object", "required": ["code"],
+    "properties": {"code": {"type": "string", "description": "A message code of the portal"}, "params": {"type": "object"}}
+   },
+   "Message": {
+    "type": "object", "required": ["code"],
+    "properties": {"code": {"type": "string"}, "params": {"type": "object"}}
+   },
+   "Link": {
+    "type": "object", "required": ["linkType", "url", "hreflang"],
+    "properties": {
+     "linkType": {"type": "string", "description": "A GS1 link type, e.g. gs1:pip", "pattern": "^gs1:[A-Za-z]+$"},
+     "url": {"type": "string", "description": "An http or https address"},
+     "title": {"type": "string", "maxLength": 120},
+     "hreflang": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "Languages of the target (pt, en, pt-BR…)"}
+    }
+   },
+   "RecordInput": {
+    "type": "object", "required": ["description", "links"],
+    "properties": {
+     "description": {"type": "string", "description": "What the item is (shown in the resolver's pages and the portal)"},
+     "links": {"type": "array", "minItems": 1, "maxItems": 20, "items": {"$ref": "#/components/schemas/Link"}},
+     "defaultLinkType": {"type": "string", "description": "The link type of the default link (default: the first link's)"},
+     "landingPage": {"type": "boolean", "description": "The item's page as the record's default target: a gs1:defaultLink to the resolver's page of the record's links (Documentation/adr/0011-item-page.md). Each record of a key chooses for itself: the key's other records keep their own default targets (explicit default links, written by the portal)"},
+     "reason": {"type": "string", "maxLength": 500, "description": "The reason for change (ADR 0075 §2), kept in the audit trail with the version; required (422 `change.reasonRequired`) when the organisation asks for one and the save adds, changes or removes a safety-critical link; at most 500 characters (422 `change.reasonTooLong`)"}
+    }
+   },
+   "Record": {
+    "type": "object", "required": ["key", "value", "qualifiers", "description", "defaultLinkType", "links", "digitalLink"],
+    "properties": {
+     "key": {"type": "string"}, "value": {"type": "string"},
+     "qualifiers": {"type": "string", "description": "The record's key qualifiers as a path, empty for the key's own record"},
+     "informative": {"type": "string", "description": "The variant and batch kept with a serial number (GS1-Conformant Resolver 2.5.9)"},
+     "description": {"type": "string"},
+     "defaultLinkType": {"type": ["string", "null"], "description": "The type of the record's own default target; gs1:defaultLink when it is the item's page"},
+     "links": {"type": "array", "items": {"$ref": "#/components/schemas/Link"}},
+     "landingPage": {"type": "boolean", "description": "Whether the item's page is the default target (its link is not listed in links)"},
+     "digitalLink": {"type": "string", "description": "The record's GS1 Digital Link URI"}
+    }
+   },
+   "RecordSummary": {
+    "type": "object", "required": ["id", "key", "value", "qualifiers", "description", "links"],
+    "properties": {
+     "id": {"type": "string", "description": "Sort key of the list (anchor|qualifiers)"},
+     "key": {"type": "string"}, "value": {"type": "string"}, "qualifiers": {"type": "string"},
+     "informative": {"type": "string"}, "description": {"type": "string"},
+     "defaultLinkType": {"type": ["string", "null"]}, "links": {"type": "integer", "description": "Number of links"}
+    }
+   },
+   "RecordList": {
+    "type": "object", "required": ["records", "next", "total"],
+    "properties": {
+     "records": {"type": "array", "items": {"$ref": "#/components/schemas/RecordSummary"}},
+     "next": {"type": ["string", "null"], "description": "The `after` of the next page; null on the last page"},
+     "total": {"type": "integer", "description": "Records within the key's reach (and the key filter), also those beyond the export limit"},
+     "exportLimit": {"type": ["integer", "null"], "description": "The most records the listing reaches (the organisation's export limit for API keys); null: no limit"}
+    }
+   },
+   "Saved": {
+    "type": "object", "required": ["code", "created", "digitalLink", "warnings"],
+    "properties": {"code": {"type": "string", "enum": ["save.created", "save.updated"]}, "created": {"type": "boolean"}, "digitalLink": {"type": "string"},
+     "warnings": {"type": "array", "items": {"$ref": "#/components/schemas/Warning"}, "description": "What a request for the saved record would receive from another record of its key, and batch or serial values close to another of the key's. Never a refusal: the record is saved."}}
+   },
+   "Change": {
+    "type": "object", "description": "A safety-critical link added, removed or given another address (ADR 0073 §2.1).",
+    "properties": {"change": {"type": "string", "enum": ["added", "removed", "changed"]}, "linktype": {"type": "string"},
+     "hreflang": {"type": "array", "items": {"type": "string"}}, "context": {"type": "array", "items": {"type": "string"}},
+     "before": {"type": ["string", "null"]}, "after": {"type": ["string", "null"]},
+     "on": {"type": "string", "description": "The record the line is about when it is not the one written (the key's own record created with it)"}}
+   },
+   "Held": {
+    "type": "object", "required": ["code", "pending", "expiresAt", "url"],
+    "description": "A write held for a second person's approval: nothing was written.",
+    "properties": {"code": {"type": "string", "enum": ["approval.pending"]}, "pending": {"type": "string", "description": "The pending change's id"},
+     "expiresAt": {"type": "string", "format": "date-time", "description": "When it expires unless approved (7 days)"},
+     "url": {"type": "string", "description": "Where its state is read (GET /pending/{pending_id})"},
+     "changes": {"type": "array", "items": {"$ref": "#/components/schemas/Change"}}, "params": {"type": "object"}}
+   },
+   "Pending": {
+    "type": "object", "required": ["id", "record", "kind", "changes", "state", "created", "expiresAt"],
+    "properties": {"id": {"type": "string"}, "record": {"type": "string", "description": "The record: its key and qualifiers in the Digital Link's path form"},
+     "anchor": {"type": "string"}, "description": {"type": "string", "description": "The item's description as sent (empty for a delete)"},
+     "qualifiers": {"type": "array", "items": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 2}},
+     "kind": {"type": "string", "enum": ["save", "delete"]}, "changes": {"type": "array", "items": {"$ref": "#/components/schemas/Change"}},
+     "author": {"type": "string"}, "via": {"type": "string", "description": "editor, import or api:<key id>"},
+     "created": {"type": "string", "format": "date-time"}, "expiresAt": {"type": "string", "format": "date-time"},
+     "state": {"type": "string", "enum": ["pending", "approved", "rejected", "withdrawn", "expired", "conflict"]},
+     "closedAt": {"type": ["string", "null"], "format": "date-time"}, "closedBy": {"type": ["string", "null"]},
+     "reason": {"type": ["string", "null"], "description": "Why it was rejected, when the approver said"}}
+   },
+   "Warning": {
+    "type": "object", "required": ["code", "params"],
+    "description": "A warning on safety-critical link types (gs1:recallStatus, gs1:safetyInfo, gs1:epil, gs1:smpc, gs1:eifu) or a near-duplicate value. `warning.walkUp`: the record lacks `types` that the record of qualifiers `level` holds (`[]`: the key's own record); a request for this record receives that record's links or, when `strict` is true (the organisation's strict mode), a 404. `warning.productLevel`: the key's own record holds `types` while the key has `count` batch or serial records (`values`: the qualifiers of the first five); those without their own link of a type receive this one. `warning.nearDuplicate`: the value `value` of AI `ai` differs from the key's existing `existing` only in letter case, spaces, `-` `.` `/` or O/0 and I/1. `warning.noLanguage`: links of the safety-critical `types` declare no language (`hreflang`), so the resolver gives them to a request in any language without saying so. `warning.languageGap`: for each of `gaps`, the safety-critical `type` has no link in the languages `missing` that other links of the record have; a request in one of them receives the type in another language, with the header `Resolution-Fallback: language`.",
+    "properties": {"code": {"type": "string", "enum": ["warning.walkUp", "warning.productLevel", "warning.nearDuplicate", "warning.noLanguage", "warning.languageGap"]},
+     "params": {"type": "object", "properties": {"types": {"type": "array", "items": {"type": "string"}},
+      "level": {"type": "array", "items": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 2}}, "strict": {"type": "boolean"}, "count": {"type": "integer"},
+      "values": {"type": "array", "items": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}}},
+      "ai": {"type": "string"}, "value": {"type": "string"}, "existing": {"type": "string"},
+      "gaps": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "missing": {"type": "array", "items": {"type": "string"}}}}}}}}
+   },
+   "Stats": {
+    "type": "object", "required": ["period", "usage", "quality", "records"],
+    "properties": {
+     "period": {"type": "object", "properties": {"days": {"type": "integer"}, "from": {"type": "string", "format": "date"}, "to": {"type": "string", "format": "date"}, "previousFrom": {"type": "string", "format": "date"}, "previousTo": {"type": "string", "format": "date"}, "timeZone": {"type": "string"}}},
+     "usage": {"type": "object", "properties": {
+      "scans": {"type": "integer", "description": "Requests by people (automated ones, and views and clicks of the item's page, left out)"}, "automated": {"type": "integer"},
+      "pageViews": {"type": "integer", "description": "Views of the item's page reached as a record's default target"}, "clicks": {"type": "integer", "description": "Clicks on the item's page"},
+      "previous": {"type": "object", "properties": {"scans": {"type": "integer"}, "automated": {"type": "integer"}, "pageViews": {"type": "integer"}, "clicks": {"type": "integer"}}},
+      "perDay": {"type": "array", "items": {"type": "object", "properties": {"day": {"type": "string", "format": "date"}, "scans": {"type": "integer"}, "automated": {"type": "integer"}, "notFound": {"type": "integer"}}}},
+      "topCodes": {"type": "array", "items": {"type": "object", "properties": {"key": {"type": "string"}, "value": {"type": "string"}, "anchor": {"type": "string"}, "scans": {"type": "integer"}, "notFound": {"type": "integer"}}}},
+      "device": {"type": "object", "additionalProperties": {"type": "integer"}}, "form": {"type": "object", "additionalProperties": {"type": "integer"}},
+      "language": {"type": "array", "items": {"type": "array", "prefixItems": [{"type": "string"}, {"type": "integer"}]}},
+      "linkType": {"type": "array", "items": {"type": "array", "prefixItems": [{"type": "string"}, {"type": "integer"}]}}}},
+     "quality": {"type": "object", "properties": {
+      "requests": {"type": "integer"}, "answered": {"type": "integer"}, "unknown": {"type": "integer"}, "noLink": {"type": "integer"}, "invalid": {"type": "integer"}, "error": {"type": "integer"},
+      "previous": {"type": "object"}, "avgMs": {"type": ["integer", "null"]},
+      "unknownCodes": {"type": "array", "items": {"type": "object", "properties": {"anchor": {"type": "string"}, "requests": {"type": "integer"}, "registered": {"type": ["boolean", "null"], "description": "Whether the key has records (none for the qualifiers scanned)"}}}},
+      "noLinkCodes": {"type": "array", "items": {"type": "object", "properties": {"anchor": {"type": "string"}, "requests": {"type": "integer"}}}}}},
+     "records": {"type": "object", "properties": {
+      "available": {"type": "boolean", "description": "False when the resolver could not be read; the other figures are absent then"},
+      "records": {"type": "integer"}, "keys": {"type": "integer"}, "byKey": {"type": "object", "additionalProperties": {"type": "integer"}},
+      "noKeyRecord": {"type": "integer"}, "breaksRules": {"type": "integer"}, "noDescription": {"type": "integer"},
+      "notScanned": {"type": "integer"}, "notScannedSample": {"type": "array", "items": {"type": "string"}},
+      "linkProblems": {"type": "integer"}, "lastCheck": {"type": ["object", "null"]}}}
+    }
+   },
+   "WhoAmI": {
+    "type": "object", "required": ["key", "organisation", "rateLimit"],
+    "properties": {
+     "key": {"type": "object", "required": ["id", "name", "scopes", "prefixes", "expiresAt"], "properties": {
+      "id": {"type": "string"}, "name": {"type": "string"},
+      "scopes": {"type": "array", "items": {"type": "string", "enum": ["records:read", "records:write", "labels:read", "stats:read"]}},
+      "prefixes": {"type": "array", "items": {"type": "string"}}, "expiresAt": {"type": "string"}}},
+     "organisation": {"type": ["string", "null"], "description": "Null for the operator's keys"},
+     "rateLimit": {"type": "object", "properties": {"perMinute": {"type": "integer"}}},
+     "resolver": {"type": "string"}
+    }
+   }
+  }
+ }
+}

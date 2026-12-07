@@ -7,4 +7,15 @@ build_sync_server/node_modules/
 
 # Environment variables — contains secrets; never commit
 .env
+.env.*
+!.env.example
+# Local Docker Compose customisation (read automatically when present)
+docker-compose.override.yml
 __pycache__/
+# Portal user store and session key, if /app/config is ever bind-mounted here instead of the volume
+portal/config/
+.pytest_cache/
+# The GeoIP database of the request log, downloaded by scripts/geoip-update.sh (never committed)
+geoip/
+# GS1's GCP length table (GCPPrefixFormatList, restricted): uploaded in the portal, never committed (ADR 0015)
+*[Gg][Cc][Pp][Pp]refix[Ff]ormat[Ll]ist*.xml

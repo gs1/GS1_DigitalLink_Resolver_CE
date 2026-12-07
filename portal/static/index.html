@@ -1,0 +1,1878 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GS1 Digital Link Resolver Suite CE</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;600&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="appearance.css">
+</head>
+<body class="has-sidebar">
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" data-i18n-attr="title:header.home">
+        <img src="logo.svg" alt="" width="44" height="44">
+        <span class="product">GS1 Digital Link Resolver Suite CE</span>
+      </a>
+      <div class="header-tools">
+        <label class="locale-picker">
+          <span class="visually-hidden" data-i18n="header.language"></span>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm6.9 6h-3a15.7 15.7 0 0 0-1.4-3.6A8 8 0 0 1 18.9 8ZM12 4c.8 1.2 1.5 2.5 1.9 4h-3.8c.4-1.5 1.1-2.8 1.9-4ZM4.3 14a8.2 8.2 0 0 1 0-4h3.4a16.5 16.5 0 0 0 0 4H4.3Zm.8 2h3c.3 1.3.8 2.5 1.4 3.6A8 8 0 0 1 5.1 16ZM8.1 8h-3a8 8 0 0 1 4.4-3.6C8.9 5.5 8.4 6.7 8.1 8ZM12 20c-.8-1.2-1.5-2.5-1.9-4h3.8c-.4 1.5-1.1 2.8-1.9 4Zm2.3-6H9.7a14.7 14.7 0 0 1 0-4h4.6a14.7 14.7 0 0 1 0 4Zm.3 5.6c.6-1.1 1.1-2.3 1.4-3.6h3a8 8 0 0 1-4.4 3.6Zm1.7-5.6a16.5 16.5 0 0 0 0-4h3.4a8.2 8.2 0 0 1 0 4h-3.4Z"/></svg>
+          <select id="locale"></select>
+        </label>
+        <div class="user-menu" id="user-menu">
+          <button type="button" class="user-button" id="user-button" aria-haspopup="menu" aria-expanded="false"
+                  aria-controls="user-menu-panel" data-i18n-attr="aria-label:menu.account;title:menu.account">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.2 0-8 2.2-8 5.2V21h16v-1.8c0-3-3.8-5.2-8-5.2Z"/></svg>
+          </button>
+          <div class="menu" id="user-menu-panel">
+            <div class="menu-panel" role="menu">
+              <div class="menu-user"><small data-i18n="menu.signedInAs"></small><strong id="user-name"></strong>
+                <small class="menu-tenant" id="user-tenant" hidden></small></div>
+              <a class="menu-item nav-item" role="menuitem" href="/" id="menu-home">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3L12 3Z"/></svg>
+                <span data-i18n="menu.home"></span>
+              </a>
+              <a class="menu-item nav-item" role="menuitem" href="#overview" id="menu-overview">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 3h8v8H3V3Zm2 2v4h4V5H5Zm8-2h8v5h-8V3Zm2 2v1h4V5h-4ZM3 13h8v8H3v-8Zm2 2v4h4v-4H5Zm8-5h8v11h-8V10Zm2 2v7h4v-7h-4Z"/></svg>
+                <span data-i18n="menu.overview"></span>
+              </a>
+              <a class="menu-item nav-item" role="menuitem" href="#editor" id="menu-editor">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25Zm17.7-10.2a1 1 0 0 0 0-1.42l-2.33-2.33a1 1 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.83-1.83Z"/></svg>
+                <span data-i18n="menu.editor"></span>
+              </a>
+              <a class="menu-item nav-item" role="menuitem" href="#records" id="menu-records">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M4 5h2v2H4V5Zm4 0h12v2H8V5Zm-4 6h2v2H4v-2Zm4 0h12v2H8v-2Zm-4 6h2v2H4v-2Zm4 0h12v2H8v-2Z"/></svg>
+                <span data-i18n="menu.records"></span>
+              </a>
+              <a class="menu-item nav-item needs-approvals" role="menuitem" href="#approvals" id="menu-approvals">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M9 2h6v2h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h3V2Zm2 2v2h2V4h-2ZM6 6v14h12V6h-2v2H8V6H6Zm4.6 10.9-3.2-3.2 1.4-1.4 1.8 1.8 4.6-4.6 1.4 1.4-6 6Z"/></svg>
+                <span data-i18n="menu.approvals"></span>
+              </a>
+              <a class="menu-item nav-item" role="menuitem" href="#requests" id="menu-requests">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 20h18v2H3v-2Zm1-8h3v6H4v-6Zm5-5h3v11H9V7Zm5 3h3v8h-3v-8Zm5-7h3v15h-3V3Z"/></svg>
+                <span data-i18n="menu.requests"></span>
+              </a>
+              <a class="menu-item nav-item needs-admin" role="menuitem" href="#users" id="menu-users">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-3.3 0-7 1.7-7 4.5V20h14v-2.5C16 14.7 12.3 13 9 13Zm7.5-2a3.5 3.5 0 1 0-1-6.9 5.9 5.9 0 0 1 0 6.8c.3.1.6.1 1 .1Zm1.4 2.2A5.6 5.6 0 0 1 20 17.5V20h2v-2.5c0-2-1.8-3.5-4.1-4.3Z"/></svg>
+                <span data-i18n="menu.users"></span>
+              </a>
+              <a class="menu-item nav-item needs-server-admin" role="menuitem" href="#tenants" id="menu-tenants">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 21V5l7-3v5l11 3v11H3Zm2-2h3v-3H5v3Zm0-5h3v-3H5v3Zm0-5h3V6.5L5 7.8V9Zm5 10h3v-3h-3v3Zm0-5h3v-3h-3v3Zm5 5h4v-3h-4v3Zm0-5h4v-3h-4v3Z"/></svg>
+                <span data-i18n="menu.tenants"></span>
+              </a>
+              <a class="menu-item nav-item needs-admin" role="menuitem" href="#domains" id="menu-domains">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm6.9 6h-2.95a15.7 15.7 0 0 0-1.38-3.56A8 8 0 0 1 18.9 8ZM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96ZM4.26 14a8.2 8.2 0 0 1 0-4h3.38a16.5 16.5 0 0 0 0 4H4.26Zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A8 8 0 0 1 5.08 16Zm2.95-8H5.08a8 8 0 0 1 4.33-3.56A15.7 15.7 0 0 0 8.03 8ZM12 19.96A14.1 14.1 0 0 1 10.09 16h3.82A14.1 14.1 0 0 1 12 19.96ZM14.34 14H9.66a14.7 14.7 0 0 1 0-4h4.68a14.7 14.7 0 0 1 0 4Zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8 8 0 0 1-4.33 3.56ZM16.36 14a16.5 16.5 0 0 0 0-4h3.38a8.2 8.2 0 0 1 0 4h-3.38Z"/></svg>
+                <span data-i18n="menu.domains"></span>
+              </a>
+              <a class="menu-item nav-item needs-server-admin" role="menuitem" href="#forwarding" id="menu-forwarding">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M14 4h6v6h-2V7.4l-5.3 5.3-1.4-1.4L16.6 6H14V4ZM4 11h5.6l2 2-2 2H4v-2h4.8l-.2-.2H4v-1.6Zm9.3 2.7 1.4-1.4 3.3 3.3V13h2v6h-6v-2h2.6l-3.3-3.3Z"/></svg>
+                <span data-i18n="menu.forwarding"></span>
+              </a>
+              <a class="menu-item nav-item needs-admin" role="menuitem" href="#branding" id="menu-branding">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm1 2v4h14V5H5Zm0 6v8h14v-8H5Zm2 2h10v2H7v-2Zm0-6h4v1H7V7Z"/></svg>
+                <span data-i18n="menu.branding"></span>
+              </a>
+              <a class="menu-item nav-item needs-server-admin" role="menuitem" href="#appearance" id="menu-appearance">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18c.8 0 1.5-.7 1.5-1.5 0-.4-.2-.7-.4-1-.2-.3-.4-.6-.4-1 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.4-4-8-9-8Zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z"/></svg>
+                <span data-i18n="menu.appearance"></span>
+              </a>
+              <a class="menu-item nav-item needs-admin" role="menuitem" href="#sso" id="menu-sso">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M10 17v-3H3v-4h7V7l5 5-5 5Zm2 4v-2h7V5h-7V3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7Z"/></svg>
+                <span data-i18n="menu.sso"></span>
+              </a>
+              <a class="menu-item nav-item needs-admin" role="menuitem" href="#apikeys" id="menu-apikeys">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M7 14a3 3 0 1 1 0-6 3 3 0 0 1 0 6Zm5.65-4A6 6 0 1 0 12.65 14H17v3h3v-3h2v-4h-9.35Z"/></svg>
+                <span data-i18n="menu.apikeys"></span>
+              </a>
+              <a class="menu-item nav-item needs-admin" role="menuitem" href="#audit" id="menu-audit">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M13 3a9 9 0 0 0-9 9H1l4 4 4-4H6a7 7 0 1 1 2.1 5l-1.4 1.4A9 9 0 1 0 13 3Zm-1 5v5l4.3 2.5.7-1.2-3.5-2.1V8H12Z"/></svg>
+                <span data-i18n="menu.audit"></span>
+              </a>
+              <a class="menu-item nav-item needs-admin" role="menuitem" href="#organisation" id="menu-organisation">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 7V3H2v18h20V7H12ZM6 19H4v-2h2v2Zm0-4H4v-2h2v2Zm0-4H4V9h2v2Zm0-4H4V5h2v2Zm4 12H8v-2h2v2Zm0-4H8v-2h2v2Zm0-4H8V9h2v2Zm0-4H8V5h2v2Zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10Zm-2-8h-2v2h2v-2Zm0 4h-2v2h2v-2Z"/></svg>
+                <span data-i18n="menu.organisation"></span>
+              </a>
+              <a class="menu-item nav-item needs-server-admin" role="menuitem" href="#privacy" id="menu-privacy">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Zm-1 5h2v6h-2V7Zm0 8h2v2h-2v-2Z"/></svg>
+                <span data-i18n="menu.privacy"></span>
+              </a>
+              <a class="menu-item nav-item needs-admin" role="menuitem" href="#alerts" id="menu-alerts">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2Zm6-6v-5c0-3.1-1.6-5.6-4.5-6.3V4a1.5 1.5 0 0 0-3 0v.7C7.6 5.4 6 7.9 6 11v5l-2 2v1h16v-1l-2-2Z"/></svg>
+                <span data-i18n="menu.alerts"></span>
+              </a>
+              <a class="menu-item nav-item" role="menuitem" href="/portal/about" id="menu-about">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16Zm-1 3.5v2h2v-2h-2Zm0 3.5v6h2v-6h-2Z"/></svg>
+                <span data-i18n="menu.about"></span>
+              </a>
+              <button type="button" class="menu-item" role="menuitem" id="menu-options">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.5 7.5 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.5 7.5 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.9c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5L19.4 13ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" transform="translate(-1 0)"/></svg>
+                <span data-i18n="menu.options"></span>
+              </button>
+              <button type="button" class="menu-item logout" role="menuitem" id="menu-logout">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M10 3H4v18h6v-2H6V5h4V3Zm5.6 4.6L14.2 9l2 2H9v2h7.2l-2 2 1.4 1.4L20 12l-4.4-4.4Z"/></svg>
+                <span data-i18n="menu.logout"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Wide screens: the screens of the user menu as a left sidebar, folded to icons on request (ADR 0013) -->
+  <nav class="sidebar" id="sidebar" data-i18n-attr="aria-label:nav.label">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle" aria-controls="sidebar-list" aria-expanded="true">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M3 6h18v2H3V6Zm0 5h18v2H3v-2Zm0 5h18v2H3v-2Z"/></svg>
+    </button>
+    <ul id="sidebar-list"></ul>
+  </nav>
+
+  <!-- Read-only support access of a server administrator to an organisation (Documentation/adr/0002-tenants.md) -->
+  <div class="support-banner" id="support-banner" role="status" hidden>
+    <div class="support-inner">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Zm-1 14-4-4 1.4-1.4 2.6 2.6 5.6-5.6L18 9l-7 7Z"/></svg>
+      <span id="support-text"></span>
+      <button type="button" class="btn btn-ghost" id="support-leave" data-i18n="support.leave"></button>
+    </div>
+  </div>
+
+  <section class="hero">
+    <div class="hero-inner">
+      <h1 id="hero-title" data-i18n="intro.title"></h1>
+      <p id="hero-lede" data-i18n="intro.lede"></p>
+      <p class="hero-nav"><a id="hero-link" href="#records" data-i18n="records.link"></a></p>
+    </div>
+  </section>
+
+  <main class="layout" id="editor-view">
+    <form id="form" class="sheet" novalidate>
+      <!-- Step 1 -->
+      <section class="step" aria-labelledby="step1">
+        <span class="step-n" aria-hidden="true">1</span>
+        <h2 id="step1" data-i18n="step1.title"></h2>
+
+        <label for="key-type" data-i18n="key.typeLabel"></label>
+        <select id="key-type" class="key-type"><option value="01">GTIN (01)</option></select>
+
+        <label for="key-value" id="key-label" data-i18n="gtin.label"></label>
+        <input id="key-value" name="key-value" class="code" inputmode="numeric" autocomplete="off"
+               maxlength="18" data-i18n-attr="placeholder:gtin.placeholder" aria-describedby="key-msg">
+        <p class="field-msg" id="key-msg" aria-live="polite" data-i18n="gtin.hint"></p>
+        <p class="field-msg gcp-hint" id="gcp-hint" aria-live="polite" hidden></p>
+
+        <!-- Key qualifiers (URI Syntax 1.7, sections 4.4, 4.6, 4.9): one field per qualifier the chosen key
+             accepts, in path order; built by app.js from the configuration. -->
+        <fieldset class="qualifiers" id="qualifiers-fieldset" hidden>
+          <legend data-i18n="qual.legend"></legend>
+          <p class="hint" data-i18n="qual.hint"></p>
+          <div id="qualifiers"></div>
+          <p class="field-msg" id="qual-msg" aria-live="polite"></p>
+        </fieldset>
+        <!-- What the record applies to, in plain words (GS1-Conformant Resolver 1.2.1, section 2.5.9) -->
+        <div class="scope-card" id="scope" aria-live="polite" hidden>
+          <p class="scope-title"><span data-i18n="scope.title"></span> <strong id="scope-what"></strong></p>
+          <ul id="scope-notes"></ul>
+        </div>
+        <!-- A batch or serial value close to another of the key's (ADR 0022, section 2.5) -->
+        <div class="safety-warn" id="dup-warnings" role="status" aria-live="polite" hidden></div>
+
+        <button type="button" id="open" class="btn btn-secondary" disabled data-i18n="open.button"></button>
+        <p class="field-msg" id="open-msg" aria-live="polite"></p>
+        <!-- Other records of the same key (batches, serials, variants…): search, filter, open -->
+        <div class="others" id="others" role="region" data-i18n-attr="aria-label:others.aria" hidden>
+          <div class="others-head"><strong id="others-title"></strong><span data-i18n="others.help"></span></div>
+          <div class="others-tools">
+            <input type="search" id="others-search" autocomplete="off" data-i18n-attr="placeholder:others.search;aria-label:others.search">
+            <select id="others-filter" data-i18n-attr="aria-label:others.filter"></select>
+          </div>
+          <div class="others-scroll" id="others-scroll" tabindex="0" data-i18n-attr="aria-label:others.aria">
+            <table class="others-table">
+              <thead><tr>
+                <th data-i18n="others.col.applies"></th>
+                <th class="col-desc" data-i18n="others.col.description"></th>
+                <th class="col-links" data-i18n="others.col.links"></th>
+                <th class="col-when" data-i18n="others.col.changed"></th>
+                <th><span class="visually-hidden" data-i18n="others.col.action"></span></th>
+              </tr></thead>
+              <tbody id="others-body"></tbody>
+            </table>
+          </div>
+          <p class="others-foot" id="others-foot" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <!-- a change of the record's safety-critical links waiting for a second person (ADR 0073, section 4.8) -->
+      <div class="status is-warn approval-notice" id="approval-notice" role="status" hidden>
+        <span id="approval-notice-text"></span><a href="#approvals" data-i18n="approval.seeApprovals"></a>
+      </div>
+
+      <fieldset id="editor" class="edit" disabled>
+        <!-- Step 2 -->
+        <section class="step" aria-labelledby="step2">
+          <span class="step-n" aria-hidden="true">2</span>
+          <h2 id="step2" data-i18n="step2.title"></h2>
+          <label for="description" data-i18n="description.label"></label>
+          <input id="description" name="description" maxlength="200" data-i18n-attr="placeholder:description.placeholder">
+        </section>
+
+        <!-- Step 3 -->
+        <section class="step" aria-labelledby="step3">
+          <span class="step-n" aria-hidden="true">3</span>
+          <h2 id="step3" data-i18n="step3.title"></h2>
+          <p class="hint" data-i18n="links.hint"></p>
+          <!-- The item's page as the default target (Documentation/adr/0011-item-page.md) -->
+          <label class="choice landing-choice"><input type="checkbox" id="landing-page">
+            <span><strong data-i18n="landing.option"></strong> <span class="hint" data-i18n="landing.optionHint"></span></span></label>
+          <p class="field-msg landing-others" id="landing-others" aria-live="polite" hidden></p>
+
+          <ol id="links" class="links"></ol>
+          <div class="links-actions">
+            <button type="button" id="add" class="btn btn-ghost needs-editor" data-i18n="links.add"></button>
+            <button type="button" id="copy-from" class="btn btn-ghost needs-editor" aria-haspopup="dialog"
+                    aria-controls="copy-pop" aria-expanded="false" data-i18n="copy.button"></button>
+            <button type="button" id="check-links" class="btn btn-ghost needs-editor" data-i18n="links.check"></button>
+          </div>
+          <!-- Safety-critical links a request for this record would receive from another level (ADR 0022, section 2.5) -->
+          <div class="safety-warn" id="safety-warnings" role="status" aria-live="polite" hidden></div>
+          <!-- Copy the targets of another record into the form (nothing is saved until "Save links") -->
+          <div class="copy-pop" id="copy-pop" role="dialog" aria-labelledby="copy-title" hidden>
+            <h3 id="copy-title" data-i18n="copy.title"></h3>
+            <input type="search" id="copy-search" autocomplete="off" data-i18n-attr="placeholder:copy.search;aria-label:copy.search">
+            <ul class="copy-list" id="copy-list" role="listbox" data-i18n-attr="aria-label:copy.title"></ul>
+            <p class="field-msg" id="copy-msg" aria-live="polite" data-i18n="copy.note"></p>
+            <div class="copy-actions">
+              <button type="button" class="btn btn-ghost" id="copy-cancel" data-i18n="options.cancel"></button>
+              <button type="button" class="btn btn-secondary" id="copy-append" disabled data-i18n="copy.append"></button>
+              <button type="button" class="btn btn-primary" id="copy-replace" disabled data-i18n="copy.replace"></button>
+            </div>
+          </div>
+          <p class="field-msg" id="default-msg" aria-live="polite"></p>
+          <p class="field-msg" id="links-check-msg" aria-live="polite"></p>
+        </section>
+
+        <div class="actions">
+          <button type="submit" id="save" class="btn btn-primary needs-editor" data-i18n="save.button"></button>
+          <button type="button" id="delete" class="btn btn-danger needs-editor" hidden data-i18n="delete.button"></button>
+          <button type="button" id="history-toggle" class="btn btn-ghost" hidden aria-expanded="false"
+                  aria-controls="history-panel" data-i18n="history.button"></button>
+        </div>
+        <p class="field-msg read-only-note" id="read-only-note" hidden data-i18n="access.readOnly"></p>
+
+        <!-- Versions of this record (journal), newest first; an editor can bring one back into the form -->
+        <section class="history-panel" id="history-panel" hidden aria-labelledby="history-title">
+          <h3 id="history-title" data-i18n="history.title"></h3>
+          <p class="field-msg" id="history-msg" aria-live="polite"></p>
+          <ol class="history-list" id="history-list"></ol>
+        </section>
+      </fieldset>
+
+      <div id="status" class="status" role="status" aria-live="polite" hidden></div>
+      <p id="status-actions" class="status-actions" hidden>
+        <button type="button" id="reopen" class="btn btn-secondary" data-i18n="record.reopen"></button>
+        <a id="status-approvals" class="btn btn-secondary" href="#approvals" data-i18n="approval.seeApprovals" hidden></a>
+      </p>
+    </form>
+
+    <aside class="label-panel" data-i18n-attr="aria-label:preview.aria">
+      <div class="label">
+        <!-- Two groups side by side (one column on phones): the code and its buttons, then its options -->
+        <div class="label-visual">
+          <div class="qr" id="qr"><span data-i18n="preview.qrPlaceholder"></span></div>
+          <p class="qr-info" id="qr-info" aria-live="polite"></p>
+          <p class="state" id="state" data-i18n="state.draft"></p>
+          <div class="label-actions">
+            <a id="test" class="btn btn-secondary" target="_blank" rel="noopener" aria-disabled="true" data-i18n="preview.test"></a>
+            <button type="button" id="copy" class="btn btn-ghost" disabled data-i18n="preview.copy"></button>
+            <div class="dl-pair">
+              <a id="download-png" class="btn btn-ghost" aria-disabled="true" data-i18n="preview.png"></a>
+              <a id="download-svg" class="btn btn-ghost" aria-disabled="true" data-i18n="preview.svg"></a>
+            </div>
+            <div class="dl-pair">
+              <a id="download-pdf" class="btn btn-ghost" aria-disabled="true" data-i18n="preview.pdf"></a>
+              <a id="download-zip" class="btn btn-ghost" aria-disabled="true" data-i18n="preview.zip"></a>
+            </div>
+          </div>
+        </div>
+        <div class="label-controls">
+          <fieldset class="label-options">
+            <legend data-i18n="label.options"></legend>
+            <div class="opt-grid">
+              <!-- The 2D symbol and the scanning environment (Documentation/adr/0010-label-studio.md, section 7) -->
+              <label class="opt-field"><span data-i18n="label.symbol"></span>
+                <select id="opt-symbol">
+                  <option value="qr" data-i18n="label.symbol.qr"></option>
+                  <option value="dm" data-i18n="label.symbol.dm"></option>
+                  <option value="gs1dm" data-i18n="label.symbol.gs1dm"></option>
+                </select>
+              </label>
+              <label class="opt-field"><span data-i18n="label.env"></span>
+                <select id="opt-env" aria-describedby="opt-env-hint">
+                  <option value="retail" data-i18n="label.env.retail"></option>
+                  <option value="retail-gd" data-i18n="label.env.retail-gd"></option>
+                  <option value="distribution" data-i18n="label.env.distribution"></option>
+                  <option value="pharmacy" data-i18n="label.env.pharmacy"></option>
+                  <option value="pharmacy-gd" data-i18n="label.env.pharmacy-gd"></option>
+                  <option value="healthcare" data-i18n="label.env.healthcare"></option>
+                  <option value="other" data-i18n="label.env.other"></option>
+                  <option value="logistics" data-i18n="label.env.logistics"></option>
+                  <option value="assets" data-i18n="label.env.assets"></option>
+                  <option value="gsrn" data-i18n="label.env.gsrn"></option>
+                  <option value="dpm" data-i18n="label.env.dpm"></option>
+                </select>
+                <small class="field-hint" id="opt-env-hint" data-i18n="label.envHint"></small>
+              </label>
+              <label class="opt-field"><span data-i18n="label.hri"></span>
+                <select id="opt-hri">
+                  <option value="full" data-i18n="label.hri.full"></option>
+                  <option value="key" data-i18n="label.hri.key"></option>
+                  <option value="none" data-i18n="label.hri.none"></option>
+                </select>
+              </label>
+              <label class="opt-field" id="opt-version-field"><span data-i18n="label.version"></span>
+                <select id="opt-version">
+                  <option value="auto" data-i18n="label.version.auto"></option>
+              <option value="1">1 (21 × 21)</option>
+              <option value="2">2 (25 × 25)</option>
+              <option value="3">3 (29 × 29)</option>
+              <option value="4">4 (33 × 33)</option>
+              <option value="5">5 (37 × 37)</option>
+              <option value="6">6 (41 × 41)</option>
+              <option value="7">7 (45 × 45)</option>
+              <option value="8">8 (49 × 49)</option>
+              <option value="9">9 (53 × 53)</option>
+              <option value="10">10 (57 × 57)</option>
+              <option value="11">11 (61 × 61)</option>
+              <option value="12">12 (65 × 65)</option>
+              <option value="13">13 (69 × 69)</option>
+              <option value="14">14 (73 × 73)</option>
+              <option value="15">15 (77 × 77)</option>
+              <option value="16">16 (81 × 81)</option>
+              <option value="17">17 (85 × 85)</option>
+              <option value="18">18 (89 × 89)</option>
+              <option value="19">19 (93 × 93)</option>
+              <option value="20">20 (97 × 97)</option>
+              <option value="21">21 (101 × 101)</option>
+              <option value="22">22 (105 × 105)</option>
+              <option value="23">23 (109 × 109)</option>
+              <option value="24">24 (113 × 113)</option>
+              <option value="25">25 (117 × 117)</option>
+              <option value="26">26 (121 × 121)</option>
+              <option value="27">27 (125 × 125)</option>
+              <option value="28">28 (129 × 129)</option>
+              <option value="29">29 (133 × 133)</option>
+              <option value="30">30 (137 × 137)</option>
+              <option value="31">31 (141 × 141)</option>
+              <option value="32">32 (145 × 145)</option>
+              <option value="33">33 (149 × 149)</option>
+              <option value="34">34 (153 × 153)</option>
+              <option value="35">35 (157 × 157)</option>
+              <option value="36">36 (161 × 161)</option>
+              <option value="37">37 (165 × 165)</option>
+              <option value="38">38 (169 × 169)</option>
+              <option value="39">39 (173 × 173)</option>
+              <option value="40">40 (177 × 177)</option>
+                </select>
+              </label>
+              <label class="opt-field" id="opt-ecl-field"><span data-i18n="label.ecl"></span>
+                <select id="opt-ecl">
+                  <option value="l" data-i18n="label.ecl.l"></option>
+                  <option value="m" data-i18n="label.ecl.m"></option>
+                  <option value="q" data-i18n="label.ecl.q"></option>
+                  <option value="h" data-i18n="label.ecl.h"></option>
+                </select>
+              </label>
+              <!-- Size and a linear barcode beside the QR code (Documentation/adr/0010-label-studio.md) -->
+              <label class="opt-field"><span data-i18n="label.size"></span>
+                <select id="opt-size">
+                  <option value="80"></option><option value="90"></option><option value="100"></option>
+                  <option value="120"></option><option value="150"></option><option value="200"></option>
+                </select>
+              </label>
+              <label class="opt-field" id="opt-linear-field" hidden><span data-i18n="label.linear"></span>
+                <select id="opt-linear">
+                  <option value="none" data-i18n="label.linear.none"></option>
+                  <option value="auto" data-i18n="label.linear.auto"></option>
+                  <option value="upce" data-i18n="label.linear.upce"></option>
+                </select>
+              </label>
+              <!-- The linear barcode's own size (ADR 0010, section 7.7): by default as the 2D symbol's -->
+              <label class="opt-field" id="opt-linear-size-field" hidden><span data-i18n="label.linearSize"></span>
+                <select id="opt-linear-size">
+                  <option value=""></option><option value="80"></option><option value="90"></option>
+                  <option value="100"></option><option value="120"></option><option value="150"></option>
+                  <option value="200"></option>
+                </select>
+              </label>
+              <label class="opt-field"><span data-i18n="label.hriText"></span>
+                <select id="opt-hritext">
+                  <option value="outline" data-i18n="label.hriText.outline"></option>
+                  <option value="text" data-i18n="label.hriText.text"></option>
+                </select>
+              </label>
+              <!-- The domain in the QR code (Documentation/adr/0009-tenant-domains.md): shown when the scope has one -->
+              <label class="opt-field opt-domain" id="opt-domain-field" hidden><span data-i18n="label.domain"></span>
+                <select id="opt-domain"></select>
+              </label>
+            </div>
+            <label class="choice" id="opt-attrs-choice" hidden><input type="checkbox" id="opt-attrs" aria-controls="attrs"> <span data-i18n="label.attrs"></span></label>
+          </fieldset>
+          <!-- GS1 Digital Link data attributes: only in the QR code drawn now, never stored -->
+          <div class="attrs" id="attrs" hidden>
+            <p class="attrs-note" data-i18n="attrs.note"></p>
+            <div id="attr-rows"></div>
+            <button type="button" class="btn btn-ghost" id="attr-add" data-i18n="attrs.add"></button>
+            <p class="field-msg" id="attr-msg" role="status" aria-live="polite"></p>
+          </div>
+          <!-- RFID and NFC (the backlog's EPC/NFC label option): the SGTIN of a GTIN with a serial number -->
+          <details class="epc" id="epc" hidden>
+            <summary data-i18n="epc.title"></summary>
+            <p class="hint" data-i18n="epc.intro"></p>
+            <div class="opt-grid">
+              <label class="opt-field"><span data-i18n="epc.prefixLengthLabel"></span><select id="epc-prefix"></select></label>
+              <label class="opt-field"><span data-i18n="epc.filter"></span><select id="epc-filter"></select></label>
+            </div>
+            <dl class="epc-out" id="epc-out"></dl>
+            <p class="field-msg" id="epc-msg" aria-live="polite"></p>
+          </details>
+          <a class="dl code" id="dl" target="_blank" rel="noopener" data-i18n-attr="aria-label:preview.dlAria"></a>
+          <dl class="legend">
+            <div><dt><span class="sw sw-host"></span><span data-i18n="legend.host"></span></dt><dd data-i18n="legend.hostHelp"></dd></div>
+            <div><dt><span class="sw sw-key"></span><span id="legend-key" data-i18n="legend.key" data-i18n-params='{"ai":"01","name":"GTIN"}'></span></dt><dd data-i18n="legend.keyHelp"></dd></div>
+            <div id="legend-lot" hidden><dt><span class="sw sw-qual"></span><span data-i18n="legend.qual"></span></dt><dd data-i18n="legend.qualHelp"></dd></div>
+            <div id="legend-info" hidden><dt><span class="sw sw-info"></span><span data-i18n="legend.info"></span></dt><dd data-i18n="legend.infoHelp"></dd></div>
+            <div id="legend-attr" hidden><dt><span class="sw sw-attr"></span><span data-i18n="legend.attr"></span></dt><dd data-i18n="legend.attrHelp"></dd></div>
+          </dl>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Record list: every product and batch on the resolver, searchable; opens a record in the editor -->
+  <main class="records-main" id="records-view" hidden>
+    <section class="sheet">
+      <div class="records-toolbar">
+        <div class="records-search">
+          <label for="records-search" class="visually-hidden" data-i18n="records.search"></label>
+          <input id="records-search" type="search" autocomplete="off" data-i18n-attr="placeholder:records.searchPlaceholder">
+        </div>
+        <a href="#" class="btn btn-primary" id="records-new" data-i18n="records.new"></a>
+      </div>
+      <!-- Filters: primary key type, key qualifier and author of the last change -->
+      <div class="records-filters" role="group" data-i18n-attr="aria-label:records.filters">
+        <div class="records-filter">
+          <label for="records-key" data-i18n="records.keyType"></label>
+          <select id="records-key"></select>
+        </div>
+        <div class="records-filter">
+          <label for="records-qualifier" data-i18n="records.qualifier"></label>
+          <select id="records-qualifier"></select>
+        </div>
+        <div class="records-filter">
+          <label for="records-user" data-i18n="records.changedBy"></label>
+          <select id="records-user"></select>
+        </div>
+        <!-- GS1-Conformant Resolver 1.2.1, section 2.5.9: records that need attention -->
+        <div class="records-filter">
+          <label for="records-state" data-i18n="records.state"></label>
+          <select id="records-state"></select>
+        </div>
+        <button type="button" class="btn btn-ghost" id="records-clear" data-i18n="records.clearFilters" hidden></button>
+      </div>
+      <p class="records-code" id="records-code" aria-live="polite" hidden></p>
+      <div class="records-sheet">
+        <button type="button" class="btn btn-ghost needs-export" id="records-export-xlsx" data-i18n="records.exportXlsx"></button>
+        <button type="button" class="btn btn-ghost needs-export" id="records-export-csv" data-i18n="records.exportCsv"></button>
+        <button type="button" class="btn btn-secondary needs-editor" id="records-import" data-i18n="records.import"></button>
+        <button type="button" class="btn btn-ghost needs-editor" id="records-check" data-i18n="records.check"></button>
+      </div>
+      <div class="records-alert" id="records-alert" hidden>
+        <span id="records-alert-text"></span>
+        <button type="button" class="link-button" id="records-alert-show" data-i18n="records.alert.show"></button>
+      </div>
+      <!-- Serial numbers registered with their batch or variant (GS1-Conformant Resolver 2.5.9, rule 2): fixed here -->
+      <div class="records-alert" id="records-rules-alert" hidden>
+        <span id="records-rules-text"></span>
+        <button type="button" class="link-button" id="records-rules-show" data-i18n="records.alert.show"></button>
+        <button type="button" class="link-button needs-editor" id="records-rules-fix" data-i18n="records.rules.fixAll"></button>
+      </div>
+      <p class="field-msg" id="records-count" aria-live="polite"></p>
+      <div class="records-check">
+        <p class="field-msg" id="records-check-msg" aria-live="polite"></p>
+        <button type="button" class="link-button" id="records-check-stop" data-i18n="job.stop" hidden></button>
+        <label class="choice" id="records-problems-wrap" hidden>
+          <input type="checkbox" id="records-problems"> <span data-i18n="records.problemsOnly"></span>
+        </label>
+      </div>
+      <div class="table-wrap">
+        <table class="records-table">
+          <thead>
+            <tr>
+              <th scope="col" data-i18n="records.col.product"></th>
+              <th scope="col" data-i18n="records.col.key"></th>
+              <th scope="col" data-i18n="records.col.scope"></th>
+              <th scope="col" class="num" data-i18n="records.col.links"></th>
+              <th scope="col" data-i18n="records.col.changed"></th>
+            </tr>
+          </thead>
+          <tbody id="records-body"></tbody>
+        </table>
+      </div>
+      <p class="records-empty" id="records-empty" hidden></p>
+    </section>
+  </main>
+
+
+  <!-- Saving a qualified record of a key without a record of its own (GS1-Conformant Resolver 1.2.1,
+       section 2.5.9: a default link at the entry level or higher) -->
+  <dialog id="keyrecord-dialog" class="keyrecord-dialog" aria-labelledby="keyrecord-title">
+    <div class="dialog-head">
+      <h2 id="keyrecord-title"></h2>
+      <button type="button" class="dialog-close" id="keyrecord-close" data-i18n-attr="aria-label:options.close">×</button>
+    </div>
+    <div class="dialog-body">
+      <p class="keyrecord-intro" id="keyrecord-intro"></p>
+      <label class="choice-card"><span class="head"><input type="radio" name="keyrecord" value="copy" checked>
+        <span><span id="keyrecord-copy"></span> <span class="badge badge-recommended" data-i18n="keyRecord.recommended"></span></span></span>
+        <span class="sub"><span data-i18n="keyRecord.copyHint"></span><ul id="keyrecord-links"></ul></span></label>
+      <label class="choice-card"><span class="head"><input type="radio" name="keyrecord" value="target">
+        <span id="keyrecord-target"></span></span>
+        <span class="sub"><span data-i18n="keyRecord.targetHint"></span>
+          <span class="keyrecord-url"><span data-i18n="link.url"></span>
+            <input type="url" id="keyrecord-url" autocomplete="off" placeholder="https://"></span>
+          <span class="keyrecord-type" id="keyrecord-type"></span></span></label>
+      <label class="choice-card"><span class="head"><input type="radio" name="keyrecord" value="none">
+        <span id="keyrecord-none"></span></span>
+        <span class="sub" id="keyrecord-noneHint"></span></label>
+      <label for="keyrecord-description" id="keyrecord-description-label"></label>
+      <input id="keyrecord-description" maxlength="200">
+      <p class="field-msg is-error" id="keyrecord-msg" aria-live="polite"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="keyrecord-cancel" data-i18n="options.cancel"></button>
+        <button type="button" class="btn btn-primary" id="keyrecord-save" data-i18n="save.button"></button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="session-dialog" class="session-dialog" aria-labelledby="session-title" aria-describedby="session-text">
+    <div class="dialog-head">
+      <h2 id="session-title" data-i18n="session.title"></h2>
+    </div>
+    <div class="dialog-body">
+      <p id="session-text" role="timer" aria-live="off"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="session-signout" data-i18n="session.signOut"></button>
+        <button type="button" class="btn btn-ghost" id="session-close" data-i18n="options.close" hidden></button>
+        <button type="button" class="btn btn-primary" id="session-continue" data-i18n="session.continue"></button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- The portal's own confirmations, in place of the browser's (Documentation/adr/0013-administration-and-navigation.md) -->
+  <dialog id="ask-dialog" class="session-dialog ask-dialog" aria-labelledby="ask-title" aria-describedby="ask-text">
+    <div class="dialog-head">
+      <h2 id="ask-title" data-i18n="dialog.confirmTitle"></h2>
+    </div>
+    <div class="dialog-body">
+      <p id="ask-text"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="ask-cancel" data-i18n="options.cancel"></button>
+        <button type="button" class="btn btn-primary" id="ask-ok" data-i18n="dialog.ok"></button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- The addresses an API key may be used from (ADR 0076, section 3) -->
+  <dialog id="apikey-addresses-dialog" class="session-dialog ask-dialog" aria-labelledby="apikey-addresses-title">
+    <div class="dialog-head">
+      <h2 id="apikey-addresses-title"></h2>
+    </div>
+    <div class="dialog-body">
+      <p data-i18n="apikeys.addressesIntro"></p>
+      <label for="apikey-addresses-input" data-i18n="apikeys.addressesLabel"></label>
+      <textarea id="apikey-addresses-input" rows="4" spellcheck="false"></textarea>
+      <p class="field-msg" data-i18n="apikeys.addressesHint" data-i18n-params='{"max":20}'></p>
+      <p class="field-msg error" id="apikey-addresses-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="apikey-addresses-cancel" data-i18n="options.cancel"></button>
+        <button type="button" class="btn btn-primary" id="apikey-addresses-save" data-i18n="apikeys.addressesSave"></button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- The reason for a change of safety-critical links, asked when the organisation requires one (ADR 0075, section 2.5) -->
+  <dialog id="reason-dialog" class="session-dialog ask-dialog" aria-labelledby="reason-title" aria-describedby="reason-text">
+    <div class="dialog-head">
+      <h2 id="reason-title" data-i18n="reason.dialogTitle"></h2>
+    </div>
+    <div class="dialog-body">
+      <p id="reason-text"></p>
+      <ul id="reason-changes" class="reason-changes"></ul>
+      <div id="reason-box">
+        <p class="field-msg" data-i18n="reason.dialogNote"></p>
+        <label for="reason-input" data-i18n="reason.label"></label>
+        <textarea id="reason-input" rows="3" maxlength="500"></textarea>
+      </div>
+      <!-- An electronic signature, when the organisation requires one (ADR 0075, section 3) -->
+      <div id="sign-box" class="sign-box" hidden>
+        <p class="field-msg" id="sign-note"></p>
+        <p class="field-msg error" id="sign-error" role="alert" hidden></p>
+        <label for="sign-password" data-i18n="signature.password"></label>
+        <input id="sign-password" type="password" autocomplete="current-password">
+        <div id="sign-code-box" hidden>
+          <label for="sign-code" data-i18n="signature.code"></label>
+          <input id="sign-code" class="sign-code" inputmode="numeric" autocomplete="one-time-code" maxlength="9">
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="reason-cancel" data-i18n="options.cancel"></button>
+        <button type="button" class="btn btn-primary" id="reason-ok" disabled></button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Rejecting a change waiting for approval, with an optional reason told to its author (ADR 0073, section 4.6) -->
+  <dialog id="reject-dialog" class="session-dialog ask-dialog" aria-labelledby="reject-title">
+    <div class="dialog-head">
+      <h2 id="reject-title" data-i18n="approvals.rejectTitle"></h2>
+    </div>
+    <div class="dialog-body">
+      <p id="reject-text"></p>
+      <label for="reject-reason" data-i18n="approvals.reason"></label>
+      <textarea id="reject-reason" rows="3" maxlength="500"></textarea>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="reject-cancel" data-i18n="options.cancel"></button>
+        <button type="button" class="btn btn-danger" id="reject-ok" data-i18n="approvals.reject"></button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Setting up the second factor, its recovery codes, and the password asked to turn it off or make new codes
+       (Documentation/adr/0072-second-factor.md) -->
+  <dialog id="tf-dialog" class="tf-dialog" aria-labelledby="tf-dialog-title">
+    <div class="dialog-head">
+      <h2 id="tf-dialog-title"></h2>
+      <button type="button" class="dialog-close" id="tf-close" data-i18n-attr="aria-label:options.close">×</button>
+    </div>
+    <form class="dialog-body" id="tf-setup" novalidate hidden>
+      <div class="status is-error" id="tf-setup-required" hidden data-i18n="tf.requiredSetup"></div>
+      <div class="tf-setup-grid">
+        <img id="tf-qr" alt="" width="200" height="200">
+        <div>
+          <ol class="tf-steps">
+            <li data-i18n="tf.step1"></li>
+            <li><span data-i18n="tf.step2"></span><br><code class="tf-secret" id="tf-secret"></code></li>
+            <li data-i18n="tf.step3"></li>
+          </ol>
+          <label for="tf-setup-code" data-i18n="tf.appCode"></label>
+          <input id="tf-setup-code" class="otp-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+        </div>
+      </div>
+      <p class="field-msg" data-i18n="tf.setupNote"></p>
+      <div id="tf-setup-status" class="status" role="status" aria-live="polite" hidden></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="tf-setup-cancel" data-i18n="options.cancel"></button>
+        <button type="button" class="btn btn-ghost" id="tf-setup-logout" hidden data-i18n="menu.logout"></button>
+        <button type="submit" class="btn btn-primary" id="tf-setup-confirm" data-i18n="tf.confirmOn"></button>
+      </div>
+    </form>
+    <section class="dialog-body" id="tf-codes" hidden>
+      <h3 data-i18n="tf.codesTitle"></h3>
+      <p class="field-msg" data-i18n="tf.codesLede"></p>
+      <ul class="tf-codes" id="tf-codes-list"></ul>
+      <div id="tf-codes-status" class="status" role="status" aria-live="polite" hidden></div>
+      <div class="dialog-actions tf-codes-actions">
+        <span><button type="button" class="btn btn-secondary" id="tf-codes-copy" data-i18n="tf.copy"></button>
+          <button type="button" class="btn btn-secondary" id="tf-codes-download" data-i18n="tf.download"></button></span>
+        <button type="button" class="btn btn-primary" id="tf-codes-done" data-i18n="tf.saved"></button>
+      </div>
+    </section>
+    <form class="dialog-body" id="tf-confirm" novalidate hidden>
+      <p class="field-msg" id="tf-confirm-lede"></p>
+      <input type="text" name="username" id="tf-confirm-username" autocomplete="username" hidden>
+      <label for="tf-confirm-password" data-i18n="password.current"></label>
+      <input id="tf-confirm-password" type="password" autocomplete="current-password" required>
+      <div id="tf-confirm-code-field">
+        <label for="tf-confirm-code" data-i18n="tf.codeOrRecovery"></label>
+        <input id="tf-confirm-code" autocomplete="one-time-code" maxlength="13" required>
+      </div>
+      <div id="tf-confirm-status" class="status" role="status" aria-live="polite" hidden></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="tf-confirm-cancel" data-i18n="options.cancel"></button>
+        <button type="submit" class="btn btn-primary" id="tf-confirm-ok" data-i18n="tf.confirm"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="options-dialog" aria-labelledby="options-title">
+    <div class="dialog-head">
+      <h2 id="options-title" data-i18n="options.title"></h2>
+      <button type="button" class="dialog-close" id="options-close" data-i18n-attr="aria-label:options.close">×</button>
+    </div>
+    <form class="dialog-body" id="password-form" novalidate>
+      <div class="status is-error" id="must-change-note" hidden data-i18n="password.mustChangeNote"></div>
+      <h3 data-i18n="password.title"></h3>
+      <input type="text" name="username" id="password-username" autocomplete="username" hidden>
+      <label for="current-password" data-i18n="password.current"></label>
+      <input id="current-password" type="password" autocomplete="current-password" required>
+      <label for="new-password" data-i18n="password.new"></label>
+      <input id="new-password" type="password" autocomplete="new-password" required aria-describedby="new-password-hint">
+      <p class="field-msg" id="new-password-hint" data-i18n="password.hint" data-i18n-params='{"min":12}'></p>
+      <label for="confirm-password" data-i18n="password.confirm"></label>
+      <input id="confirm-password" type="password" autocomplete="new-password" required>
+      <div id="password-status" class="status" role="status" aria-live="polite" hidden></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="password-cancel" data-i18n="options.cancel"></button>
+        <button type="submit" class="btn btn-primary" id="password-save" data-i18n="password.save"></button>
+      </div>
+    </form>
+    <!-- The user's second factor (Documentation/adr/0072-second-factor.md) -->
+    <section class="dialog-body tf-section" id="tf-section" aria-labelledby="tf-title">
+      <h3 id="tf-title" data-i18n="tf.title"></h3>
+      <div class="tf-state"><span class="tf-badge" id="tf-badge"></span> <span class="field-msg" id="tf-since"></span></div>
+      <p class="field-msg" data-i18n="tf.lede"></p>
+      <p class="status is-warn" id="tf-few" hidden></p>
+      <p class="field-msg" id="tf-required-note" hidden data-i18n="tf.requiredNote"></p>
+      <p class="field-msg" id="tf-sso-note" hidden data-i18n="tf.ssoNote"></p>
+      <div id="tf-status" class="status" role="status" aria-live="polite" hidden></div>
+      <div class="dialog-actions tf-actions">
+        <button type="button" class="btn btn-primary" id="tf-turn-on" data-i18n="tf.turnOn"></button>
+        <button type="button" class="btn btn-secondary" id="tf-again" data-i18n="tf.again"></button>
+        <button type="button" class="btn btn-secondary" id="tf-new-codes" data-i18n="tf.newCodes"></button>
+        <button type="button" class="btn btn-ghost" id="tf-turn-off" data-i18n="tf.turnOff"></button>
+      </div>
+    </section>
+    <!-- The user's e-mail preferences (shown when the installation has e-mail; Documentation/adr/0004-e-mail.md) -->
+    <form class="dialog-body prefs-form needs-mail" id="prefs-form" novalidate>
+      <h3 data-i18n="prefs.title"></h3>
+      <p class="field-msg" id="prefs-address"></p>
+      <label for="prefs-language" data-i18n="prefs.language"></label>
+      <select id="prefs-language"></select>
+      <fieldset class="prefs-choices">
+        <legend data-i18n="prefs.messages"></legend>
+        <label class="choice"><input type="checkbox" checked disabled> <span data-i18n="prefs.security"></span></label>
+        <label class="choice"><input type="checkbox" id="prefs-jobs"> <span data-i18n="prefs.jobs"></span></label>
+        <label class="choice needs-admin"><input type="checkbox" id="prefs-alerts"> <span data-i18n="prefs.alerts"></span></label>
+      </fieldset>
+      <div id="prefs-status" class="status" role="status" aria-live="polite" hidden></div>
+      <div class="dialog-actions">
+        <button type="submit" class="btn btn-secondary" id="prefs-save" data-i18n="prefs.save"></button>
+      </div>
+    </form>
+    <!-- The user's open sessions, and signing out everywhere else (Documentation/adr/0066-list-of-sessions.md) -->
+    <section class="dialog-body sessions-form" id="sessions-form" aria-labelledby="sessions-title">
+      <h3 id="sessions-title" data-i18n="sessions.title"></h3>
+      <p class="field-msg" data-i18n="sessions.lede"></p>
+      <ul class="sessions-list" id="sessions-list"></ul>
+      <p class="field-msg" id="sessions-none" hidden data-i18n="sessions.none"></p>
+      <div id="sessions-status" class="status" role="status" aria-live="polite" hidden></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" id="sessions-end-others" data-i18n="sessions.endOthers"></button>
+      </div>
+    </section>
+  </dialog>
+
+  <!-- User administration (administrators) -->
+  <main class="records-main" id="users-view" hidden>
+    <section class="sheet">
+      <h2 data-i18n="users.createTitle"></h2>
+      <form class="users-create" id="users-create" novalidate>
+        <div>
+          <label for="new-user-name" data-i18n="users.name"></label>
+          <input id="new-user-name" autocomplete="off" maxlength="64">
+        </div>
+        <div class="needs-server-admin">
+          <label for="new-user-tenant" data-i18n="users.tenant"></label>
+          <select id="new-user-tenant"></select>
+        </div>
+        <div>
+          <label for="new-user-role" data-i18n="users.role"></label>
+          <select id="new-user-role"></select>
+        </div>
+        <div class="users-prefixes">
+          <label for="new-user-prefixes" data-i18n="users.prefixes"></label>
+          <input id="new-user-prefixes" autocomplete="off" data-i18n-attr="placeholder:users.prefixesPlaceholder">
+        </div>
+        <div class="users-email">
+          <label for="new-user-email" data-i18n="users.email"></label>
+          <input id="new-user-email" type="email" autocomplete="off" maxlength="254" data-i18n-attr="placeholder:users.emailPlaceholder">
+        </div>
+        <label class="choice users-invite needs-mail"><input type="checkbox" id="new-user-invite" checked>
+          <span data-i18n="users.invite"></span></label>
+        <button type="submit" class="btn btn-primary" data-i18n="users.create"></button>
+      </form>
+      <p class="field-msg" data-i18n="users.prefixesHint"></p>
+      <p class="field-msg needs-mail" data-i18n="users.inviteHint"></p>
+      <p class="field-msg needs-server-admin" data-i18n="users.tenantHint"></p>
+      <div class="status" id="users-status" role="status" aria-live="polite" hidden></div>
+      <div class="temp-password" id="temp-password" hidden>
+        <p id="temp-password-text"></p>
+        <code class="code" id="temp-password-value"></code>
+        <button type="button" class="btn btn-ghost" id="temp-password-copy" data-i18n="users.copy"></button>
+      </div>
+
+      <div class="list-head">
+        <h2 data-i18n="users.listTitle"></h2>
+        <label class="needs-server-admin list-filter"><span data-i18n="users.tenantFilter"></span>
+          <select id="users-tenant-filter"></select></label>
+      </div>
+      <div class="table-wrap">
+        <table class="records-table users-table">
+          <thead>
+            <tr>
+              <th scope="col" data-i18n="users.name"></th>
+              <th scope="col" class="needs-server-admin" data-i18n="users.tenant"></th>
+              <th scope="col" data-i18n="users.role"></th>
+              <th scope="col" data-i18n="users.prefixes"></th>
+              <th scope="col" data-i18n="users.email"></th>
+              <th scope="col" data-i18n="users.state"></th>
+              <th scope="col" data-i18n="users.lastLogin"></th>
+              <th scope="col" data-i18n="users.actions"></th>
+            </tr>
+          </thead>
+          <tbody id="users-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Organisations (server administrators; Documentation/adr/0002-tenants.md) -->
+  <main class="records-main" id="tenants-view" hidden>
+    <section class="sheet">
+      <h2 data-i18n="tenants.createTitle"></h2>
+      <form class="users-create" id="tenants-create" novalidate>
+        <div class="tenants-name">
+          <label for="new-tenant-name" data-i18n="tenants.name"></label>
+          <input id="new-tenant-name" autocomplete="off" maxlength="80">
+        </div>
+        <div class="users-prefixes">
+          <span class="field-label" id="new-tenant-prefixes-label" data-i18n="tenants.prefixes"></span>
+          <div class="prefix-rows" id="new-tenant-prefixes" aria-labelledby="new-tenant-prefixes-label"></div>
+        </div>
+        <button type="submit" class="btn btn-primary" data-i18n="tenants.create"></button>
+      </form>
+      <p class="field-msg" data-i18n="tenants.hint"></p>
+      <p class="field-msg is-warn" data-i18n="tenants.warning"></p>
+      <div class="status" id="tenants-status" role="status" aria-live="polite" hidden></div>
+
+      <h2 data-i18n="tenants.exportsTitle"></h2>
+      <form class="audit-filters export-maximum" id="export-maximum-form" novalidate>
+        <div>
+          <label for="export-maximum" data-i18n="tenants.exportsMaximum"></label>
+          <input type="number" id="export-maximum" min="0" max="10000000" inputmode="numeric" aria-describedby="export-maximum-hint">
+        </div>
+        <button type="submit" class="btn btn-primary" id="export-maximum-save" data-i18n="users.save"></button>
+      </form>
+      <p class="field-msg" id="export-maximum-hint" data-i18n="tenants.exportsHint"></p>
+
+      <!-- The installation's requirement of a list of hosts before safety-critical links are saved (ADR 0074 §2.2) -->
+      <h2 data-i18n="targets.requiredTitle"></h2>
+      <p class="field-msg" data-i18n="targets.requiredIntro"></p>
+      <label class="choice"><input type="checkbox" id="targets-required"> <span data-i18n="targets.requiredLabel"></span></label>
+      <p class="status is-warn" id="targets-required-missing" hidden></p>
+      <p class="field-msg" id="targets-required-state"></p>
+      <button type="button" class="btn btn-primary" id="targets-required-save" data-i18n="targets.requiredSave"></button>
+
+      <!-- GS1's GCP length table (Documentation/adr/0015-gcp-length-table.md) -->
+      <h2 data-i18n="gcp.title"></h2>
+      <p class="field-msg" data-i18n="gcp.intro"></p>
+      <p class="field-msg" id="gcp-current" aria-live="polite"></p>
+      <p class="field-msg is-warn" id="gcp-age" hidden></p>
+      <form class="audit-filters gcp-form" id="gcp-form" novalidate>
+        <div>
+          <label for="gcp-file" data-i18n="gcp.file"></label>
+          <input type="file" id="gcp-file" accept=".xml,application/xml,text/xml">
+        </div>
+        <button type="submit" class="btn btn-primary" id="gcp-upload" data-i18n="gcp.upload"></button>
+      </form>
+      <div class="status" id="gcp-status" role="status" aria-live="polite" hidden></div>
+
+      <!-- Records outside the rules (Documentation/adr/0056-records-outside-the-rules.md) -->
+      <h2 data-i18n="legacy.title"></h2>
+      <p class="field-msg" data-i18n="legacy.intro"></p>
+      <div class="overview-actions legacy-actions">
+        <button type="button" class="btn btn-primary" id="legacy-check" data-i18n="legacy.check"></button>
+        <button type="button" class="btn btn-ghost needs-export" id="legacy-xlsx" data-i18n="overview.exportXlsx" hidden></button>
+        <button type="button" class="btn btn-ghost needs-export" id="legacy-csv" data-i18n="overview.exportCsv" hidden></button>
+      </div>
+      <div class="status" id="legacy-status" role="status" aria-live="polite" hidden></div>
+      <div class="table-wrap" id="legacy-table" hidden>
+        <table class="records-table users-table legacy-table">
+          <thead>
+            <tr>
+              <th scope="col" data-i18n="legacy.col.problem"></th>
+              <th scope="col" data-i18n="legacy.col.anchor"></th>
+              <th scope="col" data-i18n="legacy.col.qualifiers"></th>
+              <th scope="col" data-i18n="legacy.col.organisation"></th>
+              <th scope="col" data-i18n="legacy.col.linkType"></th>
+              <th scope="col" data-i18n="legacy.col.target"></th>
+            </tr>
+          </thead>
+          <tbody id="legacy-body"></tbody>
+        </table>
+      </div>
+      <p class="field-msg" id="legacy-more" hidden></p>
+
+      <h2 data-i18n="tenants.listTitle"></h2>
+      <div class="table-wrap">
+        <table class="records-table users-table tenants-table">
+          <thead>
+            <tr>
+              <th scope="col" data-i18n="tenants.name"></th>
+              <th scope="col" data-i18n="tenants.prefixes"></th>
+              <th scope="col" class="count" data-i18n="tenants.users"></th>
+              <th scope="col" class="count" data-i18n="tenants.records"></th>
+              <th scope="col" data-i18n="users.state"></th>
+              <th scope="col" data-i18n="users.actions"></th>
+            </tr>
+          </thead>
+          <tbody id="tenants-body"></tbody>
+        </table>
+      </div>
+      <p class="records-empty" id="tenants-empty" data-i18n="tenants.none" hidden></p>
+      <p class="field-msg" id="tenants-operator" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <!-- API keys of the tenant API (administrators; Documentation/adr/0005-tenant-api.md) -->
+  <main class="records-main" id="apikeys-view" hidden>
+    <section class="sheet">
+      <h2 data-i18n="apikeys.createTitle"></h2>
+      <p class="field-msg" id="apikeys-scope"></p>
+      <form class="users-create apikeys-create" id="apikeys-create" novalidate>
+        <div class="apikeys-name">
+          <label for="new-apikey-name" data-i18n="apikeys.name"></label>
+          <input id="new-apikey-name" autocomplete="off" maxlength="60" data-i18n-attr="placeholder:apikeys.namePlaceholder">
+        </div>
+        <fieldset class="apikeys-scopes">
+          <legend data-i18n="apikeys.scopes"></legend>
+          <label class="choice"><input type="checkbox" name="scope" value="records:read" checked> <span data-i18n="apikeys.scope.records:read"></span></label>
+          <label class="choice"><input type="checkbox" name="scope" value="records:write"> <span data-i18n="apikeys.scope.records:write"></span></label>
+          <label class="choice"><input type="checkbox" name="scope" value="labels:read"> <span data-i18n="apikeys.scope.labels:read"></span></label>
+          <label class="choice"><input type="checkbox" name="scope" value="stats:read"> <span data-i18n="apikeys.scope.stats:read"></span></label>
+        </fieldset>
+        <div>
+          <label for="new-apikey-days" data-i18n="apikeys.days"></label>
+          <select id="new-apikey-days"></select>
+        </div>
+        <div class="users-prefixes">
+          <label for="new-apikey-prefixes" data-i18n="users.prefixes"></label>
+          <input id="new-apikey-prefixes" autocomplete="off" data-i18n-attr="placeholder:apikeys.prefixesPlaceholder">
+        </div>
+        <!-- the addresses the key may be used from (ADR 0076, section 3) -->
+        <div class="apikeys-addresses">
+          <label for="new-apikey-addresses" data-i18n="apikeys.addresses"></label>
+          <textarea id="new-apikey-addresses" rows="3" autocomplete="off" spellcheck="false" aria-describedby="new-apikey-addresses-hint"></textarea>
+          <p class="field-msg" id="new-apikey-addresses-hint" data-i18n="apikeys.addressesHint" data-i18n-params='{"max":20}'></p>
+        </div>
+        <button type="submit" class="btn btn-primary" data-i18n="apikeys.create"></button>
+      </form>
+      <div class="status" id="apikeys-status" role="status" aria-live="polite" hidden></div>
+      <div class="temp-password apikey-new" id="apikey-new" hidden>
+        <p data-i18n="apikeys.showOnce"></p>
+        <code class="code" id="apikey-value"></code>
+        <button type="button" class="btn btn-ghost" id="apikey-copy" data-i18n="apikeys.copy"></button>
+        <p class="field-msg" data-i18n="apikeys.example"></p>
+        <pre class="apikey-example" id="apikey-example"></pre>
+      </div>
+
+      <h2 data-i18n="apikeys.listTitle"></h2>
+      <div class="table-wrap">
+        <table class="records-table users-table apikeys-table">
+          <thead>
+            <tr>
+              <th scope="col" data-i18n="apikeys.name"></th>
+              <th scope="col" data-i18n="apikeys.scopes"></th>
+              <th scope="col" data-i18n="users.prefixes"></th>
+              <th scope="col" data-i18n="apikeys.addressesColumn"></th>
+              <th scope="col" data-i18n="apikeys.createdAt"></th>
+              <th scope="col" data-i18n="apikeys.expires"></th>
+              <th scope="col" data-i18n="apikeys.lastUsed"></th>
+              <th scope="col" data-i18n="users.state"></th>
+              <th scope="col" data-i18n="users.actions"></th>
+            </tr>
+          </thead>
+          <tbody id="apikeys-body"></tbody>
+        </table>
+      </div>
+      <p class="records-empty" id="apikeys-empty" data-i18n="apikeys.none" hidden></p>
+      <p class="field-msg"><span data-i18n="apikeys.docs"></span> <a href="api/v1/openapi.json" id="apikeys-openapi" target="_blank" rel="noopener">openapi.json</a></p>
+    </section>
+  </main>
+
+  <!-- Support access: the reason is recorded in the organisation's audit trail -->
+  <dialog class="support-dialog" id="support-dialog" aria-labelledby="support-title">
+    <div class="dialog-head">
+      <h2 id="support-title" data-i18n="support.title"></h2>
+    </div>
+    <form class="dialog-body" id="support-form" novalidate>
+      <p id="support-intro"></p>
+      <label for="support-reason" data-i18n="support.reason.label"></label>
+      <input id="support-reason" autocomplete="off" maxlength="200" data-i18n-attr="placeholder:support.reason.placeholder">
+      <p class="field-msg is-error" id="support-msg" aria-live="polite"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="support-cancel" data-i18n="options.cancel"></button>
+        <button type="submit" class="btn btn-primary" id="support-open" data-i18n="support.open"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- An organisation's settings in one place (administrators; ADR 0013) -->
+  <main class="records-main" id="organisation-view" hidden>
+    <section class="sheet organisation">
+      <div class="organisation-head">
+        <h2 id="org-name"></h2>
+        <p class="field-msg" id="org-summary"></p>
+      </div>
+      <div class="status" id="org-status" role="status" aria-live="polite" hidden></div>
+      <div class="org-tabs" role="tablist" id="org-tabs">
+        <button type="button" role="tab" data-tab="prefixes" id="org-tab-prefixes" data-i18n="org.tab.prefixes"></button>
+        <button type="button" role="tab" data-tab="users" id="org-tab-users" data-i18n="org.tab.users"></button>
+        <button type="button" role="tab" data-tab="domains" id="org-tab-domains" data-i18n="org.tab.domains"></button>
+        <button type="button" role="tab" data-tab="brands" id="org-tab-brands" data-i18n="org.tab.brands"></button>
+        <button type="button" role="tab" data-tab="sso" id="org-tab-sso" data-i18n="org.tab.sso"></button>
+        <button type="button" role="tab" data-tab="apikeys" id="org-tab-apikeys" data-i18n="org.tab.apikeys"></button>
+        <button type="button" role="tab" data-tab="exports" id="org-tab-exports" data-i18n="org.tab.exports"></button>
+        <button type="button" role="tab" data-tab="alerts" id="org-tab-alerts" data-i18n="org.tab.alerts"></button>
+        <button type="button" role="tab" data-tab="resolution" id="org-tab-resolution" data-i18n="org.tab.resolution"></button>
+        <button type="button" role="tab" data-tab="targets" id="org-tab-targets" data-i18n="org.tab.targets"></button>
+        <button type="button" role="tab" data-tab="security" id="org-tab-security" data-i18n="org.tab.security"></button>
+      </div>
+      <div class="org-panel" role="tabpanel" id="org-panel" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <!-- Forwarding by prefix and the resolver of last resort (server administrators; ADR 0018) -->
+  <main class="records-main" id="forwarding-view" hidden>
+    <section class="sheet">
+      <p class="status" id="forwarding-status" role="status" aria-live="polite" hidden></p>
+      <h2 data-i18n="forwarding.fallbackTitle"></h2>
+      <p class="hint" data-i18n="forwarding.fallbackHint"></p>
+      <form class="forwarding-fallback" id="forwarding-fallback-form" novalidate>
+        <label class="choice"><input type="checkbox" id="fallback-enabled">
+          <span data-i18n="forwarding.fallbackEnabled"></span></label>
+        <div class="forwarding-url">
+          <label for="fallback-url" data-i18n="forwarding.fallbackUrl"></label>
+          <input id="fallback-url" type="url" inputmode="url" autocomplete="off" maxlength="500" placeholder="https://id.gs1.org">
+        </div>
+        <button type="submit" class="btn btn-primary" id="fallback-save" data-i18n="forwarding.saveFallback"></button>
+      </form>
+      <p class="field-msg" id="fallback-state"></p>
+
+      <h2 data-i18n="forwarding.rulesTitle"></h2>
+      <p class="hint" data-i18n="forwarding.rulesHint"></p>
+      <form class="forwarding-rule" id="forwarding-rule-form" novalidate>
+        <div>
+          <label for="rule-prefix" data-i18n="forwarding.prefix"></label>
+          <input id="rule-prefix" inputmode="numeric" autocomplete="off" maxlength="12" pattern="[0-9]{3,12}">
+        </div>
+        <div class="forwarding-url">
+          <label for="rule-target" data-i18n="forwarding.target"></label>
+          <input id="rule-target" type="url" inputmode="url" autocomplete="off" maxlength="500">
+        </div>
+        <div>
+          <label for="rule-mode" data-i18n="forwarding.mode"></label>
+          <select id="rule-mode">
+            <option value="path" data-i18n="forwarding.mode.path"></option>
+            <option value="fixed" data-i18n="forwarding.mode.fixed"></option>
+          </select>
+        </div>
+        <div class="forwarding-note">
+          <label for="rule-note" data-i18n="forwarding.note"></label>
+          <input id="rule-note" maxlength="200" autocomplete="off">
+        </div>
+        <label class="choice"><input type="checkbox" id="rule-enabled" checked>
+          <span data-i18n="forwarding.enabled"></span></label>
+        <div class="forwarding-actions">
+          <button type="submit" class="btn btn-primary" id="rule-save" data-i18n="forwarding.add"></button>
+          <button type="button" class="btn btn-ghost" id="rule-cancel" data-i18n="forwarding.cancel" hidden></button>
+        </div>
+      </form>
+      <div class="table-wrap">
+        <table class="records-table forwarding-table">
+          <thead>
+            <tr>
+              <th scope="col" data-i18n="forwarding.col.prefix"></th>
+              <th scope="col" data-i18n="forwarding.col.target"></th>
+              <th scope="col" data-i18n="forwarding.col.mode"></th>
+              <th scope="col" data-i18n="forwarding.col.enabled"></th>
+              <th scope="col" data-i18n="forwarding.col.organisations"></th>
+              <th scope="col" data-i18n="forwarding.col.note"></th>
+              <th scope="col" data-i18n="forwarding.col.updated"></th>
+              <th scope="col"><span class="visually-hidden" data-i18n="overview.col.action"></span></th>
+            </tr>
+          </thead>
+          <tbody id="forwarding-rules"></tbody>
+        </table>
+      </div>
+      <p class="records-empty" id="forwarding-empty" data-i18n="forwarding.noRules" hidden></p>
+    </section>
+  </main>
+
+  <!-- The installation's privacy notice (server administrators; ADR 0017) -->
+  <main class="records-main" id="privacy-view" hidden>
+    <section class="sheet">
+      <p class="status" id="privacy-admin-status" role="status" hidden></p>
+      <p class="field-msg" id="privacy-state"></p>
+      <form class="privacy-form" id="privacy-form" novalidate>
+        <label for="privacy-text" data-i18n="privacy.text"></label>
+        <textarea id="privacy-text" rows="18" aria-describedby="privacy-text-hint"></textarea>
+        <p class="field-msg" id="privacy-text-hint"></p>
+        <label for="privacy-note" data-i18n="privacy.note"></label>
+        <input id="privacy-note" maxlength="200" autocomplete="off">
+        <div class="privacy-actions">
+          <button type="button" class="btn btn-ghost" id="privacy-preview-button" data-i18n="privacy.preview"></button>
+          <button type="submit" class="btn btn-primary" id="privacy-publish" data-i18n="privacy.publish"></button>
+          <a href="privacy" target="_blank" rel="noopener" data-i18n="privacy.view"></a>
+        </div>
+      </form>
+      <article class="privacy-text privacy-preview" id="privacy-preview" hidden></article>
+      <h2 data-i18n="privacy.versions"></h2>
+      <div class="table-wrap">
+        <table class="records-table">
+          <thead>
+            <tr>
+              <th scope="col" class="num" data-i18n="privacy.col.version"></th>
+              <th scope="col" data-i18n="privacy.col.at"></th>
+              <th scope="col" data-i18n="privacy.col.by"></th>
+              <th scope="col" data-i18n="privacy.col.note"></th>
+              <th scope="col"><span class="visually-hidden" data-i18n="privacy.view"></span></th>
+            </tr>
+          </thead>
+          <tbody id="privacy-versions"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Changes of safety-critical links waiting for a second person (Documentation/adr/0073-safety-critical-links.md,
+       section 4): editors and administrators of an organisation that requires approval -->
+  <main class="records-main" id="approvals-view" hidden>
+    <section class="sheet">
+      <h2 id="approvals-heading"></h2>
+      <p class="field-msg" id="approvals-intro"></p>
+      <div class="status" id="approvals-status" role="status" hidden></div>
+      <div class="table-wrap">
+        <table class="records-table approvals-table">
+          <thead>
+            <tr>
+              <th scope="col" data-i18n="approvals.record"></th>
+              <th scope="col" data-i18n="approvals.changes"></th>
+              <th scope="col" data-i18n="approvals.author"></th>
+              <th scope="col" data-i18n="approvals.expires"></th>
+              <th scope="col" data-i18n="approvals.actions"></th>
+            </tr>
+          </thead>
+          <tbody id="approvals-body"></tbody>
+        </table>
+      </div>
+      <p class="records-empty" id="approvals-empty" data-i18n="approvals.none" hidden></p>
+      <p class="field-msg" id="approvals-note" data-i18n="approvals.note"></p>
+    </section>
+  </main>
+
+  <!-- Alert history (administrators; ADR 0013) -->
+  <main class="records-main" id="alerts-view" hidden>
+    <section class="sheet">
+      <form class="audit-filters" id="alerts-filters" novalidate>
+        <div class="needs-operator-view">
+          <label for="alerts-tenant" data-i18n="alerts.organisation"></label>
+          <select id="alerts-tenant"></select>
+        </div>
+        <div>
+          <label for="alerts-kind" data-i18n="alerts.kind"></label>
+          <select id="alerts-kind"></select>
+        </div>
+        <div>
+          <label for="alerts-from" data-i18n="audit.from"></label>
+          <input type="date" id="alerts-from">
+        </div>
+        <div>
+          <label for="alerts-to" data-i18n="audit.to"></label>
+          <input type="date" id="alerts-to">
+        </div>
+        <button type="submit" class="btn btn-primary" data-i18n="audit.filter"></button>
+      </form>
+      <p class="field-msg" id="alerts-count" aria-live="polite"></p>
+      <div class="table-wrap">
+        <table class="records-table alerts-table">
+          <thead>
+            <tr>
+              <th scope="col" data-i18n="alerts.raised"></th>
+              <th scope="col" data-i18n="alerts.ended"></th>
+              <th scope="col" data-i18n="alerts.kind"></th>
+              <th scope="col" class="needs-operator-view" data-i18n="alerts.organisation"></th>
+              <th scope="col" data-i18n="alerts.detail"></th>
+            </tr>
+          </thead>
+          <tbody id="alerts-body"></tbody>
+        </table>
+      </div>
+      <p class="records-empty" id="alerts-empty" data-i18n="alerts.none" hidden></p>
+      <p class="field-msg" id="alerts-note"></p>
+    </section>
+  </main>
+
+  <!-- Audit trail (administrators) -->
+  <main class="records-main" id="audit-view" hidden>
+    <section class="sheet">
+      <form class="audit-filters" id="audit-filters" novalidate>
+        <div>
+          <label for="audit-user" data-i18n="audit.user"></label>
+          <select id="audit-user"></select>
+        </div>
+        <div>
+          <label for="audit-from" data-i18n="audit.from"></label>
+          <input type="date" id="audit-from">
+        </div>
+        <div>
+          <label for="audit-to" data-i18n="audit.to"></label>
+          <input type="date" id="audit-to">
+        </div>
+        <div class="audit-text">
+          <label for="audit-q" data-i18n="audit.text"></label>
+          <input id="audit-q" autocomplete="off" data-i18n-attr="placeholder:audit.textPlaceholder">
+        </div>
+        <button type="submit" class="btn btn-primary" data-i18n="audit.filter"></button>
+        <button type="button" class="btn btn-ghost" id="audit-csv" data-i18n="audit.csv"></button>
+        <button type="button" class="btn btn-ghost" id="audit-verify-open" data-i18n="audit.verify"></button>
+      </form>
+      <section class="audit-verify" id="audit-verify" hidden>
+        <h2 data-i18n="audit.verify"></h2>
+        <p class="field-msg" data-i18n="audit.verifyLede"></p>
+        <p class="field-msg error" id="audit-verify-unkeyed" data-i18n="audit.notKeyed" hidden></p>
+        <div class="table-wrap">
+          <table class="records-table audit-chains">
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="audit.chain"></th>
+                <th scope="col" data-i18n="audit.chainEvents"></th>
+                <th scope="col" data-i18n="audit.chainResult"></th>
+                <th scope="col" data-i18n="audit.chainHead"></th>
+              </tr>
+            </thead>
+            <tbody id="audit-chains-body"></tbody>
+          </table>
+        </div>
+        <form class="audit-filters" id="audit-receipt-form" novalidate>
+          <div class="audit-text">
+            <label for="audit-receipt" data-i18n="audit.receipt"></label>
+            <input id="audit-receipt" autocomplete="off" spellcheck="false" data-i18n-attr="placeholder:audit.receiptPlaceholder">
+          </div>
+          <button type="submit" class="btn btn-ghost" data-i18n="audit.receiptCheck"></button>
+        </form>
+        <p class="field-msg" id="audit-verify-msg" aria-live="polite"></p>
+      </section>
+      <p class="field-msg" id="audit-count" aria-live="polite"></p>
+      <div class="table-wrap">
+        <table class="records-table audit-table">
+          <thead>
+            <tr>
+              <th scope="col" data-i18n="audit.when"></th>
+              <th scope="col" data-i18n="audit.user"></th>
+              <th scope="col" class="audit-tenant-col" data-i18n="audit.tenant"></th>
+              <th scope="col" data-i18n="audit.action"></th>
+              <th scope="col" data-i18n="audit.record"></th>
+              <th scope="col" data-i18n="audit.detail"></th>
+            </tr>
+          </thead>
+          <tbody id="audit-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Domains of the organisation in the QR code (administrators; Documentation/adr/0009-tenant-domains.md) -->
+  <main class="records-main" id="domains-view" hidden>
+    <section class="sheet">
+      <p class="field-msg" id="domains-scope"></p>
+      <p class="status is-warn" id="domains-readonly" data-i18n="domains.readOnly" hidden></p>
+      <h2 data-i18n="domains.createTitle"></h2>
+      <p class="hint" data-i18n="domains.intro"></p>
+      <form class="users-create domains-create" id="domains-create" novalidate>
+        <div>
+          <label for="new-domain" data-i18n="domains.domain"></label>
+          <input id="new-domain" autocomplete="off" inputmode="url" spellcheck="false" data-i18n-attr="placeholder:domains.domainPlaceholder">
+        </div>
+        <div>
+          <label for="new-domain-stem"><span data-i18n="domains.stem"></span> <span class="opt" data-i18n="domains.optional"></span></label>
+          <input id="new-domain-stem" autocomplete="off" spellcheck="false" data-i18n-attr="placeholder:domains.stemPlaceholder">
+        </div>
+        <div>
+          <label for="new-domain-mode" data-i18n="domains.mode"></label>
+          <select id="new-domain-mode">
+            <option value="direct" data-i18n="domains.mode.direct"></option>
+            <option value="redirect" data-i18n="domains.mode.redirect"></option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary" data-i18n="domains.create"></button>
+      </form>
+      <div class="status" id="domains-status" role="status" aria-live="polite" hidden></div>
+
+      <h2 data-i18n="domains.listTitle"></h2>
+      <p class="field-msg" id="domains-host-run" hidden></p>
+      <div id="domains-list" class="domains-list"></div>
+      <p class="records-empty" id="domains-empty" data-i18n="domains.none" hidden></p>
+      <details class="domains-help">
+        <summary data-i18n="domains.helpTitle"></summary>
+        <p data-i18n="domains.helpDirect"></p>
+        <p data-i18n="domains.helpRedirect"></p>
+        <pre class="apikey-example" id="domains-redirect-example"></pre>
+      </details>
+    </section>
+  </main>
+
+  <!-- Sign-in with the organisation's account (administrators; Documentation/adr/0012-single-sign-on.md) -->
+  <main class="records-main" id="sso-view" hidden>
+    <section class="sheet">
+      <p class="field-msg" id="sso-scope"></p>
+      <p class="status is-warn" id="sso-readonly" data-i18n="sso.readOnly" hidden></p>
+      <p class="hint" data-i18n="sso.intro"></p>
+      <p class="sso-callback"><span data-i18n="sso.callback"></span> <code id="sso-callback"></code></p>
+      <div class="status" id="sso-status" role="status" aria-live="polite" hidden></div>
+      <div id="sso-list" class="domains-list"></div>
+      <p class="records-empty" id="sso-empty" data-i18n="sso.none" hidden></p>
+      <form class="users-create" id="sso-add" novalidate hidden>
+        <div>
+          <label for="sso-add-scope" data-i18n="sso.organisation"></label>
+          <select id="sso-add-scope"></select>
+        </div>
+        <button type="submit" class="btn btn-ghost" data-i18n="sso.save"></button>
+      </form>
+    </section>
+  </main>
+
+  <!-- The item's page: brands per prefix (administrators; Documentation/adr/0011-item-page.md) -->
+  <main class="records-main" id="branding-view" hidden>
+    <section class="sheet">
+      <p class="field-msg" id="branding-scope"></p>
+      <p class="status is-warn" id="branding-readonly" data-i18n="branding.readOnly" hidden></p>
+      <p class="hint" data-i18n="branding.intro"></p>
+      <h2 data-i18n="branding.formTitle"></h2>
+      <form class="users-create branding-form" id="branding-form" novalidate>
+        <div>
+          <label for="brand-prefix" data-i18n="branding.prefix"></label>
+          <input id="brand-prefix" list="brand-prefixes" autocomplete="off" inputmode="numeric" spellcheck="false">
+          <datalist id="brand-prefixes"></datalist>
+        </div>
+        <div>
+          <label for="brand-name" data-i18n="branding.name"></label>
+          <input id="brand-name" maxlength="60" autocomplete="off">
+        </div>
+        <div class="brand-colours">
+          <label><span data-i18n="branding.colour"></span> <input type="color" id="brand-colour" value="#002c6c"></label>
+          <label><span data-i18n="branding.accent"></span> <input type="color" id="brand-accent" value="#f26334"></label>
+        </div>
+        <div>
+          <label for="brand-logo"><span data-i18n="branding.logo"></span> <span class="opt" id="brand-logo-hint"></span></label>
+          <input type="file" id="brand-logo" accept="image/png,image/jpeg,image/webp">
+        </div>
+        <label class="choice"><input type="checkbox" id="brand-verified" checked> <span data-i18n="branding.verified"></span></label>
+        <button type="submit" class="btn btn-primary" data-i18n="branding.save"></button>
+      </form>
+      <p class="field-msg" id="branding-verified-off" data-i18n="branding.verifiedOff" hidden></p>
+      <div class="status" id="branding-status" role="status" aria-live="polite" hidden></div>
+
+      <h2 data-i18n="branding.listTitle"></h2>
+      <div id="branding-list" class="domains-list"></div>
+      <p class="records-empty" id="branding-empty" data-i18n="branding.none" hidden></p>
+    </section>
+  </main>
+
+  <!-- The installation's title, logo and colours (server administrators; ADR 0019) -->
+  <main class="records-main" id="appearance-view" hidden>
+    <section class="sheet">
+      <p class="status" id="appearance-status" role="status" aria-live="polite" hidden></p>
+      <p class="field-msg" id="appearance-state"></p>
+      <form class="appearance-form" id="appearance-form" novalidate>
+        <div class="appearance-fields">
+          <div>
+            <label for="appearance-name" data-i18n="appearance.name"></label>
+            <input id="appearance-name" maxlength="60" autocomplete="off">
+            <p class="hint" data-i18n="appearance.nameHint" data-i18n-params='{"original":"GS1 Digital Link Resolver Suite CE"}'></p>
+          </div>
+          <div>
+            <label for="appearance-logo" data-i18n="appearance.logo"></label>
+            <input type="file" id="appearance-logo" accept="image/png,image/jpeg,image/webp">
+            <p class="hint" data-i18n="appearance.logoHint"></p>
+            <label class="choice"><input type="checkbox" id="appearance-logo-original">
+              <span data-i18n="appearance.logoOriginal"></span></label>
+          </div>
+          <div>
+            <label for="appearance-icon" data-i18n="appearance.icon"></label>
+            <input type="file" id="appearance-icon" accept="image/png,image/jpeg,image/webp">
+            <p class="hint" data-i18n="appearance.iconHint"></p>
+            <label class="choice"><input type="checkbox" id="appearance-icon-original">
+              <span data-i18n="appearance.iconOriginal"></span></label>
+          </div>
+          <div class="appearance-colours">
+            <label><span data-i18n="appearance.colour"></span> <input type="color" id="appearance-colour" value="#002c6c">
+              <small class="hint" data-i18n="appearance.colourHint"></small></label>
+            <label><span data-i18n="appearance.action"></span> <input type="color" id="appearance-action" value="#ce3d0d">
+              <small class="hint" data-i18n="appearance.actionHint"></small></label>
+            <label><span data-i18n="appearance.accent"></span> <input type="color" id="appearance-accent" value="#f26334">
+              <small class="hint" data-i18n="appearance.accentHint"></small></label>
+          </div>
+        </div>
+        <h2 data-i18n="appearance.preview"></h2>
+        <div class="appearance-preview" id="appearance-preview" aria-hidden="true">
+          <div class="appearance-preview-browser">
+            <span class="appearance-preview-browser-tab">
+              <img id="appearance-preview-icon" src="favicon.png" alt="">
+              <span id="appearance-preview-tab-title"></span>
+            </span>
+          </div>
+          <div class="appearance-preview-header">
+            <img id="appearance-preview-logo" src="logo.svg" alt="">
+            <span id="appearance-preview-title"></span>
+          </div>
+          <div class="appearance-preview-band">
+            <span class="appearance-preview-tab" data-i18n="appearance.previewTab"></span>
+            <span class="appearance-preview-button" data-i18n="appearance.previewButton"></span>
+          </div>
+        </div>
+        <div class="appearance-actions">
+          <button type="submit" class="btn btn-primary" id="appearance-save" data-i18n="appearance.save"></button>
+          <button type="button" class="btn btn-ghost" id="appearance-reset" data-i18n="appearance.reset"></button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <!-- Overview: indicators of the scope, opened after sign-in (Documentation/adr/0007-overview-indicators.md) -->
+  <main class="records-main" id="overview-view" hidden>
+    <section class="sheet overview">
+      <div class="overview-head">
+        <div class="overview-period">
+          <label for="overview-days" data-i18n="overview.period"></label>
+          <select id="overview-days">
+            <option value="7" data-i18n="overview.days" data-i18n-params='{"days":7}'></option>
+            <option value="30" data-i18n="overview.days" data-i18n-params='{"days":30}' selected></option>
+            <option value="90" data-i18n="overview.days" data-i18n-params='{"days":90}'></option>
+          </select>
+        </div>
+        <div class="overview-period needs-operator-view">
+          <label for="overview-tenant" data-i18n="overview.organisation"></label>
+          <select id="overview-tenant"></select>
+        </div>
+        <p class="overview-scope" id="overview-scope"></p>
+        <div class="overview-actions">
+          <button type="button" class="btn btn-ghost needs-export" id="overview-xlsx" data-i18n="overview.exportXlsx"></button>
+          <button type="button" class="btn btn-ghost needs-export" id="overview-csv" data-i18n="overview.exportCsv"></button>
+        </div>
+      </div>
+      <p class="field-msg" id="overview-status" aria-live="polite"></p>
+      <p class="status is-warn" id="overview-off" data-i18n="requests.off" hidden></p>
+
+      <section class="overview-group" aria-labelledby="overview-usage-title">
+        <h2 id="overview-usage-title" data-i18n="overview.group.usage"></h2>
+        <div class="overview-tiles" id="overview-usage-tiles"></div>
+        <div class="requests-chart overview-chart" id="overview-chart" role="img"></div>
+        <p class="requests-legend"><span class="swatch swatch-ok"></span><span data-i18n="requests.legendOk"></span>
+          <span class="swatch swatch-missing"></span><span data-i18n="requests.legendMissing"></span></p>
+        <div class="overview-columns">
+          <div>
+            <h3 data-i18n="overview.topCodes"></h3>
+            <div class="table-wrap"><table class="records-table overview-table">
+              <thead><tr><th scope="col" data-i18n="overview.col.code"></th>
+                <th scope="col" class="num" data-i18n="overview.scans"></th>
+                <th scope="col" class="num" data-i18n="overview.notFound"></th></tr></thead>
+              <tbody id="overview-top-body"></tbody>
+            </table></div>
+            <p class="records-empty" id="overview-top-empty" data-i18n="overview.noScans" hidden></p>
+            <!-- Where the period's requests come from: the map of the Requests screen (ADR 0006, section 10) -->
+            <div id="overview-map-box">
+              <h3 data-i18n="requests.mapHeading"></h3>
+              <div class="requests-map overview-map" id="overview-map"></div>
+              <p class="field-msg"><span data-i18n="requests.mapNote"></span>
+                <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">IP Geolocation by DB-IP</a></p>
+            </div>
+          </div>
+          <div>
+            <h3 data-i18n="overview.shares"></h3>
+            <div id="overview-shares"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="overview-group" aria-labelledby="overview-quality-title">
+        <h2 id="overview-quality-title" data-i18n="overview.group.quality"></h2>
+        <div class="overview-tiles" id="overview-quality-tiles"></div>
+        <div class="overview-columns">
+          <div>
+            <h3 data-i18n="overview.unknownCodes"></h3>
+            <p class="hint" data-i18n="overview.unknownHint"></p>
+            <div class="table-wrap"><table class="records-table overview-table">
+              <thead><tr><th scope="col" data-i18n="overview.col.code"></th>
+                <th scope="col" class="num" data-i18n="overview.col.requests"></th>
+                <th scope="col"><span class="visually-hidden" data-i18n="overview.col.action"></span></th></tr></thead>
+              <tbody id="overview-unknown-body"></tbody>
+            </table></div>
+            <p class="records-empty" id="overview-unknown-empty" data-i18n="overview.noUnknown" hidden></p>
+          </div>
+          <div>
+            <h3 data-i18n="overview.noLinkCodes"></h3>
+            <p class="hint" data-i18n="overview.noLinkHint"></p>
+            <div class="table-wrap"><table class="records-table overview-table">
+              <thead><tr><th scope="col" data-i18n="overview.col.code"></th>
+                <th scope="col" class="num" data-i18n="overview.col.requests"></th>
+                <th scope="col"><span class="visually-hidden" data-i18n="overview.col.action"></span></th></tr></thead>
+              <tbody id="overview-nolink-body"></tbody>
+            </table></div>
+            <p class="records-empty" id="overview-nolink-empty" data-i18n="overview.noNoLink" hidden></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="overview-group" aria-labelledby="overview-records-title">
+        <h2 id="overview-records-title" data-i18n="overview.group.records"></h2>
+        <p class="status is-warn" id="overview-records-off" data-i18n="overview.r.unavailable" hidden></p>
+        <div class="overview-tiles" id="overview-records-tiles"></div>
+        <dl class="overview-facts" id="overview-records-facts"></dl>
+        <div class="overview-columns">
+          <div>
+            <h3 data-i18n="overview.r.byKey"></h3>
+            <div id="overview-bykey"></div>
+          </div>
+          <div>
+            <h3 data-i18n="overview.notScannedTitle"></h3>
+            <ul class="overview-codes" id="overview-quiet"></ul>
+            <p class="records-empty" id="overview-quiet-empty" data-i18n="overview.allScanned" hidden></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="overview-group needs-operator-view" id="overview-operation-group" aria-labelledby="overview-operation-title">
+        <h2 id="overview-operation-title" data-i18n="overview.group.operation"></h2>
+        <dl class="overview-facts" id="overview-operation"></dl>
+      </section>
+
+      <section class="overview-group" id="overview-forwarding-group" aria-labelledby="overview-forwarding-title" hidden>
+        <h2 id="overview-forwarding-title" data-i18n="overview.group.forwarding"></h2>
+        <div class="overview-tiles" id="overview-forwarding-tiles"></div>
+        <div class="overview-columns">
+          <div>
+            <h3 data-i18n="overview.f.fallbackCodes"></h3>
+            <div class="table-wrap"><table class="records-table overview-table">
+              <thead><tr><th scope="col" data-i18n="overview.col.code"></th>
+                <th scope="col" class="num" data-i18n="overview.col.requests"></th></tr></thead>
+              <tbody id="overview-fallback-body"></tbody>
+            </table></div>
+            <p class="records-empty" id="overview-fallback-empty" data-i18n="overview.f.noFallbackCodes" hidden></p>
+          </div>
+          <div>
+            <h3 data-i18n="overview.f.byRule"></h3>
+            <div class="table-wrap"><table class="records-table overview-table">
+              <thead><tr><th scope="col" data-i18n="overview.col.prefix"></th>
+                <th scope="col" data-i18n="overview.col.destination"></th>
+                <th scope="col" class="num" data-i18n="overview.col.requests"></th></tr></thead>
+              <tbody id="overview-byrule-body"></tbody>
+            </table></div>
+            <p class="records-empty" id="overview-byrule-empty" data-i18n="overview.f.noRules" hidden></p>
+          </div>
+        </div>
+        <p><a href="#forwarding" data-i18n="overview.f.manage"></a></p>
+      </section>
+
+      <section class="overview-group needs-admin" id="overview-governance" aria-labelledby="overview-governance-title">
+        <h2 id="overview-governance-title" data-i18n="overview.group.governance"></h2>
+        <div class="overview-tiles" id="overview-governance-tiles"></div>
+        <div class="overview-columns">
+          <div>
+            <h3 data-i18n="overview.g.byUser"></h3>
+            <div class="table-wrap"><table class="records-table overview-table">
+              <thead><tr><th scope="col" data-i18n="overview.col.user"></th>
+                <th scope="col" class="num" data-i18n="overview.col.changes"></th></tr></thead>
+              <tbody id="overview-users-body"></tbody>
+            </table></div>
+            <p class="records-empty" id="overview-users-empty" data-i18n="overview.g.noChanges" hidden></p>
+          </div>
+          <div>
+            <h3 data-i18n="overview.g.accounts"></h3>
+            <div id="overview-accounts"></div>
+          </div>
+        </div>
+      </section>
+      <p class="field-msg" id="overview-privacy" data-i18n="overview.privacy"></p>
+    </section>
+  </main>
+
+  <!-- Requests to the resolver (every user, in the scope of the account; Documentation/adr/0006-resolver-request-log.md) -->
+  <main class="records-main" id="requests-view" hidden>
+    <section class="sheet">
+      <p class="status is-warn" id="requests-off" data-i18n="requests.off" hidden></p>
+      <h2 data-i18n="requests.daysTitle"></h2>
+      <p class="field-msg" id="requests-summary" aria-live="polite"></p>
+      <div class="requests-chart" id="requests-chart" role="img"></div>
+      <p class="requests-legend"><span class="swatch swatch-ok"></span><span data-i18n="requests.legendOk"></span>
+        <span class="swatch swatch-missing"></span><span data-i18n="requests.legendMissing"></span></p>
+
+      <div class="requests-tabs needs-admin" role="tablist">
+        <button type="button" role="tab" class="requests-tab" id="requests-tab-resolver" aria-selected="true"
+                aria-controls="requests-resolver" data-i18n="requests.tabResolver"></button>
+        <button type="button" role="tab" class="requests-tab" id="requests-tab-api" aria-selected="false"
+                aria-controls="requests-api" data-i18n="requests.tabApi"></button>
+        <button type="button" role="tab" class="requests-tab" id="requests-tab-retention" aria-selected="false"
+                aria-controls="requests-retention" data-i18n="requests.tabRetention"></button>
+      </div>
+
+      <div id="requests-resolver" role="tabpanel" aria-labelledby="requests-tab-resolver">
+        <h2 data-i18n="requests.listTitle"></h2>
+        <form class="audit-filters requests-filters" id="requests-filters" novalidate>
+          <div>
+            <label for="requests-from" data-i18n="audit.from"></label>
+            <input type="date" id="requests-from">
+          </div>
+          <div>
+            <label for="requests-to" data-i18n="audit.to"></label>
+            <input type="date" id="requests-to">
+          </div>
+          <div class="audit-text">
+            <label for="requests-code" data-i18n="requests.code"></label>
+            <input id="requests-code" autocomplete="off" inputmode="text" data-i18n-attr="placeholder:requests.codePlaceholder">
+          </div>
+          <div>
+            <label for="requests-outcome" data-i18n="requests.outcome"></label>
+            <select id="requests-outcome"></select>
+          </div>
+          <div>
+            <label for="requests-device" data-i18n="requests.device"></label>
+            <select id="requests-device"></select>
+          </div>
+          <div>
+            <label for="requests-browser" data-i18n="requests.browser"></label>
+            <select id="requests-browser"></select>
+          </div>
+          <div class="requests-country">
+            <label for="requests-country" data-i18n="requests.country"></label>
+            <input id="requests-country" maxlength="2" autocomplete="off" autocapitalize="characters"
+                   data-i18n-attr="placeholder:requests.countryPlaceholder">
+          </div>
+          <button type="submit" class="btn btn-primary" data-i18n="audit.filter"></button>
+          <button type="button" class="btn btn-ghost needs-export" id="requests-csv" data-i18n="audit.csv"></button>
+        </form>
+        <p class="field-msg" id="requests-count" aria-live="polite"></p>
+        <!-- Automated requests and requests without a key are counted, not listed (ADR 0006, section 11) -->
+        <p class="field-msg" id="requests-counted-only" data-i18n="requests.countedOnly"></p>
+        <!-- Where the requests of these filters come from (ADR 0006, section 10): loaded when opened -->
+        <details class="requests-map-box" id="requests-map-box">
+          <summary data-i18n="requests.mapHeading"></summary>
+          <div class="requests-map" id="requests-map"></div>
+          <p class="field-msg"><span data-i18n="requests.mapNote"></span>
+            <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">IP Geolocation by DB-IP</a></p>
+        </details>
+        <div class="table-wrap">
+          <table class="records-table requests-table">
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="audit.when"></th>
+                <th scope="col" data-i18n="requests.code"></th>
+                <th scope="col" data-i18n="requests.outcome"></th>
+                <th scope="col" data-i18n="requests.answer"></th>
+                <th scope="col" data-i18n="requests.device"></th>
+                <th scope="col" data-i18n="requests.language"></th>
+                <th scope="col" data-i18n="requests.location"></th>
+                <th scope="col" class="num" data-i18n="requests.ms"></th>
+                <th scope="col" class="requests-org-col" data-i18n="audit.tenant"></th>
+              </tr>
+            </thead>
+            <tbody id="requests-body"></tbody>
+          </table>
+        </div>
+        <p class="records-empty" id="requests-empty" data-i18n="requests.none" hidden></p>
+        <button type="button" class="btn btn-ghost" id="requests-more" data-i18n="requests.more" hidden></button>
+        <p class="field-msg" id="requests-privacy" data-i18n="requests.privacy"></p>
+        <p class="field-msg" id="requests-geo" hidden><span data-i18n="requests.geoNote"></span>
+          <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">IP Geolocation by DB-IP</a></p>
+      </div>
+
+      <div id="requests-api" role="tabpanel" aria-labelledby="requests-tab-api" hidden>
+        <h2 data-i18n="requests.apiTitle"></h2>
+        <form class="audit-filters" id="requests-api-filters" novalidate>
+          <div>
+            <label for="requests-api-from" data-i18n="audit.from"></label>
+            <input type="date" id="requests-api-from">
+          </div>
+          <div>
+            <label for="requests-api-to" data-i18n="audit.to"></label>
+            <input type="date" id="requests-api-to">
+          </div>
+          <button type="submit" class="btn btn-primary" data-i18n="audit.filter"></button>
+        </form>
+        <p class="field-msg" id="requests-api-count" aria-live="polite"></p>
+        <div class="table-wrap">
+          <table class="records-table requests-table">
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="audit.when"></th>
+                <th scope="col" data-i18n="requests.key"></th>
+                <th scope="col" class="requests-org-col" data-i18n="audit.tenant"></th>
+                <th scope="col" data-i18n="requests.operation"></th>
+                <th scope="col" class="num" data-i18n="requests.status"></th>
+                <th scope="col" class="num" data-i18n="requests.ms"></th>
+              </tr>
+            </thead>
+            <tbody id="requests-api-body"></tbody>
+          </table>
+        </div>
+        <p class="records-empty" id="requests-api-empty" data-i18n="requests.apiNone" hidden></p>
+        <button type="button" class="btn btn-ghost" id="requests-api-more" data-i18n="requests.more" hidden></button>
+      </div>
+
+      <div id="requests-retention" role="tabpanel" aria-labelledby="requests-tab-retention" hidden>
+        <h2 data-i18n="requests.retentionTitle"></h2>
+        <p class="hint" data-i18n="requests.retentionIntro"></p>
+        <p class="status" id="retention-status" role="status" hidden></p>
+        <p class="status is-warn" id="retention-off" data-i18n="requests.retentionOff" hidden></p>
+        <form class="audit-filters retention-global" id="retention-global" novalidate>
+          <div>
+            <label for="retention-global-days" data-i18n="requests.retentionGlobal"></label>
+            <input type="number" id="retention-global-days" min="1" inputmode="numeric" aria-describedby="retention-default">
+          </div>
+          <button type="submit" class="btn btn-primary" id="retention-global-save" data-i18n="users.save"></button>
+        </form>
+        <p class="field-msg" id="retention-default"></p>
+        <p class="field-msg" id="retention-space" hidden></p>
+        <form class="audit-filters retention-global" id="retention-max" novalidate hidden>
+          <div>
+            <label for="retention-max-mb" data-i18n="requests.spaceMax"></label>
+            <input type="number" id="retention-max-mb" min="1" inputmode="numeric" aria-describedby="retention-max-hint">
+          </div>
+          <button type="submit" class="btn btn-primary" id="retention-max-save" data-i18n="users.save"></button>
+        </form>
+        <p class="field-msg" id="retention-max-share" hidden></p>
+        <p class="field-msg" id="retention-max-hint" data-i18n="requests.spaceHint" hidden></p>
+        <div id="retention-orgs" hidden>
+          <h3 data-i18n="requests.retentionOrgs"></h3>
+          <div class="table-wrap">
+            <table class="records-table retention-table">
+              <thead>
+                <tr>
+                  <th scope="col" data-i18n="audit.tenant"></th>
+                  <th scope="col" data-i18n="requests.retentionDays"></th>
+                  <th scope="col" class="num" data-i18n="requests.retentionEvents"></th>
+                  <th scope="col" class="num" data-i18n="requests.retentionEstimate"></th>
+                  <th scope="col"><span class="visually-hidden" data-i18n="users.save"></span></th>
+                </tr>
+              </thead>
+              <tbody id="retention-orgs-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p class="footer-links"><a href="privacy" data-i18n="footer.privacy"></a></p>
+    <p class="notice" id="notice" data-i18n="footer.notice"></p>
+  </footer>
+
+  <dialog id="import-dialog" class="import-dialog" aria-labelledby="import-title">
+    <div class="dialog-head">
+      <h2 id="import-title" data-i18n="import.title"></h2>
+      <button type="button" class="dialog-close" id="import-close" data-i18n-attr="aria-label:options.close">×</button>
+    </div>
+    <div class="dialog-body">
+      <p class="hint" data-i18n="import.intro"></p>
+      <label for="import-file" data-i18n="import.file"></label>
+      <input type="file" id="import-file" accept=".xlsx,.csv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="import-limits-title">
+      <p class="import-limits-title" id="import-limits-title" data-i18n="import.limits"></p>
+      <ul class="import-limits" id="import-limits"></ul>
+      <label class="choice import-check"><input type="checkbox" id="import-checklinks"> <span data-i18n="import.checkLinks"></span></label>
+      <label for="import-reason" class="import-reason-label" data-i18n="import.reason"></label>
+      <textarea id="import-reason" class="import-reason" rows="2" maxlength="500" aria-describedby="import-reason-note"></textarea>
+      <p class="field-msg" id="import-reason-note" data-i18n="import.reasonNote"></p>
+      <div id="import-status" class="status" role="status" aria-live="polite" hidden></div>
+      <div id="import-report" hidden>
+        <p class="import-summary" id="import-summary"></p>
+        <p class="field-msg is-warn" id="import-safety" aria-live="polite" hidden></p>
+        <ul class="import-errors" id="import-errors"></ul>
+        <div class="import-links-line">
+          <p class="field-msg" id="import-links-msg" aria-live="polite"></p>
+          <button type="button" class="link-button" id="import-links-stop" data-i18n="job.stop" hidden></button>
+        </div>
+        <ul class="import-warnings" id="import-warnings"></ul>
+        <!-- Section 2.5.9: keys the import would leave with qualified records only -->
+        <div class="import-keys" id="import-keys" hidden>
+          <p id="import-keys-text"></p>
+          <label class="choice"><input type="checkbox" id="import-createkeys" checked> <span data-i18n="import.createKeys"></span></label>
+        </div>
+        <div class="table-wrap import-table-wrap">
+          <table class="records-table import-table">
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="import.col.rows"></th>
+                <th scope="col" data-i18n="records.col.key"></th>
+                <th scope="col" data-i18n="records.col.scope"></th>
+                <th scope="col" data-i18n="records.col.product"></th>
+                <th scope="col" data-i18n="import.col.result"></th>
+              </tr>
+            </thead>
+            <tbody id="import-body"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="import-cancel" data-i18n="options.cancel"></button>
+        <button type="button" class="btn btn-secondary" id="import-stop" data-i18n="import.stop" hidden></button>
+        <button type="button" class="btn btn-primary" id="import-apply" disabled data-i18n="import.apply" data-i18n-params='{"count":0}'></button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Every language a target may be in, named by the browser in the page's language (item 9.4): one list, opened
+       under the row's language field, scrolled and filtered by what is typed (session 17) -->
+  <div class="combo-list" id="language-picker" hidden>
+    <p class="combo-head" id="language-picker-head"></p>
+    <ul role="listbox" id="language-picker-list" data-i18n-attr="aria-label:link.language"></ul>
+  </div>
+  <template id="link-row">
+    <li class="link-row">
+      <p class="row-badge"><span data-i18n="link.defaultBadge"></span> <span class="code">gs1:defaultLink</span></p>
+      <div class="row-grid">
+        <div class="f-type">
+          <label data-i18n="link.type"></label>
+          <select class="link-type"></select>
+        </div>
+        <div class="f-language">
+          <label data-i18n="link.language"></label>
+          <div class="combo">
+            <input class="language" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                   aria-controls="language-picker-list" autocomplete="off" spellcheck="false" autocapitalize="off"
+                   data-i18n-attr="placeholder:link.languagePlaceholder">
+            <button type="button" class="combo-toggle" tabindex="-1" data-i18n-attr="aria-label:link.languageAll;title:link.languageAll">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M7 10l5 5 5-5H7Z"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="f-url">
+          <label data-i18n="link.url"></label>
+          <input class="url" type="url" inputmode="url" data-i18n-attr="placeholder:link.urlPlaceholder">
+        </div>
+        <div class="f-title">
+          <label><span data-i18n="link.title"></span> <span class="opt" data-i18n="link.optional"></span></label>
+          <input class="title" maxlength="120">
+        </div>
+      </div>
+      <p class="row-help"></p>
+      <p class="row-check" hidden></p>
+      <div class="row-actions">
+        <button type="button" class="make-default" data-i18n="link.makeDefault"></button>
+        <button type="button" class="remove" data-i18n="link.remove" data-i18n-attr="aria-label:link.removeAria"></button>
+      </div>
+    </li>
+  </template>
+
+  <script src="i18n.js"></script>
+  <script src="appearance.js"></script>
+  <script src="requests-map.js"></script>
+  <script src="privacy.js"></script>
+  <script src="password.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
