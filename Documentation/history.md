@@ -2378,6 +2378,22 @@ refusals were approved first; thirteen mutations were tried, one caught only aft
 warning was added. From this point the owner asked for the recommended option to be taken on every question.
 
 
+## Session 90 — the electronic signature
+
+The second part of G-25 ([ADR 0075](adr/0075-reason-for-change-and-signature.md) §3, code `876fc0b`) lets an organisation
+require that every change of a safety-critical link, and its approval, be signed: the person types their password again
+and, with two-step verification, a code of their app, as 21 CFR Part 11 asks of a signing (two components entered
+again) and EU GMP Annex 11 of a change to data that matters to a patient. The signature follows the reason's path: the
+portal refuses an unsigned write with a code that says whether a code is asked, and the reason dialog shows the password
+and the code; it checks them with the throttles of a password confirmation and of a code, so that a guessed password is
+counted while others' mistakes never lock a person out. The journal event keeps a list of signatures with their meaning
+— the author's, then the approver's when a signed change was held — sealed with the version; the audit trail, its CSV
+and the record's history show them. What cannot sign was decided in the ADR and kept: an API key is refused unless
+approval is on, when the approver signs; an account that signs in only through single sign-on has no password to sign
+with. An import is signed once at its last step and keeps the signature, never the password. The owner's standing
+decision applied: the mock-ups of the Security tab, the dialog with the password and the code, the approver's dialog and
+the audit trail were made, saved in the maintainer's folder and followed. With it, G-25 is done.
+
 ## Session 89 — the alert on recall walk-ups
 
 The last part of G-7 ([ADR 0074](adr/0074-safety-critical-hosts-and-recall-walk-ups.md) §3, code `06ba664`) watches the

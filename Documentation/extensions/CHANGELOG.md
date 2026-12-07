@@ -2,6 +2,28 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### An electronic signature on safety-critical links (session 90)
+- **Added: an electronic signature that an organisation may require** (backlog item 10.3, gap G-25 completed;
+  [ADR 0075](../adr/0075-reason-for-change-and-signature.md) §3; code `876fc0b`): on the Organisation page's
+  **Security** tab, **Require an electronic signature for changes of safety-critical links** (off by default; it
+  includes the reason for change). With it on, whoever creates, changes or removes a recall status, safety information,
+  patient leaflet, summary of product characteristics or instructions for use signs the change with their password —
+  and the code of their app when they use two-step verification —, and whoever approves such a change signs the
+  approval. The editor asks in the reason dialog; an import is signed once at its last step; a wrong password or code
+  refuses the write and counts towards the sign-in's lock.
+- **Added: the signature in the audit trail**: who signed, with its meaning (authorship or approval), the method and
+  the time, sealed in the journal with the version, shown in the audit trail's *Detail* column, in four new columns at
+  the end of its CSV (`signed_by`, `signature_meaning`, `signature_method`, `signed_at`) and in the editor's **History**
+  panel; a change held for approval keeps its author's signature and is written with the approver's after it.
+- **Limits:** API keys cannot sign: with the signature on, their changes of safety-critical links are refused (403
+  `signature.required`) unless approval by a second person is also on, when the change waits and its approver signs.
+  Accounts that sign in only through single sign-on have no password in the portal and cannot sign.
+- **Operators:** `git pull`, then `docker compose up -d --build`; nothing to add to `.env`; nothing changes until an
+  organisation switches it on. **Integrators:** a record's `PUT` or `DELETE` that changes a safety-critical link of an
+  organisation requiring a signature is answered 403 `signature.required` (or 202, held, when approval is on); the audit
+  trail's CSV has four more columns at its end. **Translators:** the new texts are drafts in the ten languages other
+  than Portuguese and English.
+
 ### A reason for changes of safety-critical links (session 89)
 - **Added: a reason for change that an organisation may require** (backlog item 10.3, gap G-25;
   [ADR 0075](../adr/0075-reason-for-change-and-signature.md) §2; code `cb9f6cb`): on the Organisation page's

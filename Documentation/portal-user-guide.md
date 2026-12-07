@@ -511,7 +511,8 @@ waits for another editor or administrator to approve it, as a save does (section
 
 **History** (under the steps) lists the versions of the record saved through the portal, newest first:
 when, what (*Record created*, *Record changed*, *Record deleted*, *Spreadsheet import*) and who, and under a version
-the **reason for change** given with it (*Reason: …*).
+the **reason for change** given with it (*Reason: …*) and its electronic signatures (*Signed by maria (authorship,
+password) on …*).
 
 **Restore this version** (editors and administrators, on every version except the current one, and on a
 deletion) brings that version's description and targets back into the form. Nothing changes on the
@@ -778,7 +779,9 @@ record; the **Default** column marks the target that opens first.
 2. Optionally tick **Also check that the addresses answer** (section 13), and type a **Reason for change** for every
    record of the import: the audit trail keeps it with each version. When the organisation requires a reason for
    changes of safety-critical links (section 14, *Security*), a record whose safety-critical links the import changes
-   is not written without one (*The organisation requires a reason…* in its row); the others are.
+   is not written without one (*The organisation requires a reason…* in its row); the others are. When it requires an
+   electronic signature, **Apply** first opens **Sign the change**: give the reason and your password (and the code of
+   your app, with two-step verification) once, for every record; **Cancel** applies nothing.
 3. The portal checks every row with the editor's rules and shows a **preview** — *New*, *Changed*,
    *Unchanged*, *With errors* — and, for every wrong row, the row number and the reason (an invalid
    identifier, an address without `https://`, an unknown language, two default targets…). A record with a
@@ -1139,6 +1142,20 @@ each write. With approval by a second person on too, the reason is asked first a
 default; the audit trail records each change (*Reason required for safety-critical links changed*). Read only in
 support access. On the operator's page it applies to the codes no organisation holds.
 
+Under it, **Electronic signature on safety-critical links** ([ADR 0075](adr/0075-reason-for-change-and-signature.md)
+§3): with **Require an electronic signature for changes of safety-critical links** on and saved, whoever creates,
+changes or removes a link of those five types, and whoever approves such a change, signs it. **Save links** (or
+**Delete record**) then opens **Sign the change**: type the reason (the signature includes it) and your **Password** —
+and the **Code of the authenticator app** when you use two-step verification (a recovery code does not sign) — then
+**Sign and save** (or **Sign and delete**). A wrong password or code asks again (*The password or the code is not
+right…*); too many wrong ones lock signing for a while, as at sign-in. On the **Approvals** screen, **Approve** then
+opens **Approve with a signature** (*meaning approval*): **Sign and approve**. The audit trail and the History panel
+show who signed, with the meaning and the method (*Signed by ana (approval, password and code) on …*). API keys cannot
+sign: with the signature on, their changes of these links are refused unless approval by a second person is on too, and
+then the person who approves signs. An account that signs in only through single sign-on has no password in the portal
+and cannot sign (*Your account signs in only through single sign-on…*). Off by default; the audit trail records each
+change (*Signature required for safety-critical links changed*). Read only in support access.
+
 Under the table, **Scheduled checks of safety-critical links** ([ADR 0073](adr/0073-safety-critical-links.md)): the
 portal checks by itself whether the addresses of the five safety-critical types answer — **Daily** (as it starts),
 **Weekly** or **Off**; choose and **Save** (the audit trail records it). When an address fails in two checks in a row,
@@ -1196,6 +1213,8 @@ expires. Approving it writes the change with its author's reason.
 ![The Approvals screen](images/guide/approvals.png)
 
 - **Approve** writes the change as it was sent, after a confirmation; it takes effect at once for whoever scans the code.
+  When the organisation requires an electronic signature (section 14, *Security*), it then asks for your password (and
+  code) in **Approve with a signature**.
   If the record changed since the change was sent, the approval is refused and the change discarded: *The record changed
   after this change was sent*; its author is told to make it again.
 - **Reject** discards it, with an optional reason that its author receives by e-mail.
@@ -1388,8 +1407,9 @@ it, and that is recorded too.
 exports and user administration.
 
 Filter by **User**, by date (**From**, **To**) and by **Identifier or text** (a GTIN, a prefix, *import*, words of
-a reason for change…), then **Filter**. The *Detail* column shows a change's reason (*Reason: …*). **Export CSV**
-downloads the same events for Excel, the reason in its last column. An administrator limited to some GS1
+a reason for change…), then **Filter**. The *Detail* column shows a change's reason (*Reason: …*) and electronic
+signatures (*Signed by … (authorship, password) on …*). **Export CSV** downloads the same events for Excel, the reason
+and the signature's four columns (*signed_by*, *signature_meaning*, *signature_method*, *signed_at*) at its end. An administrator limited to some GS1
 Company Prefixes sees only the record events of those prefixes.
 
 Each organisation has its own audit trail: its administrators see only its events. What the server
