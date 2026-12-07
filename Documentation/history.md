@@ -2378,6 +2378,15 @@ refusals were approved first; thirteen mutations were tried, one caught only aft
 warning was added. From this point the owner asked for the recommended option to be taken on every question.
 
 
+## Session 90 — release 3.6.0
+
+The changelog's unreleased section, sessions 87 to 90, became **3.6.0** (7 December), the release of backlog item
+10.3: the controls for healthcare the owner chose from the threat model's gaps, from the second factor to the addresses
+of API keys (ADR 0072 to ADR 0076). A lead paragraph says what an update asks of server administrators (two-step
+verification at their next sign-in), of people whose password is in the list of breached passwords, and what
+integrators of the tenant API may notice. It is a minor release: nothing to migrate and nothing to add to `.env`, but
+new behaviour people meet.
+
 ## Session 90 — the addresses an API key may be used from
 
 The second part of G-26 (ADR 0076 §3, code `6d6c116`) lets an organisation bind each API key to the servers of its

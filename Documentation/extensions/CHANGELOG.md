@@ -1,6 +1,24 @@
 # Changelog
 
-## Unreleased (branch gs1br/develop)
+## 3.6.0 — 7 December 2026
+
+The controls for healthcare the owner chose from the threat model (backlog item 10.3, sessions 87 to 90,
+[ADR 0072](../adr/0072-second-factor.md) to [ADR 0076](../adr/0076-breached-passwords-and-api-key-addresses.md)): a
+second factor at sign-in, required of server administrators; safety-critical links (recall status, safety information,
+patient leaflet, summary of product characteristics, instructions for use) told to the organisation's administrators
+when they change, checked on a schedule, approved by a second person, limited to a list of hosts and watched for recall
+walk-ups; a reason for change and an electronic signature on them; passwords found in breaches refused; and the
+addresses an API key may be used from. Every control an organisation chooses is off by default. A minor release of v3:
+the same architecture and services, an installation of 3.5.0 upgraded in place, no stored data to migrate and nothing
+to add to `.env`. It is minor rather than a patch because it adds behaviour people meet.
+
+To update an installation: `git pull`; `docker compose up -d --build`. **Server administrators** must set up two-step
+verification at their next sign-in (an authenticator app). **People whose password is in the list of breached
+passwords** are asked to change it at their next sign-in; a first administrator in `.env` with such a password is not
+created. **Integrators** of the tenant API: a change of a safety-critical link may be answered 202 (held for approval)
+or 403 `signature.required` when the organisation asks for them; a key limited to addresses answers 403
+`api.addressNotAllowed` from any other; the audit trail's CSV has five more columns at its end. **Translators:** the new
+texts are drafts in the ten languages other than Portuguese and English.
 
 ### The addresses an API key may be used from (session 90)
 - **Added: allowed addresses per API key** (backlog item 10.3, gap G-26 completed;

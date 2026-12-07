@@ -4,7 +4,9 @@ Every finding of the assessment is fixed and released in **3.2.0** (23 November 
 added (F-001 to F-033) and 6 in code that came from the official GS1 Resolver CE (U-001 to U-006). The residuals
 worth doing that their fixes left are released in **3.3.0** (1 December 2026); of the others, two are released in
 **3.4.0** (4 December 2026) and the rest are accepted as limits an operator should know (§5). Phase 2, the
-adversarial verification, found nine more, F-034 to F-042, fixed and released in **3.5.0** (5 December 2026). This page says what was assessed, how, what was fixed and with what proof. It is
+adversarial verification, found nine more, F-034 to F-042, fixed and released in **3.5.0** (5 December 2026). The controls for healthcare chosen from the threat model's gaps
+(a second factor, safety-critical links, a reason for change and an electronic signature, breached passwords, API key
+addresses) are released in **3.6.0** (7 December 2026). This page says what was assessed, how, what was fixed and with what proof. It is
 kept in step by each fix ([ADR 0055](adr/0055-public-assessment-record.md)).
 
 ## 1. Why, and what it covers
@@ -51,7 +53,7 @@ branch; the ADR says what was decided and why, and the [changelog](extensions/CH
 | F-002 | Deleting one record without rewriting its key | Integrity | High | [0023](adr/0023-record-level-delete.md) | `f5642c5` | 3.2.0 |
 | F-003 | The level that answered a scan reported; a strict mode and warnings for safety-critical links | Routing | High | [0022](adr/0022-answering-level.md) | `9114e49` | 3.2.0 |
 | F-004 | The client's address taken from trusted proxies only | Authentication | Medium | [0021](adr/0021-data-entry-api-closed.md) | `4d96de1` | 3.2.0 |
-| F-005 | Failed sign-ins slowed per user name and address instead of locking accounts; a second factor at sign-in, required of server administrators | Authentication | Medium | [0072](adr/0072-second-factor.md) | `5527110`, `1fb3f5b` | 3.2.0; second factor: unreleased |
+| F-005 | Failed sign-ins slowed per user name and address instead of locking accounts; a second factor at sign-in, required of server administrators | Authentication | Medium | [0072](adr/0072-second-factor.md) | `5527110`, `1fb3f5b` | 3.2.0; second factor: 3.6.0 |
 | F-006 | Single sign-on domains proved by DNS before they route anyone | Authentication | Medium | [0025](adr/0025-sso-domain-proof-and-subject.md) | `1699d51` | 3.2.0 |
 | F-007 | Single sign-on: a verified e-mail and the provider's subject required | Authentication | Medium | [0025](adr/0025-sso-domain-proof-and-subject.md) | `1699d51` | 3.2.0 |
 | F-008 | The journal written before each change, sealed in chains, verified daily, insert-only in its own database | Audit | Medium | [0026](adr/0026-journal-integrity.md) | `e51f0c1` | 3.2.0 |
