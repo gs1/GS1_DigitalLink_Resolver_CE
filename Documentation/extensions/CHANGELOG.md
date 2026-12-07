@@ -2,6 +2,21 @@
 
 ## Unreleased (branch gs1br/develop)
 
+### A reason for changes of safety-critical links (session 89)
+- **Added: a reason for change that an organisation may require** (backlog item 10.3, gap G-25;
+  [ADR 0075](../adr/0075-reason-for-change-and-signature.md) §2; code `cb9f6cb`): on the Organisation page's
+  **Security** tab, **Require a reason for changes of safety-critical links** (off by default). With it on, creating,
+  changing or removing a recall status, safety information, patient leaflet, summary of product characteristics or
+  instructions for use needs a reason: the editor asks for it in a dialog when it saves or deletes such a change, an
+  import takes one for all its records, and the tenant API a `reason` in the body (or `?reason=` on a delete).
+- **Added: the reason in the audit trail**: kept with the version in the sealed journal, shown in the audit trail's
+  *Detail* column (searchable, and in a new last column `reason` of its CSV), in the editor's **History** panel and on
+  the **Approvals** screen; a change held for approval keeps its author's reason and is written with it.
+- **Operators:** `git pull`, then `docker compose up -d --build`; nothing to add to `.env`; nothing changes until an
+  organisation switches it on. **Integrators:** the record's `PUT` takes `reason` (at most 500 characters); a refusal
+  for a missing reason is 422 `change.reasonRequired`; the audit trail's CSV has one more column at its end.
+  **Translators:** the new texts are drafts in the ten languages other than Portuguese and English.
+
 ### An alert when recall status requests are answered by a less specific record (session 89)
 - **Added: a daily check of recall walk-ups** (backlog item 10.3, gap G-7;
   [ADR 0074](../adr/0074-safety-critical-hosts-and-recall-walk-ups.md) §3; code `06ba664`): once a day, the portal reads

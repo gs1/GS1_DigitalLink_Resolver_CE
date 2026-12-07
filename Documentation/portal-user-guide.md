@@ -510,7 +510,8 @@ waits for another editor or administrator to approve it, as a save does (section
 ![History of a record](images/guide/history.png)
 
 **History** (under the steps) lists the versions of the record saved through the portal, newest first:
-when, what (*Record created*, *Record changed*, *Record deleted*, *Spreadsheet import*) and who.
+when, what (*Record created*, *Record changed*, *Record deleted*, *Spreadsheet import*) and who, and under a version
+the **reason for change** given with it (*Reason: …*).
 
 **Restore this version** (editors and administrators, on every version except the current one, and on a
 deletion) brings that version's description and targets back into the form. Nothing changes on the
@@ -774,7 +775,10 @@ record; the **Default** column marks the target that opens first.
    format); split larger files. Only the first 64 columns of the first sheet are read, and an Excel file whose
    contents unpack into more than 32 MB is refused (*Once unpacked, the file holds more than 32 MB…*); a spreadsheet
    with the import's columns never comes near either.
-2. Optionally tick **Also check that the addresses answer** (section 13).
+2. Optionally tick **Also check that the addresses answer** (section 13), and type a **Reason for change** for every
+   record of the import: the audit trail keeps it with each version. When the organisation requires a reason for
+   changes of safety-critical links (section 14, *Security*), a record whose safety-critical links the import changes
+   is not written without one (*The organisation requires a reason…* in its row); the others are.
 3. The portal checks every row with the editor's rules and shows a **preview** — *New*, *Changed*,
    *Unchanged*, *With errors* — and, for every wrong row, the row number and the reason (an invalid
    identifier, an address without `https://`, an unknown language, two default targets…). A record with a
@@ -1125,6 +1129,16 @@ change (*Approval by a second person changed*). Read only in support access.
 
 ![The Security tab's approval by a second person](images/guide/approval-setting.png)
 
+Last, **Reason for changes of safety-critical links** ([ADR 0075](adr/0075-reason-for-change-and-signature.md) §2):
+with **Require a reason for changes of safety-critical links** on and saved, whoever creates, changes or removes a
+link of those five types gives the reason, which the audit trail keeps with the version. In the editor, **Save
+links** (or **Delete record**) then opens **Reason for change**, naming the record and its changes: type the reason
+and select **Save with this reason** (or **Delete with this reason**); **Cancel** saves nothing. A save that changes
+no safety-critical link is never asked. An import takes one reason for all its records, and the API a `reason` with
+each write. With approval by a second person on too, the reason is asked first and travels with the change. Off by
+default; the audit trail records each change (*Reason required for safety-critical links changed*). Read only in
+support access. On the operator's page it applies to the codes no organisation holds.
+
 Under the table, **Scheduled checks of safety-critical links** ([ADR 0073](adr/0073-safety-critical-links.md)): the
 portal checks by itself whether the addresses of the five safety-critical types answer — **Daily** (as it starts),
 **Weekly** or **Off**; choose and **Save** (the audit trail records it). When an address fails in two checks in a row,
@@ -1175,8 +1189,9 @@ organisation has none yet*).
 When the organisation requires approval of changes to safety-critical links (*Security*, above), its editors and
 administrators find **Approvals** in the menu ([ADR 0073](adr/0073-safety-critical-links.md) §4). The screen lists the
 changes waiting, newest first: the record, each change in full (`+` added, `−` removed, `~` changed, with the link type,
-its languages and the address, before → after), who sent it and how (the editor, an import, an API key), when, and when
-it expires.
+its languages and the address, before → after), the **reason** its author gave (*Reason: …*, when the organisation
+requires one or the author gave one), who sent it and how (the editor, an import, an API key), when, and when it
+expires. Approving it writes the change with its author's reason.
 
 ![The Approvals screen](images/guide/approvals.png)
 
@@ -1372,8 +1387,9 @@ it, and that is recorded too.
 (and refused sign-ins), sign-outs, password changes, record creations, changes and deletions, imports,
 exports and user administration.
 
-Filter by **User**, by date (**From**, **To**) and by **Identifier or text** (a GTIN, a prefix, *import*…),
-then **Filter**. **Export CSV** downloads the same events for Excel. An administrator limited to some GS1
+Filter by **User**, by date (**From**, **To**) and by **Identifier or text** (a GTIN, a prefix, *import*, words of
+a reason for change…), then **Filter**. The *Detail* column shows a change's reason (*Reason: …*). **Export CSV**
+downloads the same events for Excel, the reason in its last column. An administrator limited to some GS1
 Company Prefixes sees only the record events of those prefixes.
 
 Each organisation has its own audit trail: its administrators see only its events. What the server

@@ -2396,3 +2396,13 @@ as a text key, and that the Alerts screen refused to filter by it; both are fixe
 the rule and the messages, the browser program of the safety warnings the tab, the overview and the Alerts screen;
 eighteen mutations were tried, one escaped at first — a check due every round, which sent no second message only because
 the reminder waited a day — and was caught once the test looked at when the scope was last checked.
+
+The same session went on with G-25 ([ADR 0075](adr/0075-reason-for-change-and-signature.md), `c70c2fa`), the owner's
+standing decision choosing each recommended option: a reason for change that an organisation may require for changes of
+safety-critical links, first, and an electronic signature for the same changes and their approval next. The reason
+(`cb9f6cb`) is asked where every write already passes, before a change is held for approval, so the editor, a delete,
+an import and the tenant API behave alike; the editor learns that one is needed from the refusal itself and asks in a
+dialog, so a save that needs none is never slowed. The reason goes into the journal event, sealed with the version, and
+so into the audit trail, its search and CSV, and the record's history; a held change keeps its author's reason. The
+mock-ups of the Security tab, the dialog, the History panel, the audit trail, the import and the Approvals screen were
+made, saved and followed; twenty-five mutations were tried and all were caught.
