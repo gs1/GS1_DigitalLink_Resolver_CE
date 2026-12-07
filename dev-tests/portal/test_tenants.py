@@ -302,8 +302,9 @@ check("the server administrator's trail: the operator's events and what operator
       and not any(e["user"] in ("ana", "bia", "dino") for e in root_events)
       and any(e.get("tenantName") == "Acme Foods" for e in root_events), root_events)
 csv_text = root.get("/portal/api/audit.csv").data.decode("utf-8-sig")
-check("audit CSV: organisation and by-operator columns", csv_text.splitlines()[0].endswith(";organisation;by_operator")
-      and ";Acme Foods;yes" in csv_text, csv_text[:300])
+check("audit CSV: organisation and by-operator columns (then the reason for change, ADR 0075)",
+      csv_text.splitlines()[0].endswith(";organisation;by_operator;reason")
+      and ";Acme Foods;yes;" in csv_text, csv_text[:300])
 bad, r = client("ana", "wrong-password-xx")
 check("a failed sign-in of a tenant user goes to the tenant's trail",
       store.col("journal").find_one({"action": "login-failed", "user": "ana"})["tenant"] == acme["id"])

@@ -586,6 +586,24 @@
     </div>
   </dialog>
 
+  <!-- The reason for a change of safety-critical links, asked when the organisation requires one (ADR 0075, section 2.5) -->
+  <dialog id="reason-dialog" class="session-dialog ask-dialog" aria-labelledby="reason-title" aria-describedby="reason-text">
+    <div class="dialog-head">
+      <h2 id="reason-title" data-i18n="reason.dialogTitle"></h2>
+    </div>
+    <div class="dialog-body">
+      <p id="reason-text"></p>
+      <ul id="reason-changes" class="reason-changes"></ul>
+      <p class="field-msg" data-i18n="reason.dialogNote"></p>
+      <label for="reason-input" data-i18n="reason.label"></label>
+      <textarea id="reason-input" rows="3" maxlength="500"></textarea>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="reason-cancel" data-i18n="options.cancel"></button>
+        <button type="button" class="btn btn-primary" id="reason-ok" disabled></button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Rejecting a change waiting for approval, with an optional reason told to its author (ADR 0073, section 4.6) -->
   <dialog id="reject-dialog" class="session-dialog ask-dialog" aria-labelledby="reject-title">
     <div class="dialog-head">
@@ -1728,6 +1746,9 @@
       <p class="import-limits-title" id="import-limits-title" data-i18n="import.limits"></p>
       <ul class="import-limits" id="import-limits"></ul>
       <label class="choice import-check"><input type="checkbox" id="import-checklinks"> <span data-i18n="import.checkLinks"></span></label>
+      <label for="import-reason" class="import-reason-label" data-i18n="import.reason"></label>
+      <textarea id="import-reason" class="import-reason" rows="2" maxlength="500" aria-describedby="import-reason-note"></textarea>
+      <p class="field-msg" id="import-reason-note" data-i18n="import.reasonNote"></p>
       <div id="import-status" class="status" role="status" aria-live="polite" hidden></div>
       <div id="import-report" hidden>
         <p class="import-summary" id="import-summary"></p>

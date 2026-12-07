@@ -205,6 +205,49 @@ with sync_playwright() as p:
     eva_pt.click("#ask-ok"); eva_pt.wait_for_timeout(1200)
     check("…withdrawn by its author", "retirada" in visible_text(eva_pt, "#approvals-status")
           and eva_pt.is_visible("#approvals-empty"), visible_text(eva_pt, "#approvals-status"))
+
+    # ------------------------------------------------------------ a reason for change (ADR 0075 §2)
+    portal.store.col("tenants").update_one({"_id": acme["id"]}, {"$set": {"approvalRequired": False}})
+    ana.goto(BASE + "#organisation"); ana.reload(); ana.wait_for_timeout(900)
+    ana.click("#org-tab-security"); ana.wait_for_timeout(400)
+    check("the Security tab: the reason for change, its explanation, off",
+          "Reason for changes of safety-critical links" in visible_text(ana, "#org-reason")
+          and not ana.is_checked("#org-reason-required") and "Off" in visible_text(ana, "#org-reason-state"),
+          visible_text(ana, "#org-reason"))
+    ana.check("#org-reason-required"); ana.click("#org-save-reason"); ana.wait_for_timeout(800)
+    check("…switched on and saved; the state says who", "now required" in visible_text(ana, "#org-status")
+          and "On · changed on" in visible_text(ana, "#org-reason-state")
+          and "by ana" in visible_text(ana, "#org-reason-state"), visible_text(ana, "#org-status"))
+    open_record(eva)
+    eva.locator("#links .link-row").last.locator(".url").fill("https://farma.example/leaflet-v4.pdf")
+    eva.wait_for_timeout(300)
+    eva.click("#save"); eva.wait_for_timeout(1000)
+    check("saving a changed leaflet asks for the reason: the record, the change, the button waiting for a text",
+          eva.is_visible("#reason-dialog") and f"/01/{G}" in visible_text(eva, "#reason-text")
+          and "~ gs1:epil" in visible_text(eva, "#reason-changes") and eva.is_disabled("#reason-ok")
+          and visible_text(eva, "#reason-ok") == "Save with this reason", visible_text(eva, "#reason-dialog"))
+    shot(eva, "reason-dialog")
+    eva.click("#reason-cancel"); eva.wait_for_timeout(500)
+    stored = portal.read_entries(f"/01/{G}")[0]
+    check("…cancelled: nothing saved, no error shown", not eva.is_visible("#reason-dialog")
+          and not any("leaflet-v4" in l.get("href", "") for e in stored for l in e.get("links") or [])
+          and not eva.is_visible("#status.is-error"))
+    eva.click("#save"); eva.wait_for_timeout(1000)
+    eva.fill("#reason-input", "Leaflet version 4 approved"); eva.click("#reason-ok"); eva.wait_for_timeout(1200)
+    stored = portal.read_entries(f"/01/{G}")[0]
+    check("…with the reason given: saved", any("leaflet-v4" in l.get("href", "") for e in stored
+                                               for l in e.get("links") or [])
+          and "saved" in visible_text(eva, "#status").lower(), visible_text(eva, "#status"))
+    eva.click("#history-toggle"); eva.wait_for_timeout(800)
+    check("…the History panel shows the reason under the version", "Reason: Leaflet version 4 approved"
+          in visible_text(eva, "#history-list"), visible_text(eva, "#history-list"))
+    ana.goto(BASE + "#audit"); ana.wait_for_timeout(1200)
+    check("…and the audit trail in its Detail column", "Reason: Leaflet version 4 approved"
+          in visible_text(ana, "#audit-body"), visible_text(ana, "#audit-body")[:300])
+    eva.goto(BASE + "#records"); eva.wait_for_timeout(900)
+    eva.click("#records-import"); eva.wait_for_timeout(400)
+    check("the import dialog has an optional reason for change for every record", eva.is_visible("#import-reason")
+          and "Reason for change (optional)" in eva.inner_text("label[for=import-reason]"))
     browser.close()
 
 print(f"\n{len(failures)} failure(s)")

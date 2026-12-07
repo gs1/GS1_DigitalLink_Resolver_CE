@@ -86,7 +86,7 @@
    "put": {
     "operationId": "putRecord",
     "summary": "Creates or replaces one record",
-    "description": "Scope `records:write`. The first link is the record's default link unless `defaultLinkType` names another of its types. Links are matched on link type, languages and context: links the record had and the body lacks are removed. The answer lists `warnings` about safety-critical link types and near-duplicate batch or serial values (ADR 0022, section 2.5); they never refuse the save. With `If-Match` (the `ETag` of a read, or `*`) or `If-None-Match: *` (create only), the save is made only while the record is as read (ADR 0058), else 412 `record.changed` with nothing written; without them the last save wins. When the organisation requires a second person's approval (ADR 0073 §4) and the change adds, removes or changes a safety-critical link (recall status, safety information, patient leaflet, summary of product characteristics, instructions for use), the answer is 202 `approval.pending` with the pending change's id and nothing is written until another editor or administrator approves it in the portal; while it waits, another change of the record's safety-critical links is refused (409 `approval.pendingExists`).",
+    "description": "Scope `records:write`. The first link is the record's default link unless `defaultLinkType` names another of its types. Links are matched on link type, languages and context: links the record had and the body lacks are removed. The answer lists `warnings` about safety-critical link types and near-duplicate batch or serial values (ADR 0022, section 2.5); they never refuse the save. With `If-Match` (the `ETag` of a read, or `*`) or `If-None-Match: *` (create only), the save is made only while the record is as read (ADR 0058), else 412 `record.changed` with nothing written; without them the last save wins. When the organisation requires a second person's approval (ADR 0073 §4) and the change adds, removes or changes a safety-critical link (recall status, safety information, patient leaflet, summary of product characteristics, instructions for use), the answer is 202 `approval.pending` with the pending change's id and nothing is written until another editor or administrator approves it in the portal; while it waits, another change of the record's safety-critical links is refused (409 `approval.pendingExists`). When the organisation requires a reason for change (ADR 0075 §2) and the save changes a safety-critical link, the body's `reason` is required (422 `change.reasonRequired`, nothing written); a reason given otherwise is kept all the same.",
     "parameters": [{"$ref": "#/components/parameters/IfMatch"}, {"$ref": "#/components/parameters/IfNoneMatch"}],
     "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RecordInput"}}}},
     "responses": {
@@ -107,8 +107,8 @@
    "delete": {
     "operationId": "deleteRecord",
     "summary": "Deletes one record, keeping the key's others",
-    "description": "Scope `records:write`. With `If-Match` (the `ETag` of a read), the record is deleted only while it is as read (ADR 0058), else 412 `record.changed`. When the organisation requires a second person's approval (ADR 0073 §4) and the change adds, removes or changes a safety-critical link (recall status, safety information, patient leaflet, summary of product characteristics, instructions for use), the answer is 202 `approval.pending` with the pending change's id and nothing is written until another editor or administrator approves it in the portal; while it waits, another change of the record's safety-critical links is refused (409 `approval.pendingExists`).",
-    "parameters": [{"$ref": "#/components/parameters/IfMatch"}],
+    "description": "Scope `records:write`. With `If-Match` (the `ETag` of a read), the record is deleted only while it is as read (ADR 0058), else 412 `record.changed`. When the organisation requires a second person's approval (ADR 0073 §4) and the change adds, removes or changes a safety-critical link (recall status, safety information, patient leaflet, summary of product characteristics, instructions for use), the answer is 202 `approval.pending` with the pending change's id and nothing is written until another editor or administrator approves it in the portal; while it waits, another change of the record's safety-critical links is refused (409 `approval.pendingExists`). When the organisation requires a reason for change (ADR 0075 §2) and the record holds safety-critical links, `reason` is required (422 `change.reasonRequired`, nothing deleted).",
+    "parameters": [{"$ref": "#/components/parameters/IfMatch"}, {"name": "reason", "in": "query", "required": false, "description": "The reason for change, kept in the audit trail (at most 500 characters)", "schema": {"type": "string", "maxLength": 500}}],
     "responses": {
      "200": {"description": "Deleted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Message"}}}},
      "202": {"$ref": "#/components/responses/Held"},
@@ -117,6 +117,7 @@
      "404": {"$ref": "#/components/responses/NotFound"},
      "409": {"$ref": "#/components/responses/Conflict"},
      "412": {"$ref": "#/components/responses/Changed"},
+     "422": {"$ref": "#/components/responses/Invalid"},
      "429": {"$ref": "#/components/responses/RateLimit"},
      "502": {"$ref": "#/components/responses/Upstream"}
     }
@@ -221,7 +222,8 @@
      "description": {"type": "string", "description": "What the item is (shown in the resolver's pages and the portal)"},
      "links": {"type": "array", "minItems": 1, "maxItems": 20, "items": {"$ref": "#/components/schemas/Link"}},
      "defaultLinkType": {"type": "string", "description": "The link type of the default link (default: the first link's)"},
-     "landingPage": {"type": "boolean", "description": "The item's page as the record's default target: a gs1:defaultLink to the resolver's page of the record's links (Documentation/adr/0011-item-page.md). Each record of a key chooses for itself: the key's other records keep their own default targets (explicit default links, written by the portal)"}
+     "landingPage": {"type": "boolean", "description": "The item's page as the record's default target: a gs1:defaultLink to the resolver's page of the record's links (Documentation/adr/0011-item-page.md). Each record of a key chooses for itself: the key's other records keep their own default targets (explicit default links, written by the portal)"},
+     "reason": {"type": "string", "maxLength": 500, "description": "The reason for change (ADR 0075 §2), kept in the audit trail with the version; required (422 `change.reasonRequired`) when the organisation asks for one and the save adds, changes or removes a safety-critical link; at most 500 characters (422 `change.reasonTooLong`)"}
     }
    },
    "Record": {

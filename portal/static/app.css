@@ -1055,3 +1055,12 @@ body:not([data-operator-view="true"]) .needs-operator-view { display: none !impo
 .approvals-table td .code { display: block; font-family: var(--mono); white-space: nowrap; }
 .target-scope { border: 0; padding: 0; margin: .75rem 0 .5rem; }
 .target-scope legend { font-weight: 600; margin-bottom: .35rem; }
+
+/* A reason for change (ADR 0075): on its own line under a version of the History panel, a pending change's lines and
+   in the reason dialog's list of changes */
+.history-list .history-reason { flex-basis: 100%; order: 9; margin-top: .2rem; }
+.approval-reason { display: block; margin-top: .3rem; color: var(--muted, #5A6472); }
+.reason-setting { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--line, #D5DAE1); }
+.reason-changes { margin: .2rem 0 .8rem 1.1rem; overflow-wrap: anywhere; }
+.import-reason { width: 100%; box-sizing: border-box; }
+.import-reason-label { display: block; margin-top: .8rem; font-weight: 600; }

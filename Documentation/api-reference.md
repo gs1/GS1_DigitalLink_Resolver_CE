@@ -103,7 +103,7 @@ Scope `records:read`. The `ETag` header is the record's revision: send it back a
 
 `PUT /portal/api/v1/records/{key}/{value}` — Creates or replaces one record
 
-Scope `records:write`. The first link is the record's default link unless `defaultLinkType` names another of its types. Links are matched on link type, languages and context: links the record had and the body lacks are removed. The answer lists `warnings` about safety-critical link types and near-duplicate batch or serial values (ADR 0022, section 2.5); they never refuse the save. With `If-Match` (the `ETag` of a read, or `*`) or `If-None-Match: *` (create only), the save is made only while the record is as read (ADR 0058), else 412 `record.changed` with nothing written; without them the last save wins. When the organisation requires a second person's approval (ADR 0073 §4) and the change adds, removes or changes a safety-critical link (recall status, safety information, patient leaflet, summary of product characteristics, instructions for use), the answer is 202 `approval.pending` with the pending change's id and nothing is written until another editor or administrator approves it in the portal; while it waits, another change of the record's safety-critical links is refused (409 `approval.pendingExists`).
+Scope `records:write`. The first link is the record's default link unless `defaultLinkType` names another of its types. Links are matched on link type, languages and context: links the record had and the body lacks are removed. The answer lists `warnings` about safety-critical link types and near-duplicate batch or serial values (ADR 0022, section 2.5); they never refuse the save. With `If-Match` (the `ETag` of a read, or `*`) or `If-None-Match: *` (create only), the save is made only while the record is as read (ADR 0058), else 412 `record.changed` with nothing written; without them the last save wins. When the organisation requires a second person's approval (ADR 0073 §4) and the change adds, removes or changes a safety-critical link (recall status, safety information, patient leaflet, summary of product characteristics, instructions for use), the answer is 202 `approval.pending` with the pending change's id and nothing is written until another editor or administrator approves it in the portal; while it waits, another change of the record's safety-critical links is refused (409 `approval.pendingExists`). When the organisation requires a reason for change (ADR 0075 §2) and the save changes a safety-critical link, the body's `reason` is required (422 `change.reasonRequired`, nothing written); a reason given otherwise is kept all the same.
 
 | Parameter | In | Required | Type | Meaning |
 |---|---|---|---|---|
@@ -134,7 +134,7 @@ Request body (required): [RecordInput](#schema-recordinput).
 
 `DELETE /portal/api/v1/records/{key}/{value}` — Deletes one record, keeping the key's others
 
-Scope `records:write`. With `If-Match` (the `ETag` of a read), the record is deleted only while it is as read (ADR 0058), else 412 `record.changed`. When the organisation requires a second person's approval (ADR 0073 §4) and the change adds, removes or changes a safety-critical link (recall status, safety information, patient leaflet, summary of product characteristics, instructions for use), the answer is 202 `approval.pending` with the pending change's id and nothing is written until another editor or administrator approves it in the portal; while it waits, another change of the record's safety-critical links is refused (409 `approval.pendingExists`).
+Scope `records:write`. With `If-Match` (the `ETag` of a read), the record is deleted only while it is as read (ADR 0058), else 412 `record.changed`. When the organisation requires a second person's approval (ADR 0073 §4) and the change adds, removes or changes a safety-critical link (recall status, safety information, patient leaflet, summary of product characteristics, instructions for use), the answer is 202 `approval.pending` with the pending change's id and nothing is written until another editor or administrator approves it in the portal; while it waits, another change of the record's safety-critical links is refused (409 `approval.pendingExists`). When the organisation requires a reason for change (ADR 0075 §2) and the record holds safety-critical links, `reason` is required (422 `change.reasonRequired`, nothing deleted).
 
 | Parameter | In | Required | Type | Meaning |
 |---|---|---|---|---|
@@ -142,6 +142,7 @@ Scope `records:write`. With `If-Match` (the `ETag` of a read), the record is del
 | `value` | path | yes | string | The key's value (a GTIN of 8, 12, 13 or 14 digits is stored as GTIN-14); percent-encode / and other reserved characters |
 | `qualifiers` | query | no | string | The record's key qualifiers as a path (/22/V1/10/L1/21/S1); absent: the key's own record |
 | `If-Match` | header | no | string | The record's revision as read (its ETag, quoted), or * for any existing record: the change is made only while the record still has it (ADR 0058) |
+| `reason` | query | no | string | The reason for change, kept in the audit trail (at most 500 characters) |
 
 | Status | Answer |
 |---|---|
@@ -152,6 +153,7 @@ Scope `records:write`. With `If-Match` (the `ETag` of a read), the record is del
 | 404 | No record with those qualifiers (record.notFound) — [Error](#schema-error) |
 | 409 | The key's records were being changed by other writers at the same moment, and the data entry API wrote nothing of this change (upstream.conflict; ADR 0027). Read the record again and repeat the change. Also 409 `approval.pendingExists` (`author`, `at`): a change of the record's safety-critical links already waits for a second person's approval (ADR 0073 §4.3). — [Error](#schema-error) |
 | 412 | An If-Match or If-None-Match did not hold: someone else saved or deleted the record after it was read, and nothing was written (record.changed; ADR 0058). Read the record again and repeat the change. — [Error](#schema-error) |
+| 422 | A rule of GS1 or of the portal refused the request (for example gtin.checkDigit, description.required, links.required, link.typeRequired, default.sharedMismatch, request.jsonRequired, api.limit), or a field of the body holds a value of another kind than the schema gives (request.fieldInvalid, with params.field the path of the field, e.g. links.2.url) — [Error](#schema-error) |
 | 429 | Too many requests in this minute for the key (api.rateLimit); Retry-After gives the seconds to wait — [Error](#schema-error) |
 | 502 | The resolver's data entry API failed or refused the change (upstream.*) — [Error](#schema-error) |
 
@@ -238,6 +240,7 @@ Scope `labels:read`. X-Symbol names the 2D symbol and X-Dimension its X-dimensio
 | `links` | yes | array of [Link](#schema-link) |  |
 | `defaultLinkType` | no | string | The link type of the default link (default: the first link's) |
 | `landingPage` | no | boolean | The item's page as the record's default target: a gs1:defaultLink to the resolver's page of the record's links (Documentation/adr/0011-item-page.md). Each record of a key chooses for itself: the key's other records keep their own default targets (explicit default links, written by the portal) |
+| `reason` | no | string | The reason for change (ADR 0075 §2), kept in the audit trail with the version; required (422 `change.reasonRequired`) when the organisation asks for one and the save adds, changes or removes a safety-critical link; at most 500 characters (422 `change.reasonTooLong`) |
 
 ### Schema: Record
 

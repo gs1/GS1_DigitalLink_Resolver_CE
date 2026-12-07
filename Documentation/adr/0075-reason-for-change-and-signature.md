@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (7 December 2026): §2 and §3 decided; §2 first, §3 next, each with its mock-ups |
+| Status | **Accepted** (7 December 2026): §2 and §3 decided; §2 delivered on 7 December with its mock-ups (the Security tab, the editor's dialog, the History panel, the audit trail, the import, the Approvals screen), §3 next |
 | Backlog item | 10.3, controls for healthcare chosen by the owner; gap G-25 of the [threat model](../threat-model.md) (threat T-D7, hazard H-3; open question 8 of its section 11) |
 | Decided by | the owner's standing decision of 7 December 2026 (the recommended option on every question): (1) a **reason for change** that each organisation may **require** for changes of safety-critical links, off by default, accepted with every record write and kept in the audit trail; (2) an **electronic signature** — the person's password, and their code when they use two-step verification — that each organisation may require for the same changes and for their approval, off by default; (3) **one ADR, two deliveries**: the reason first, the signature next, each with its mock-ups. Not taken: a reason required for every change of every link (most changes are routine; the audit trail already says who and when); a reason chosen from a fixed list (an organisation's own reasons differ; a list may come later); a signature on every save (the same cost for every change, for a hazard that only the five types carry); signatures through the tenant API (a key is not a person) |
 | Related | [ADR 0026](0026-journal-integrity.md) (the journal and its hash chains), [ADR 0073](0073-safety-critical-links.md) (safety-critical links as a class; approval by a second person), [ADR 0072](0072-second-factor.md) (two-step verification), [ADR 0005](0005-tenant-api.md) (the tenant API) |
@@ -41,6 +41,12 @@ of one of them wherever a record is written (`store_record()`, `remove_record()`
    change* names the record, takes the text and sends the save (or the delete) again with it, so a save that needs none
    is never slowed down. The import's last step has an optional *Reason for change* field, required when the
    organisation asks for one and the import changes safety-critical links.
+
+6. **Settled in the delivery**: the editor learns that a reason is needed from the refusal itself and sends the write
+   again with the reason typed, so it needs no copy of the rule; a second refusal is shown as an error. The import's
+   field is always offered and optional; a reason given is kept even when none is required. The audit trail's text
+   filter also searches the reasons. The reason is asked before a change is held for approval, so a held change always
+   carries it, and the approver's own action is recorded by the approval's events, not by a second reason.
 
 ## 3. An electronic signature (second delivery)
 

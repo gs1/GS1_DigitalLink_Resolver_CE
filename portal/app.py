@@ -60,6 +60,7 @@ import forwarding
 import overview
 import privacy
 import about
+import reasons
 import recallwalk
 import requestlog
 import revision
@@ -584,6 +585,8 @@ def journal_first(anchor: str, pairs: list, doc: dict | None, action: str):
     qpath = gs1.qualifier_path(pairs, encode=False)
     # a change written by its approval (ADR 0073 §4.5): the pending change's id and author in the event's detail
     extra = {"detail": g.approval_detail} if g.get("approval_detail") else {}
+    if g.get("change_reason"):                         # the reason for change given with the write (ADR 0075 §2.4)
+        extra["reason"] = g.change_reason
     try:
         ref = write_event(action, anchor=anchor, qpath=qpath, doc=doc, **extra)
     except (OSError, PyMongoError, store.LockTimeout) as exc:
@@ -1973,6 +1976,7 @@ def save_record():
     If-None-Match: * make the save conditional on the record as the editor read it (ADR 0058); the answer gives the
     record's new revision."""
     data = request.get_json(silent=True) or {}
+    take_reason(data.get("reason"))
     anchor, pairs, doc = build_document(data)
     check_access(anchor)
     precondition = request_precondition()
@@ -1983,7 +1987,9 @@ def save_record():
         entries, _ = read_entries(anchor)
         target = find_entry(entries, doc.get("qualifiers", []))
         check_precondition(precondition, target)         # out of date: refused before the key's own record is written
-        # both records wait together for a second person when either changes safety-critical links (ADR 0073 §4)
+        # a reason when the organisation asks for one (ADR 0075 §2.3); both records wait together for a second person
+        # when either changes safety-critical links (ADR 0073 §4)
+        require_reason(anchor, pairs, "save", doc, target, key_doc)
         hold_for_approval(anchor, pairs, "save", doc, target, key_doc)
     if key_doc:
         store_record(anchor, [], key_doc)        # first, so the qualified record is never without a default above it
@@ -2086,8 +2092,9 @@ def store_record(anchor: str, pairs: list, doc: dict, precondition=None, saved: 
     turn_others = bool(others and doc["defaultLinktype"] == gs1.LANDING_TYPE and current_default != gs1.LANDING_TYPE)
     if others and not take_explicit and not turn_others and doc["defaultLinktype"] != current_default:
         raise ValidationError("default.sharedMismatch", linkType=current_default, entries=describe_entries(others))
-    # a change of safety-critical links waits for a second person when the organisation asks for it (ADR 0073 §4):
-    # approvals.Held, nothing written
+    # a change of safety-critical links needs a reason (ADR 0075 §2.3) and waits for a second person (ADR 0073 §4)
+    # when the organisation asks for them: change.reasonRequired, approvals.Held, nothing written
+    require_reason(anchor, pairs, "save", doc, target)
     hold_for_approval(anchor, pairs, "save", doc, target)
     if take_explicit:
         doc["links"] = doc["links"] + gs1.explicit_default_links(doc["links"], doc["defaultLinktype"])
@@ -2157,6 +2164,31 @@ def write_via() -> str:
     return "editor"
 
 
+def take_reason(value) -> None:
+    """The reason for change a request gives with a record write (ADR 0075 §2.2), cleaned, for the journal event and a
+    held change; reasons.ReasonError (422) for one that is not text or too long."""
+    g.change_reason = reasons.clean(value)
+
+
+def require_reason(anchor: str, pairs: list, kind: str, doc: dict | None, target: dict | None,
+                   key_doc: dict | None = None) -> None:
+    """A reason for change (ADR 0075 §2.3): a save (kind "save", with the key's own record key_doc from the editor) or
+    a delete (kind "delete") that changes safety-critical links of a record whose organisation requires a reason is
+    refused without one (422 change.reasonRequired, the record and the changes named), before anything is written or
+    held. Nothing while an approval writes a held change, which kept its author's reason."""
+    if g.get("approving") or g.get("change_reason"):
+        return
+    found = safetylinks.changes((target or {}).get("links") or [], doc["links"] if kind == "save" else [])
+    if key_doc:
+        found += safetylinks.changes([], key_doc["links"])
+    if not found:
+        return
+    owner = tenants.owner(anchor, getattr(g, "tenants", None) or tenants.load())
+    if reasons.required(owner):
+        raise ValidationError("change.reasonRequired", record=safetylinks.record_text(anchor, pairs),
+                              changes=[safetylinks.line(c) for c in found])
+
+
 def hold_for_approval(anchor: str, pairs: list, kind: str, doc: dict | None, target: dict | None,
                       key_doc: dict | None = None) -> None:
     """Approval by a second person (ADR 0073 §4): a save (kind "save", the record doc and, from the editor, the key's
@@ -2183,7 +2215,7 @@ def hold_for_approval(anchor: str, pairs: list, kind: str, doc: dict | None, tar
     record = safetylinks.record_text(anchor, pairs)
     via = write_via()
     pending = approvals.create(owner, anchor, pairs, qpath, record, kind, copy.deepcopy(doc), revision.of(target),
-                               g.get("user") or "-", via, found, copy.deepcopy(key_doc))
+                               g.get("user") or "-", via, found, copy.deepcopy(key_doc), g.get("change_reason"))
     detail = f"id={pending['_id']} record={record} kind={kind} via={via} changes={len(found)}"
     audit.info("user=%s action=approval-requested %s", g.get("user"), detail)
     log_event("approval-requested", tenant=owner, detail=detail)
@@ -2261,6 +2293,7 @@ def turn_to_explicit_defaults(anchor: str, entries: list[dict], key_default: str
 def delete_record():
     """Deletes one record; the key's other records are not touched (ADR 0023). If-Match makes the delete conditional
     on the record as the editor read it (ADR 0058)."""
+    take_reason(request.args.get("reason"))
     anchor = request_key(request.args)
     check_access(anchor)
     pairs, _ = request_record(request.args, anchor)
@@ -2279,6 +2312,7 @@ def remove_record(anchor: str, pairs: list, precondition=None) -> None:
     check_precondition(precondition, target)
     if target is None:
         raise ValidationError("record.notFound")
+    require_reason(anchor, pairs, "delete", None, target)            # ADR 0075 §2.3: change.reasonRequired
     hold_for_approval(anchor, pairs, "delete", None, target)         # ADR 0073 §4: approvals.Held, nothing removed
     with journal_first(anchor, pairs, target, "delete"):
         delete_one_record(anchor, target.get("qualifiers") or [], precondition)
@@ -2850,7 +2884,7 @@ def run_import_job(job: dict, reporter: "jobs.Reporter") -> None:
         counts = {a: sum(1 for r in results if r["action"] == a) for a in actions}
         detail = " ".join(f"{k}={v}" for k, v in {**counts, **more}.items())
         audit.info("user=%s action=import %s", user, detail)
-        log_event("import", detail=detail)
+        log_event("import", detail=detail, reason=job.get("reason"))
         return counts
 
     def refused(reason: str, account: dict | None) -> None:
@@ -2866,6 +2900,7 @@ def run_import_job(job: dict, reporter: "jobs.Reporter") -> None:
 
     with app.test_request_context():
         g.safety_batch = []                             # safety-critical changes told once, at the end (ADR 0073)
+        g.change_reason = job.get("reason")             # the import's reason for change, with each record (ADR 0075)
         try:
             for index in range(len(results), len(plan)):
                 reporter.check_stop()                       # between records: a stopping worker hands the job back
@@ -2913,6 +2948,7 @@ def run_import_job(job: dict, reporter: "jobs.Reporter") -> None:
 def import_apply():
     """Queues a previewed import (by its token) for the worker; the browser then polls /import/status."""
     data = request.get_json(silent=True) or {}
+    reason = reasons.clean(data.get("reason"))          # one for every record of the import (ADR 0075 §2.2)
     token = data.get("token", "")
     job = jobs.get(token, g.user, "import")
     if not job:
@@ -2926,7 +2962,7 @@ def import_apply():
     # the session that applied it: ended other than by signing out, the import stops (ADR 0041 §2.4)
     sid = session.get(sessions.COOKIE_KEY)
     queued = jobs.queue_prepared(token, g.user, plan=plan, total=len(plan), session=sessions.digest(sid) if sid else None,
-                                 appliedAt=store.now())
+                                 appliedAt=store.now(), **({"reason": reason} if reason else {}))
     if not queued:                                      # applied (or expired) by another request meanwhile
         raise ValidationError("import.alreadyApplied" if jobs.get(token, g.user, "import") else "import.expired")
     worker.wake()
@@ -3578,6 +3614,7 @@ def organisation_page():
         "secondFactor": {**secondfactor.required_setting(chosen), "editable": not g.support,
                          "missing": secondfactor.missing(chosen)},
         "approval": {**approvals.view(chosen), "editable": not g.support},
+        "reason": {**reasons.setting(chosen), "editable": not g.support},
         "prefixChecks": prefix_checks(tenant["prefixes"] if tenant else []),
         "gcpTable": gcp_summary(),
         "canEditPrefixes": bool(g.server_admin and not g.support and tenant),
@@ -3738,6 +3775,38 @@ def set_approval_required():
                    approval={**approvals.view(tenant_id), "editable": True})
 
 
+@app.errorhandler(reasons.ReasonError)
+def on_reason_error(err):
+    """A reason for change, or its setting, refused: 422 with the message code."""
+    return message(err.code, 422, params=err.params)
+
+
+@app.put("/portal/api/reason/required")
+@require_login
+@admin_required
+def set_reason_required():
+    """{"tenant": id or "operator", "enabled": bool}: whether changes of the organisation's safety-critical links need a
+    reason for change (ADR 0075 §2.1). An organisation's administrators set their own; a server administrator any, and
+    the operator's scope, outside support access. Journalled."""
+    data = request.get_json(silent=True) or {}
+    if g.support:
+        return message("reason.readOnly", 403)
+    chosen = str(data.get("tenant") or "").strip()
+    if not g.server_admin:
+        if chosen != g.account_tenant:                 # another organisation's: as if it did not exist
+            return message("tenants.unknown", 404)
+    elif chosen != "operator" and not any(t["id"] == chosen for t in g.tenants):
+        return message("tenants.unknown", 404)
+    tenant_id = None if chosen == "operator" else chosen
+    kept, changed = reasons.set_required(tenant_id, data.get("enabled"), g.user)
+    if changed:
+        detail = f"required={'on' if kept['required'] else 'off'}"
+        audit.info("user=%s action=reason-required tenant=%s %s", g.user, tenant_id or "-", detail)
+        log_event("reason-required", tenant=tenant_id, detail=detail)
+    return message("reason.requiredOn" if kept["required"] else "reason.requiredOff", 200,
+                   reason={**kept, "editable": True})
+
+
 def approvals_shown() -> bool:
     """Whether the Approvals screen is offered: to the editors and administrators of a scope that requires approval or
     has pending changes (server administrators: the operator's), outside support access."""
@@ -3788,6 +3857,7 @@ def approve_change(pending_id):
     anchor, pairs = pending["anchor"], [tuple(p) for p in pending.get("pairs") or []]
     precondition = ([pending["revision"]], None) if pending.get("revision") else (None, ["*"])
     g.approving, g.approval_detail = True, f"approval={pending['_id']} author={pending['author']}"
+    g.change_reason = pending.get("changeReason")      # the author's reason for change, kept with it (ADR 0075 §2.4)
     try:
         if pending["kind"] == "delete":
             remove_record(anchor, pairs, precondition)
@@ -3813,7 +3883,7 @@ def approve_change(pending_id):
         approvals.release(pending)
         raise
     finally:
-        g.approving, g.approval_detail = False, None
+        g.approving, g.approval_detail, g.change_reason = False, None, None
     closed = approvals.close(pending, "approved", g.user) or pending
     detail = f"id={pending['_id']} record={pending['record']} author={pending['author']}"
     audit.info("user=%s action=approval-approved %s", g.user, detail)
@@ -4163,11 +4233,11 @@ def audit_csv():
     """The audit trail as CSV for Excel (UTF-8 with BOM, ';', cells protected against formulas)."""
     out = io.StringIO()
     writer = csv.writer(out, delimiter=";", lineterminator="\r\n")
-    writer.writerow(["at", "user", "action", "anchor", "qualifiers", "detail", "organisation", "by_operator"])
+    writer.writerow(["at", "user", "action", "anchor", "qualifiers", "detail", "organisation", "by_operator", "reason"])
     for event in _audit_events():                  # user names of failed sign-ins are typed by anyone
         writer.writerow([sheet.protect(event.get(k, "")) for k in ("at", "user", "action", "anchor", "qpath", "detail",
                                                                    "tenantName")]
-                        + ["yes" if event.get("byOperator") else ""])
+                        + ["yes" if event.get("byOperator") else "", sheet.protect(event.get("reason", ""))])
     stamp = time.strftime("%Y%m%d-%H%M")
     return Response(("\ufeff" + out.getvalue()).encode("utf-8"), mimetype="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="portal-audit-{stamp}.csv"'})

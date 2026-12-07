@@ -206,6 +206,7 @@ def v1_put_record(key, value):
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
         raise ValidationError("request.jsonRequired")
+    portal.take_reason(body.get("reason"))              # a reason for change (ADR 0075 §2.2)
     data = {"key": key, "value": value, "qualifiers": request.args.get("qualifiers", ""),
             "description": body.get("description"), "links": body.get("links") if isinstance(body.get("links"), list) else [],
             "defaultLinkType": body.get("defaultLinkType"), "landingPage": bool(body.get("landingPage"))}
@@ -226,6 +227,7 @@ def v1_put_record(key, value):
 @require_key("records:write")
 def v1_delete_record(key, value):
     """Deletes one record, keeping the key's others; If-Match makes it conditional on the record as read (ADR 0058)."""
+    portal.take_reason(request.args.get("reason"))      # a reason for change (ADR 0075 §2.2)
     anchor = _anchor(key, value)
     pairs, _ = portal.request_record(request.args, anchor)
     try:

@@ -2436,7 +2436,7 @@ function orgSecurity(d) {
     out.push(el("p", "field-msg", t("secondFactor.readOnly")));
   }
   out.push(el("p", "field-msg", t("tf.journalNote")));
-  out.push(...orgApproval(d));
+  out.push(...orgApproval(d), ...orgReason(d));
   return out;
 }
 
@@ -2665,6 +2665,7 @@ async function loadHistory() {
       const what = document.createElement("span"); I18N.set(what, "audit.action." + v.action);
       const who = document.createElement("span"); who.className = "who"; who.textContent = v.user;
       li.append(when, what, who);
+      if (v.reason) li.append(el("span", "field-msg history-reason", t("audit.reason", { reason: v.reason })));
       if (v.doc && v.action !== "delete" && i > 0 && !isReader()) {
         const restore = document.createElement("button");
         restore.type = "button"; restore.className = "btn btn-ghost";
@@ -2787,6 +2788,7 @@ function approvalRow(p) {
   });
   const changes = el("td");
   changes.append(lines);
+  if (p.changeReason) changes.append(el("small", "approval-reason", t("approvals.changeReason", { reason: p.changeReason })));
   const author = el("td");
   const via = p.via === "import" ? "approvals.viaImport" : p.via.startsWith("api:") ? "approvals.viaApi" : "approvals.viaEditor";
   author.append(el("span", "", p.own ? t("approvals.you") : p.author), el("small", "", t(via)),
@@ -2893,6 +2895,47 @@ function orgApproval(d) {
     box.append(el("p", "field-msg", t("approval.readOnly")));
   }
   return [box];
+}
+
+/* A reason for change on safety-critical links (ADR 0075, section 2.1): set by the organisation's administrators and
+   the server administrators (the operator's for its own codes); read only in support access. */
+function orgReason(d) {
+  const x = d.reason;
+  if (!x) return [];
+  const box = el("section", "approval-setting reason-setting");
+  box.id = "org-reason";
+  box.append(el("h3", "", t("reason.title")), el("p", "field-msg", t("reason.intro")));
+  const label = el("label", "choice");
+  const input = el("input");
+  Object.assign(input, { type: "checkbox", id: "org-reason-required", checked: x.required, disabled: !x.editable });
+  label.append(input, el("span", "", t("reason.requireLabel")));
+  box.append(label);
+  const state = el("p", "field-msg", t(x.required ? "reason.stateOn" : "reason.stateOff")
+    + (x.updated ? " · " + t("reason.updated", { when: formatWhen(x.updated), user: x.updatedBy || "—" }) : ""));
+  state.id = "org-reason-state";
+  box.append(state);
+  if (x.editable) {
+    const save = el("button", "btn btn-primary", t("reason.save"));
+    save.type = "button";
+    save.id = "org-save-reason";
+    save.addEventListener("click", saveOrgReason);
+    box.append(save);
+  } else {
+    box.append(el("p", "field-msg", t("reason.readOnly")));
+  }
+  return [box];
+}
+
+async function saveOrgReason() {
+  const d = orgState.data;
+  try {
+    const result = await api("PUT", "reason/required", { tenant: d.id, enabled: $("#org-reason-required").checked });
+    d.reason = { ...d.reason, ...result.reason };
+    renderOrganisation();
+    orgStatus("ok", result.code, result.params);
+  } catch (e) {
+    orgStatus("error", e.code, e.params);
+  }
 }
 
 async function saveOrgApproval() {
@@ -3612,7 +3655,8 @@ async function loadAudit(event) {
     $("#audit-body").replaceChildren(...events.map(e => {
       const tr = document.createElement("tr");
       const values = [formatWhen(e.at), e.user, e.tenantName || t("users.operatorName"), t("audit.action." + e.action),
-                      e.anchor ? e.anchor + (e.qpath || "") : "", e.detail || ""];
+                      e.anchor ? e.anchor + (e.qpath || "") : "",
+                      [e.detail, e.reason ? t("audit.reason", { reason: e.reason }) : ""].filter(Boolean).join(" · ")];
       values.forEach((v, i) => {
         const td = document.createElement("td");
         if (i === 2) td.className = "audit-tenant-col";
@@ -5535,6 +5579,7 @@ function openImport() {
   clearInterval(importState.polling);
   Object.assign(importState, { token: null, polling: null, imported: false });
   $("#import-file").value = "";
+  $("#import-reason").value = "";
   $("#import-file").disabled = false;
   renderImportLimits();
   $("#import-report").hidden = true;
@@ -5674,8 +5719,9 @@ async function applyImport() {
   apply.disabled = true;
   $("#import-file").disabled = true;
   try {
+    const reason = $("#import-reason").value.trim();
     const started = await api("POST", "import/apply", { token: importState.token,
-      createKeyRecords: !$("#import-keys").hidden && $("#import-createkeys").checked });
+      createKeyRecords: !$("#import-keys").hidden && $("#import-createkeys").checked, ...(reason ? { reason } : {}) });
     importStatus(null, "job.queued", { done: 0, total: started.total });
     const stop = $("#import-stop");
     stop.disabled = false;
@@ -6140,7 +6186,9 @@ async function save(event) {
   I18N.set(button, "save.saving");
   hideStatus();
   try {
-    const result = await api("POST", "record", body, precondition());
+    const result = await sendWithReason(reason => api("POST", "record", reason ? { ...body, reason } : body, precondition()),
+                                        "save");
+    if (!result) return;                               // the reason asked for was not given: nothing saved
     if (result.code === "approval.pending") {          // held for a second person: nothing written (ADR 0073 §4.8)
       state.snapshot = editorSnapshot();
       showHeld(result);
@@ -6334,7 +6382,9 @@ async function remove() {
     : t("delete.targetBase", { key: keyText(g.ai, g.value) });
   if (!await ask(t("delete.confirm", { target }), { danger: true })) return;
   try {
-    const result = await api("DELETE", "record?" + query(g, l), undefined, precondition());
+    const result = await sendWithReason(reason => api("DELETE", "record?" + query(g, l)
+      + (reason ? "&reason=" + encodeURIComponent(reason) : ""), undefined, precondition()), "delete");
+    if (!result) return;
     if (result.code === "approval.pending") { showHeld(result); return; }
     showStatus("ok", result.code);
     state.exists = false;
@@ -6344,6 +6394,42 @@ async function remove() {
   } catch (e) {
     showStatus("error", e.code, pendingParams(e));
   }
+}
+
+/* A reason for change (ADR 0075, section 2.5): a save or delete the organisation wants a reason for is answered 422
+   change.reasonRequired, naming the record and its changes; the dialog asks for it and the write is sent again with
+   it. send(reason) makes the request; null when the dialog was cancelled. A write that needs none is never asked. */
+async function sendWithReason(send, kind) {
+  let reason;
+  for (;;) {
+    try {
+      return await send(reason);
+    } catch (e) {
+      if (e.code !== "change.reasonRequired" || reason) throw e;
+      reason = await askChangeReason(e.params, kind);
+      if (!reason) return null;
+    }
+  }
+}
+
+function askChangeReason(params, kind) {
+  const dialog = $("#reason-dialog"), input = $("#reason-input"), ok = $("#reason-ok");
+  I18N.set($("#reason-text"), kind === "delete" ? "reason.dialogIntroDelete" : "reason.dialogIntro",
+           { record: params.record || "" });
+  $("#reason-changes").replaceChildren(...(params.changes || []).map(line => el("li", "", line)));
+  I18N.set(ok, kind === "delete" ? "reason.deleteWith" : "reason.saveWith");
+  input.value = "";
+  ok.disabled = true;
+  input.oninput = () => { ok.disabled = !input.value.trim(); };
+  dialog.returnValue = "";
+  return new Promise(resolve => {
+    ok.onclick = () => dialog.close("ok");
+    $("#reason-cancel").onclick = () => dialog.close("");
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "ok" ? input.value.trim() || null : null),
+                            { once: true });
+    dialog.showModal();
+    input.focus();
+  });
 }
 
 /* A save or delete held for a second person's approval (ADR 0073, section 4.8): what was sent, until when, and the

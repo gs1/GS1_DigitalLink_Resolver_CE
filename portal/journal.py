@@ -7,7 +7,7 @@ where the portal's user may read and insert only; ADR 0026 section 2.5.2), inclu
 daily backup with the rest of the database. Queries use indexes on the date, the record and the user.
 
 Event: {"at", "user", "action", "category", "tenant"?, "byOperator"?, "anchor"?, "qpath"?, "doc"?, "detail"?,
-        "expiresAt"?}
+        "reason"? (the reason for change given with a record change or an import, ADR 0075), "expiresAt"?}
   record actions: create, update, delete (doc = the record after the change, or before a deletion),
   import (detail = counts); others: import-refused (a queued import stopped because its account may no longer write,
   ADR 0041), login, login-failed, login-refused, logout, sessions-end (the user ended other sessions of the
@@ -74,7 +74,7 @@ CATEGORIES = {
 RETENTION_VARIABLES = {"session": ("PORTAL_JOURNAL_SESSION_DAYS", 180),
                        "record": ("PORTAL_JOURNAL_RECORD_DAYS", 0),
                        "admin": ("PORTAL_JOURNAL_ADMIN_DAYS", 0)}
-OUTPUT_FIELDS = ("at", "user", "action", "tenant", "byOperator", "anchor", "qpath", "doc", "detail")
+OUTPUT_FIELDS = ("at", "user", "action", "tenant", "byOperator", "anchor", "qpath", "doc", "detail", "reason")
 KEY_VARIABLE = "PORTAL_JOURNAL_KEY"
 UNHASHED = ("_id", "expiresAt", "hash", "mac")      # every other stored field is sealed
 APPEND_TRIES = 50                                    # writers racing for the same chain retry this often
@@ -455,7 +455,8 @@ def search(user: str | None = None, since: str | None = None, until: str | None 
     found = []
     cursor = _journal().find(query, {"doc": 0}).sort([("at", DESCENDING), ("_id", DESCENDING)])
     for event in cursor:
-        if needle and needle not in " ".join(str(event.get(k, "")) for k in ("anchor", "qpath", "action", "detail")).lower():
+        if needle and needle not in " ".join(str(event.get(k, "")) for k in ("anchor", "qpath", "action", "detail",
+                                                                            "reason")).lower():
             continue
         if allowed and event.get("anchor") and not allowed(event["anchor"]):
             continue
