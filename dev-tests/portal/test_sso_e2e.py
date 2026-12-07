@@ -40,6 +40,7 @@ import tenants  # noqa: E402
 # created before the portal starts: PORTAL_EXPORT_LIMITS becomes the limits of the organisations that exist (item 9.8)
 acme = tenants.create("Acme Foods", ["7891234"], "root")
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 
 users.create("root", "root-password-long", "admin", must_change=False)     # a server administrator, as every portal has
 users.create("ana", "ana-password-long", "admin", tenant=acme["id"], must_change=False, email="ana@acme.example")

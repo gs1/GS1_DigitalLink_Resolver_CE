@@ -3,7 +3,10 @@ The portal's warnings on safety-critical link types in a real browser (Playwrigh
 answering-level.md, section 2.5): the editor's box under the targets when a batch lacks the product's safety-critical
 links (with the types named and what the strict mode would do), the box under the qualifiers for a batch value close to
 an existing one, the product's box listing its batches, the box gone once the batch has its own links, the import's
-preview marking the row and counting it, the count on the organisation's Resolution tab, in English and Portuguese.
+preview marking the row and counting it, the count on the organisation's Resolution tab, in English and Portuguese; and
+the list of hosts for the safety-critical links (Documentation/adr/0074-safety-critical-hosts-and-recall-walk-ups.md,
+section 2): the Targets tab's scope, a safety-critical link off the list refused in the editor, the installation's
+requirement on the Organisations screen.
 
   pip install -r portal/requirements.txt playwright mongomock && playwright install chromium
   python dev-tests/portal/test_safety_warnings_e2e.py          # SCREENSHOTS=<folder> keeps a picture of each step
@@ -34,6 +37,7 @@ import mock_data_entry  # noqa: E402
 import users  # noqa: E402
 import tenants  # noqa: E402
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 import sheet  # noqa: E402
 
 users.create("root", "root-password-long", "admin", must_change=False)
@@ -153,10 +157,82 @@ with sync_playwright() as p:
           "1 cadastro de lote ou série não tem um link crítico" in lack and "Lote LOTE" in lack
           and f"(01) {G}" in lack, lack)
     shot(pt, "organisation-resolution-lacking-pt")
+    checks = pt.inner_text("#org-safety-checks") if pt.is_visible("#org-safety-checks") else ""
+    check("the Resolution tab (Portuguese): the scheduled checks of the safety-critical links, daily, not run yet "
+          "(ADR 0073)", "Verificações agendadas dos links críticos" in checks and "Ainda não verificado" in checks
+          and pt.input_value("#org-safety-frequency") == "daily", checks)
+    pt.select_option("#org-safety-frequency", "weekly")
+    pt.click("#org-save-safety"); pt.wait_for_timeout(800)
+    ana_tenant = portal.users.get("ana")["tenant"]
+    check("…set to weekly and saved", pt.input_value("#org-safety-frequency") == "weekly"
+          and portal.safetylinks.frequency(ana_tenant)["frequency"] == "weekly"
+          and "Verificações agendadas salvas." in pt.inner_text("#org-status"), pt.inner_text("#org-status"))
+    # the daily check of recall walk-ups (ADR 0074, section 3)
+    walk = pt.inner_text("#org-recall-walkups") if pt.is_visible("#org-recall-walkups") else ""
+    check("the Resolution tab (Portuguese): the daily check of recall walk-ups, not run yet, nothing to set",
+          "Pedidos de status de recall respondidos por um registro menos específico" in walk
+          and "Ainda não verificado" in walk and not pt.is_visible("#org-recall-found")
+          and pt.locator("#org-recall-walkups button, #org-recall-walkups input").count() == 0, walk)
+    portal.recallwalk.check_scope(ana_tenant, {ana_tenant: {"count": 12, "groups": [
+        {"code": f"/01/{G}/10/B43", "level": f"/01/{G}", "requests": 9},
+        {"code": f"/01/{G}/22/V1/10/B44/21/*", "level": f"/01/{G}/22/V1", "requests": 3}]}}, 90, portal.store.now())
+    pt.reload(); pt.wait_for_timeout(900)
+    pt.click("#org-tab-resolution"); pt.wait_for_timeout(400)
+    found = pt.inner_text("#org-recall-found") if pt.is_visible("#org-recall-found") else ""
+    check("…after a check that found walk-ups: the requests and codes, each code and batch with its requests and the "
+          "record that answered", "12 pedidos em 2 códigos e lotes" in pt.inner_text("#org-recall-run")
+          and f"(01) {G} · Lote B43 — 9 pedidos — respondidos pelo registro da chave" in found
+          and "Variante V1 · Lote B44 · Série * — 3 pedidos — respondidos por Variante V1" in found, found)
+    shot(pt, "organisation-recall-walkups-pt")
+    pt.goto(BASE + "#overview"); pt.wait_for_timeout(1200)
+    facts = pt.inner_text("#overview-records-facts")
+    check("…the overview names the active alert", "respondidos por um registro menos específico (12 em 24 h)" in facts,
+          facts)
+    pt.goto(BASE + "#alerts"); pt.wait_for_timeout(1000)
+    check("…and the Alerts screen lists it, and filters by it", "Recall respondido por registro menos específico"
+          in pt.inner_text("#alerts-body") and pt.locator("#alerts-kind option[value='recallwalk']").count() == 1
+          and pt.locator("#alerts-kind option[value='safety']").count() == 1, pt.inner_text("#alerts-body"))
     open_record(pt, "LOTE")
     box = pt.inner_text("#safety-warnings") if pt.is_visible("#safety-warnings") else ""
     check("…the editor's box in Portuguese", "Este cadastro não tem todos os links críticos" in box
           and "o próprio GTIN (todas as unidades)" in box, box)
+
+    # ------------------------------------------------------------ the list of hosts for safety-critical links (ADR 0074)
+    page = browser.new_context(locale="en-GB", viewport={"width": 1280, "height": 900}).new_page()
+    sign_in(page, "ana", "ana-password-long")
+    page.goto(BASE + "#organisation"); page.wait_for_timeout(900)
+    page.click("#org-tab-targets"); page.wait_for_timeout(400)
+    check("the Targets tab: the list applies to every link by default, or only to the safety-critical ones",
+          page.is_checked("#org-targets-scope input[value='all']") and "Only the safety-critical links"
+          in page.inner_text("#org-targets-scope"), page.inner_text("#org-targets-scope"))
+    page.fill("#org-target-hosts", "leaflets.example.org"); page.check("#org-targets-scope input[value='safety']")
+    page.click("#org-save-targets"); page.wait_for_timeout(800)
+    check("…saved with the scope: the state says the safety-critical links only",
+          "for the safety-critical links only" in page.inner_text("#org-targets-state"), page.inner_text("#org-targets-state"))
+    open_record(page, "LOTC")
+    page.click("#add"); page.wait_for_timeout(200)
+    row = page.locator("#links .link-row").last
+    row.locator(".link-type").select_option("gs1:smpc"); row.locator(".url").fill("https://other.example.net/smpc")
+    page.click("#save"); page.wait_for_timeout(900)
+    status = page.inner_text("#status")
+    check("…a safety-critical link on a host off the list is refused, naming it; the product page on that host is not",
+          "is not on this organisation's list for the safety-critical links" in status
+          and not status.startswith("Link 1:"), status)
+    root = browser.new_context(locale="en-GB", viewport={"width": 1280, "height": 900}).new_page()
+    sign_in(root, "root", "root-password-long")
+    root.goto(BASE + "#tenants"); root.wait_for_timeout(1000)
+    check("the Organisations screen: the requirement, off, and the operator without a list",
+          not root.is_checked("#targets-required") and "Off" in root.inner_text("#targets-required-state")
+          and "The operator has no list" in root.inner_text("#targets-required-missing"),
+          root.inner_text("#targets-required-missing"))
+    root.check("#targets-required"); root.click("#targets-required-save"); root.wait_for_timeout(800)
+    check("…switched on and saved", "now required" in root.inner_text("#tenants-status")
+          and root.inner_text("#targets-required-state").startswith("On"), root.inner_text("#tenants-status"))
+    root.goto(BASE + "#organisation"); root.wait_for_timeout(900)
+    root.click("#org-tab-targets"); root.wait_for_timeout(400)
+    check("…the operator's Targets tab, without a list, warns that safety-critical links cannot be saved",
+          root.is_visible("#org-targets-required") and "requires a list of hosts for the safety-critical links"
+          in root.inner_text("#org-targets-required"))
     browser.close()
 
 print(f"\n{len(failures)} failure(s)")

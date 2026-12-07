@@ -37,6 +37,7 @@ import mock_data_entry  # noqa: E402
 import users  # noqa: E402
 users.set_password("maria", "a-long-test-password")
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 import linkcheck  # noqa: E402
 import meta  # noqa: E402
 
@@ -342,6 +343,7 @@ def guide_images(locale: str, folder: str, description: str) -> None:
 
         # Organisations and support access (last: an organisation takes its records away from maria)
         tenant_images(page, folder, locale)
+        approval_images(browser, folder, locale)
         mail_images(browser, folder, locale)
         apikey_images(browser, folder, locale)
         domain_images(browser, folder, locale)
@@ -425,6 +427,54 @@ def tenant_images(page, folder: str, locale: str) -> None:
     page.click("#support-open"); page.wait_for_timeout(1500)
     save(page, f"{folder}/support-banner.png", clip={"x": 0, "y": 0, "width": 1280, "height": 720})
     page.click("#support-leave"); page.wait_for_timeout(1200)
+
+
+def approval_images(browser, folder: str, locale: str) -> None:
+    """Approval by a second person (Documentation/adr/0073-safety-critical-links.md, section 4): the Security tab's
+    setting, the editor after a save sent for approval and the Approvals screen, in Acme Foods (tenant_images()). The
+    pending change and the setting are removed afterwards, so the other pictures keep their menu."""
+    import approvals
+    acme_id = tenants.find("Acme Foods")["id"]
+    if not users.get("bruno.acme"):
+        users.create("bruno.acme", "acme-temporary-pw2", "editor", tenant=acme_id, email="bruno@acme.example",
+                     must_change=False)
+    approvals.set_required(acme_id, True, "ana.acme")
+
+    def person(name, password):
+        ctx = browser.new_context(bypass_csp=True, locale=locale, viewport={"width": 1280, "height": 1100})
+        page = ctx.new_page()
+        page.on("load", lambda pg: pg.add_style_tag(content=SHOT_STYLE))
+        page.goto(BASE + "login"); page.fill("#username", name); page.fill("#password", password)
+        page.click("#login-submit"); page.wait_for_timeout(1000)
+        page.goto(BASE); page.wait_for_timeout(600)
+        return ctx, page
+
+    ctx, page = person("bruno.acme", "acme-temporary-pw2")
+    open_record(page, "07895555000017")
+    page.click("#add"); page.wait_for_timeout(200)
+    row = page.locator("#links .link-row").last
+    row.locator(".link-type").select_option("gs1:epil")
+    row.locator(".url").fill("https://acme.example/leaflet-v4.pdf"); page.click("#description")
+    page.click("#save"); page.wait_for_timeout(1200)
+    save_element(page, f"{folder}/approval-editor.png", "#status", pad=8)
+    ctx.close()
+    ctx, page = person("ana.acme", "acme-temporary-pw1")
+    page.goto(BASE + "#organisation"); page.wait_for_timeout(900)
+    page.click("#org-tab-security"); page.wait_for_timeout(400)
+    save_element(page, f"{folder}/approval-setting.png", "#org-approval")
+    page.goto(BASE + "#approvals"); page.wait_for_timeout(1000)
+    save(page, f"{folder}/approvals.png", clip={"x": 0, "y": 0, "width": 1280, "height": 760})
+    # the list of hosts for the safety-critical links only (ADR 0074 §2), put back as it was afterwards
+    import targets
+    kept = targets.hosts(acme_id)
+    targets.set_hosts(acme_id, ["leaflets.acme.example", "regulator.example"], "ana.acme", "safety")
+    page.goto(BASE + "#organisation"); page.wait_for_timeout(900)
+    page.click("#org-tab-targets"); page.wait_for_timeout(400)
+    save_element(page, f"{folder}/targets-scope.png", "#org-panel")
+    targets.set_hosts(acme_id, kept["hosts"], "ana.acme", kept["scope"])
+    ctx.close()
+    approvals._col().delete_many({})
+    approvals.set_required(acme_id, False, "ana.acme")
 
 
 _relay = None

@@ -4,7 +4,7 @@
   "title": "Link management portal — tenant API",
   "version": "1.0.0",
   "summary": "Records, labels and statistics of one organisation of a GS1 Digital Link resolver, for its own systems.",
-  "description": "Authenticate every call (except this description) with an API key created by an administrator in the portal (API keys): `Authorization: Bearer rk_<id>.<secret>`. A key belongs to an organisation (or to the operator) and reaches only its records, within the key's GS1 Company Prefixes when it has some; it has scopes, an expiry and a limit of requests per minute. Answers are JSON; errors carry a message `code` and its `params` (the portal's message codes). Records are addressed by primary key and value (`/records/01/09506000134352`) and, for a qualified record, its key qualifiers as a path in `qualifiers` (`?qualifiers=/10/L1`). The API follows the portal's rules: the GS1 rules of keys, qualifiers and formats, the registration model of GS1-Conformant Resolver 2.5.9, the default link type shared by every record of a key (`default.sharedMismatch`). It is meant for servers: it sends no CORS headers."
+  "description": "Authenticate every call (except this description) with an API key created by an administrator in the portal (API keys): `Authorization: Bearer rk_<id>.<secret>`. A key belongs to an organisation (or to the operator) and reaches only its records, within the key's GS1 Company Prefixes when it has some; it has scopes, an expiry, a limit of requests per minute and, when its administrator named some, the addresses it may be used from (403 `api.addressNotAllowed` from any other; ADR 0076 §3). Answers are JSON; errors carry a message `code` and its `params` (the portal's message codes). Records are addressed by primary key and value (`/records/01/09506000134352`) and, for a qualified record, its key qualifiers as a path in `qualifiers` (`?qualifiers=/10/L1`). The API follows the portal's rules: the GS1 rules of keys, qualifiers and formats, the registration model of GS1-Conformant Resolver 2.5.9, the default link type shared by every record of a key (`default.sharedMismatch`). It is meant for servers: it sends no CORS headers."
  },
  "servers": [{"url": "/portal/api/v1"}],
  "security": [{"apiKey": []}],
@@ -86,12 +86,13 @@
    "put": {
     "operationId": "putRecord",
     "summary": "Creates or replaces one record",
-    "description": "Scope `records:write`. The first link is the record's default link unless `defaultLinkType` names another of its types. Links are matched on link type, languages and context: links the record had and the body lacks are removed. The answer lists `warnings` about safety-critical link types and near-duplicate batch or serial values (ADR 0022, section 2.5); they never refuse the save. With `If-Match` (the `ETag` of a read, or `*`) or `If-None-Match: *` (create only), the save is made only while the record is as read (ADR 0058), else 412 `record.changed` with nothing written; without them the last save wins.",
+    "description": "Scope `records:write`. The first link is the record's default link unless `defaultLinkType` names another of its types. Links are matched on link type, languages and context: links the record had and the body lacks are removed. The answer lists `warnings` about safety-critical link types and near-duplicate batch or serial values (ADR 0022, section 2.5); they never refuse the save. With `If-Match` (the `ETag` of a read, or `*`) or `If-None-Match: *` (create only), the save is made only while the record is as read (ADR 0058), else 412 `record.changed` with nothing written; without them the last save wins. When the organisation requires a second person's approval (ADR 0073 §4) and the change adds, removes or changes a safety-critical link (recall status, safety information, patient leaflet, summary of product characteristics, instructions for use), the answer is 202 `approval.pending` with the pending change's id and nothing is written until another editor or administrator approves it in the portal; while it waits, another change of the record's safety-critical links is refused (409 `approval.pendingExists`). When the organisation requires a reason for change (ADR 0075 §2) and the save changes a safety-critical link, the body's `reason` is required (422 `change.reasonRequired`, nothing written); a reason given otherwise is kept all the same. When the organisation requires an electronic signature (ADR 0075 §3) and the change adds, removes or changes a safety-critical link, an API key cannot sign: 403 `signature.required`, nothing written, unless the organisation also requires approval, when the change is held (202) and the person who approves it signs in the portal; the signature implies the reason.",
     "parameters": [{"$ref": "#/components/parameters/IfMatch"}, {"$ref": "#/components/parameters/IfNoneMatch"}],
     "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RecordInput"}}}},
     "responses": {
      "200": {"description": "Replaced", "headers": {"ETag": {"$ref": "#/components/headers/ETag"}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Saved"}}}},
      "201": {"description": "Created", "headers": {"ETag": {"$ref": "#/components/headers/ETag"}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Saved"}}}},
+     "202": {"$ref": "#/components/responses/Held"},
      "401": {"$ref": "#/components/responses/Unauthorised"},
      "403": {"$ref": "#/components/responses/Forbidden"},
      "400": {"$ref": "#/components/responses/Malformed"},
@@ -106,17 +107,34 @@
    "delete": {
     "operationId": "deleteRecord",
     "summary": "Deletes one record, keeping the key's others",
-    "description": "Scope `records:write`. With `If-Match` (the `ETag` of a read), the record is deleted only while it is as read (ADR 0058), else 412 `record.changed`.",
-    "parameters": [{"$ref": "#/components/parameters/IfMatch"}],
+    "description": "Scope `records:write`. With `If-Match` (the `ETag` of a read), the record is deleted only while it is as read (ADR 0058), else 412 `record.changed`. When the organisation requires a second person's approval (ADR 0073 §4) and the change adds, removes or changes a safety-critical link (recall status, safety information, patient leaflet, summary of product characteristics, instructions for use), the answer is 202 `approval.pending` with the pending change's id and nothing is written until another editor or administrator approves it in the portal; while it waits, another change of the record's safety-critical links is refused (409 `approval.pendingExists`). When the organisation requires a reason for change (ADR 0075 §2) and the record holds safety-critical links, `reason` is required (422 `change.reasonRequired`, nothing deleted). When the organisation requires an electronic signature (ADR 0075 §3) and the change adds, removes or changes a safety-critical link, an API key cannot sign: 403 `signature.required`, nothing written, unless the organisation also requires approval, when the change is held (202) and the person who approves it signs in the portal; the signature implies the reason.",
+    "parameters": [{"$ref": "#/components/parameters/IfMatch"}, {"name": "reason", "in": "query", "required": false, "description": "The reason for change, kept in the audit trail (at most 500 characters)", "schema": {"type": "string", "maxLength": 500}}],
     "responses": {
      "200": {"description": "Deleted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Message"}}}},
+     "202": {"$ref": "#/components/responses/Held"},
      "401": {"$ref": "#/components/responses/Unauthorised"},
      "403": {"$ref": "#/components/responses/Forbidden"},
      "404": {"$ref": "#/components/responses/NotFound"},
      "409": {"$ref": "#/components/responses/Conflict"},
      "412": {"$ref": "#/components/responses/Changed"},
+     "422": {"$ref": "#/components/responses/Invalid"},
      "429": {"$ref": "#/components/responses/RateLimit"},
      "502": {"$ref": "#/components/responses/Upstream"}
+    }
+   }
+  },
+  "/pending/{pending_id}": {
+   "get": {
+    "operationId": "getPending",
+    "summary": "A change held for a second person's approval",
+    "description": "Scope `records:read`. The state of a change a `PUT` or `DELETE` answered with 202 (ADR 0073 §4.8): `pending` until another editor or administrator of the organisation approves or rejects it in the portal, it is withdrawn or it expires after 7 days; `conflict` when the record had changed before it was approved (nothing written: make the change again). Kept 30 days after it was closed; another organisation's is not found.",
+    "parameters": [{"name": "pending_id", "in": "path", "required": true, "description": "The `pending` of the 202 answer", "schema": {"type": "string"}}],
+    "responses": {
+     "200": {"description": "The pending change", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Pending"}}}},
+     "401": {"$ref": "#/components/responses/Unauthorised"},
+     "403": {"$ref": "#/components/responses/Forbidden"},
+     "404": {"$ref": "#/components/responses/NotFound"},
+     "429": {"$ref": "#/components/responses/RateLimit"}
     }
    }
   },
@@ -170,14 +188,15 @@
   },
   "responses": {
    "Unauthorised": {"description": "No key (api.keyMissing), or a key that is unknown, expired, revoked or of a disabled organisation (api.keyInvalid)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-   "Forbidden": {"description": "The key lacks the scope (api.scope), or the record is outside its reach (access.prefix)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+   "Forbidden": {"description": "The key lacks the scope (api.scope), the call comes from an address the key does not name (api.addressNotAllowed, ADR 0076 §3), or the record is outside its reach (access.prefix)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
    "NotFound": {"description": "No record with those qualifiers (record.notFound)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
    "Invalid": {"description": "A rule of GS1 or of the portal refused the request (for example gtin.checkDigit, description.required, links.required, link.typeRequired, default.sharedMismatch, request.jsonRequired, api.limit), or a field of the body holds a value of another kind than the schema gives (request.fieldInvalid, with params.field the path of the field, e.g. links.2.url)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
    "Malformed": {"description": "The body is not one JSON object: not JSON at all, nested past what the parser follows, or an array, a text, a number or null (request.jsonInvalid)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
    "RateLimit": {"description": "Too many requests in this minute for the key (api.rateLimit); Retry-After gives the seconds to wait", "headers": {"Retry-After": {"schema": {"type": "integer"}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
    "Upstream": {"description": "The resolver's data entry API failed or refused the change (upstream.*)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
    "Changed": {"description": "An If-Match or If-None-Match did not hold: someone else saved or deleted the record after it was read, and nothing was written (record.changed; ADR 0058). Read the record again and repeat the change.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-   "Conflict": {"description": "The key's records were being changed by other writers at the same moment, and the data entry API wrote nothing of this change (upstream.conflict; ADR 0027). Read the record again and repeat the change.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+   "Conflict": {"description": "The key's records were being changed by other writers at the same moment, and the data entry API wrote nothing of this change (upstream.conflict; ADR 0027). Read the record again and repeat the change. Also 409 `approval.pendingExists` (`author`, `at`): a change of the record's safety-critical links already waits for a second person's approval (ADR 0073 §4.3).", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+   "Held": {"description": "Held for approval: the organisation requires a second person's approval of changes to safety-critical links (ADR 0073 §4); nothing is written until another editor or administrator approves it in the portal.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Held"}}}}
   },
   "schemas": {
    "Error": {
@@ -203,7 +222,8 @@
      "description": {"type": "string", "description": "What the item is (shown in the resolver's pages and the portal)"},
      "links": {"type": "array", "minItems": 1, "maxItems": 20, "items": {"$ref": "#/components/schemas/Link"}},
      "defaultLinkType": {"type": "string", "description": "The link type of the default link (default: the first link's)"},
-     "landingPage": {"type": "boolean", "description": "The item's page as the record's default target: a gs1:defaultLink to the resolver's page of the record's links (Documentation/adr/0011-item-page.md). Each record of a key chooses for itself: the key's other records keep their own default targets (explicit default links, written by the portal)"}
+     "landingPage": {"type": "boolean", "description": "The item's page as the record's default target: a gs1:defaultLink to the resolver's page of the record's links (Documentation/adr/0011-item-page.md). Each record of a key chooses for itself: the key's other records keep their own default targets (explicit default links, written by the portal)"},
+     "reason": {"type": "string", "maxLength": 500, "description": "The reason for change (ADR 0075 §2), kept in the audit trail with the version; required (422 `change.reasonRequired`) when the organisation asks for one and the save adds, changes or removes a safety-critical link; at most 500 characters (422 `change.reasonTooLong`)"}
     }
    },
    "Record": {
@@ -241,6 +261,33 @@
     "type": "object", "required": ["code", "created", "digitalLink", "warnings"],
     "properties": {"code": {"type": "string", "enum": ["save.created", "save.updated"]}, "created": {"type": "boolean"}, "digitalLink": {"type": "string"},
      "warnings": {"type": "array", "items": {"$ref": "#/components/schemas/Warning"}, "description": "What a request for the saved record would receive from another record of its key, and batch or serial values close to another of the key's. Never a refusal: the record is saved."}}
+   },
+   "Change": {
+    "type": "object", "description": "A safety-critical link added, removed or given another address (ADR 0073 §2.1).",
+    "properties": {"change": {"type": "string", "enum": ["added", "removed", "changed"]}, "linktype": {"type": "string"},
+     "hreflang": {"type": "array", "items": {"type": "string"}}, "context": {"type": "array", "items": {"type": "string"}},
+     "before": {"type": ["string", "null"]}, "after": {"type": ["string", "null"]},
+     "on": {"type": "string", "description": "The record the line is about when it is not the one written (the key's own record created with it)"}}
+   },
+   "Held": {
+    "type": "object", "required": ["code", "pending", "expiresAt", "url"],
+    "description": "A write held for a second person's approval: nothing was written.",
+    "properties": {"code": {"type": "string", "enum": ["approval.pending"]}, "pending": {"type": "string", "description": "The pending change's id"},
+     "expiresAt": {"type": "string", "format": "date-time", "description": "When it expires unless approved (7 days)"},
+     "url": {"type": "string", "description": "Where its state is read (GET /pending/{pending_id})"},
+     "changes": {"type": "array", "items": {"$ref": "#/components/schemas/Change"}}, "params": {"type": "object"}}
+   },
+   "Pending": {
+    "type": "object", "required": ["id", "record", "kind", "changes", "state", "created", "expiresAt"],
+    "properties": {"id": {"type": "string"}, "record": {"type": "string", "description": "The record: its key and qualifiers in the Digital Link's path form"},
+     "anchor": {"type": "string"}, "description": {"type": "string", "description": "The item's description as sent (empty for a delete)"},
+     "qualifiers": {"type": "array", "items": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 2}},
+     "kind": {"type": "string", "enum": ["save", "delete"]}, "changes": {"type": "array", "items": {"$ref": "#/components/schemas/Change"}},
+     "author": {"type": "string"}, "via": {"type": "string", "description": "editor, import or api:<key id>"},
+     "created": {"type": "string", "format": "date-time"}, "expiresAt": {"type": "string", "format": "date-time"},
+     "state": {"type": "string", "enum": ["pending", "approved", "rejected", "withdrawn", "expired", "conflict"]},
+     "closedAt": {"type": ["string", "null"], "format": "date-time"}, "closedBy": {"type": ["string", "null"]},
+     "reason": {"type": ["string", "null"], "description": "Why it was rejected, when the approver said"}}
    },
    "Warning": {
     "type": "object", "required": ["code", "params"],

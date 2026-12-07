@@ -67,6 +67,9 @@ async function api(method, path, body, headers = {}) {
     location.replace("login?reason=expired");   // session ended (timeout, sign-out elsewhere, password changed)
     throw new ApiError("auth.required");
   }
+  if (res.status === 403 && data && data.code === "secondFactor.setupRequired") {
+    setTimeout(() => openSecondFactorSetup(true), 0);   // the account must set up a second factor first (ADR 0072)
+  }
   if (!res.ok) {
     if (data && data.code) throw new ApiError(data.code, data.params || {});
     throw new ApiError("error.unexpected", { status: res.status });
@@ -1452,6 +1455,7 @@ async function openRecord() {
       $("#qual-msg").className = "field-msg is-warn";
     }
     state.snapshot = editorSnapshot();         // unsaved changes are measured from here
+    showPendingNotice(record.pendingApproval);
     $("#delete").hidden = !record.exists;
     $("#history-toggle").hidden = false;
     $("#history-panel").hidden = true;
@@ -1481,7 +1485,8 @@ function isRecordsView() { return location.hash.split("?")[0] === "#records"; }
 const VIEWS = { "#records": "records", "#users": "users", "#audit": "audit", "#tenants": "tenants", "#apikeys": "apikeys",
                 "#requests": "requests", "#overview": "overview", "#domains": "domains",
                 "#branding": "branding", "#sso": "sso", "#organisation": "organisation", "#alerts": "alerts",
-                "#privacy": "privacy", "#forwarding": "forwarding", "#appearance": "appearance" };
+                "#privacy": "privacy", "#forwarding": "forwarding", "#appearance": "appearance",
+                "#approvals": "approvals" };
 
 /* Shows the editor, the record list, the user administration, the organisations or the audit trail, following
    the address (#records, #users, #tenants, #audit), so the browser's back button and bookmarks work. Users and the
@@ -1493,6 +1498,7 @@ function applyView() {
        || view === "branding" || view === "sso" || view === "organisation" || view === "alerts") && CONFIG
       && CONFIG.accountRole !== "admin") view = "editor";
   if (["tenants", "privacy", "forwarding", "appearance"].includes(view) && CONFIG && !CONFIG.serverAdmin) view = "editor";
+  if (view === "approvals" && CONFIG && !CONFIG.approvals) view = "editor";     // ADR 0073, section 4.9
   $("#editor-view").hidden = view !== "editor";
   $("#records-view").hidden = view !== "records";
   $("#users-view").hidden = view !== "users";
@@ -1509,12 +1515,13 @@ function applyView() {
   $("#privacy-view").hidden = view !== "privacy";
   $("#forwarding-view").hidden = view !== "forwarding";
   $("#appearance-view").hidden = view !== "appearance";
+  $("#approvals-view").hidden = view !== "approvals";
   markCurrent(view);
   if (view !== "apikeys") forgetNewKey();
   const titles = { editor: "intro", records: "records", users: "users", audit: "audit", tenants: "tenants",
                    apikeys: "apikeys", requests: "requests", overview: "overview", domains: "domains",
                    branding: "branding", sso: "sso", organisation: "org", alerts: "alerts", privacy: "privacy",
-                   forwarding: "forwarding", appearance: "appearance" };
+                   forwarding: "forwarding", appearance: "appearance", approvals: "approvals" };
   I18N.set($("#hero-title"), `${titles[view]}.title`);
   I18N.set($("#hero-lede"), `${titles[view]}.lede`);
   const link = $("#hero-link");
@@ -1535,6 +1542,7 @@ function applyView() {
   if (view === "privacy" && CONFIG) loadPrivacy();
   if (view === "forwarding" && CONFIG) loadForwarding();
   if (view === "appearance" && CONFIG) loadAppearance();
+  if (view === "approvals" && CONFIG) loadApprovals();
 }
 
 /* ------------------------------------------------------------------ the appearance (ADR 0019)
@@ -2173,6 +2181,7 @@ function orgPanel(d, tab) {
   if (tab === "exports") return orgExports(d);
   if (tab === "resolution") return orgResolution(d);
   if (tab === "targets") return orgTargets(d);
+  if (tab === "security") return orgSecurity(d);
   const link = el("p", "org-manage");
   const a = el("a", "", t("org.allAlerts"));
   a.href = "#alerts" + (CONFIG.serverAdmin && !CONFIG.support ? "?tenant=" + encodeURIComponent(d.operator ? "-" : d.id) : "");
@@ -2291,7 +2300,156 @@ function orgResolution(d) {
     out.push(el("p", "field-msg", t("resolution.readOnly")));
   }
   out.push(el("p", "field-msg", t("resolution.journalNote")));
+  out.push(...orgSafetyChecks(d), ...orgRecallWalkups(d));
   return out;
+}
+
+/* The scheduled checks of the safety-critical links (ADR 0073, section 3): how often, the last run and the addresses
+   that failed twice in a row; set by the organisation's administrators and the server administrators, read only in
+   support access. */
+function orgSafetyChecks(d) {
+  const x = d.safetyChecks;
+  if (!x) return [];
+  const box = el("section", "safety-checks");
+  box.id = "org-safety-checks";
+  box.append(el("h3", "", t("safety.checksTitle")), el("p", "field-msg", t("safety.checksIntro")));
+  const label = el("label", "", t("safety.frequency"));
+  label.htmlFor = "org-safety-frequency";
+  const select = el("select");
+  select.id = "org-safety-frequency";
+  select.disabled = !x.editable;
+  ["daily", "weekly", "off"].forEach(f => select.append(new Option(t("safety.freq." + f), f, false, x.frequency === f)));
+  box.append(label, select);
+  const run = el("p", "field-msg", x.lastRun
+    ? t("safety.lastRun", { when: formatWhen(x.lastRun), count: nf(x.count), failing: nf(x.failing.length) })
+    : t("safety.neverRun"));
+  run.id = "org-safety-run";
+  box.append(run);
+  if (x.waitingBudget) box.append(el("p", "status is-warn", t("safety.waitingBudget")));
+  if (x.failing.length) {
+    const warn = el("div", "status is-warn");
+    warn.id = "org-safety-failing";
+    const ul = document.createElement("ul");
+    x.failing.forEach(f => ul.append(el("li", "", `${f.url} — ${f.problem ? t(f.problem, f.params || {}) : "—"} · `
+                                                   + (f.records || []).join(", "))));
+    warn.append(el("strong", "", t("safety.failingTitle")), ul);
+    box.append(warn);
+  }
+  if (x.editable) {
+    const save = el("button", "btn btn-primary", t("safety.save"));
+    save.type = "button";
+    save.id = "org-save-safety";
+    save.addEventListener("click", saveOrgSafetyChecks);
+    box.append(save);
+  }
+  box.append(el("p", "field-msg", t("safety.changesNote")));
+  return [box];
+}
+
+/* The daily check of recall walk-ups (ADR 0074, section 3): requests for gs1:recallStatus of the last 24 hours answered
+   by a less specific record than the one asked for, the last check and what it found; nothing to set. Says when the
+   organisation keeps no request log (the check has no data) and when the strict mode answers such requests 404. */
+function recallPath(path) {
+  const parts = String(path || "").split("/").slice(1);
+  const pairs = [];
+  for (let i = 2; i + 1 < parts.length; i += 2) pairs.push([parts[i], parts[i + 1]]);
+  return { ai: parts[0], value: parts[1], pairs };
+}
+
+function orgRecallWalkups(d) {
+  const x = d.recallWalkups;
+  if (!x) return [];
+  const box = el("section", "safety-checks recall-walkups");
+  box.id = "org-recall-walkups";
+  box.append(el("h3", "", t("recall.title")), el("p", "field-msg", t("recall.intro")));
+  const run = el("p", "field-msg", !x.checkedAt ? t("recall.neverRun")
+    : x.state === "alert" ? t("recall.lastRun", { when: formatWhen(x.checkedAt), count: nf(x.count), codes: nf(x.codes) })
+    : x.state === "ok" ? t("recall.lastRunNone", { when: formatWhen(x.checkedAt) })
+    : t("recall.lastRunUnknown", { when: formatWhen(x.checkedAt) }));
+  run.id = "org-recall-run";
+  box.append(run);
+  if (x.noLog) {
+    const warn = el("p", "status is-warn", t("recall.noLog"));
+    warn.id = "org-recall-nolog";
+    box.append(warn);
+  }
+  if (x.state === "alert" && x.groups.length) {
+    const warn = el("div", "status is-warn");
+    warn.id = "org-recall-found";
+    const ul = document.createElement("ul");
+    x.groups.forEach(g => {
+      const code = recallPath(g.code), level = recallPath(g.level);
+      ul.append(el("li", "", `${keyText(code.ai, code.value)} · ${qualText(code.pairs)} — `
+        + t("recall.requests", { count: nf(g.requests) }) + " — "
+        + (level.pairs.length ? t("recall.byLevel", { level: qualText(level.pairs) }) : t("recall.byKey"))));
+    });
+    warn.append(el("strong", "", t("recall.foundTitle")), ul);
+    if (x.codes > x.groups.length) warn.append(el("p", "", t("recall.more", { count: nf(x.codes - x.groups.length) })));
+    box.append(warn, el("p", "field-msg", t("recall.hint")));
+  }
+  if (d.resolution?.strict) box.append(el("p", "field-msg", t("recall.strictNote")));
+  return [box];
+}
+
+async function saveOrgSafetyChecks() {
+  const d = orgState.data;
+  try {
+    const result = await api("PUT", "safety/checks", { tenant: d.id, frequency: $("#org-safety-frequency").value });
+    d.safetyChecks = { ...d.safetyChecks, ...result.safetyChecks };
+    renderOrganisation();
+    orgStatus("ok", result.code, result.params);
+  } catch (e) {
+    orgStatus("error", e.code, e.params);
+  }
+}
+
+/* Whether the organisation requires a second factor of its editors and administrators (ADR 0072, section 2.4): set
+   by its administrators and the server administrators (the operator's for its own editors); read only in support
+   access. Lists who has not set it up yet. */
+function orgSecurity(d) {
+  const x = d.secondFactor;
+  const out = [el("h3", "", t("tf.title")), el("p", "field-msg", t(d.operator ? "tf.orgIntroOperator" : "tf.orgIntro"))];
+  const label = el("label", "choice");
+  const box = el("input");
+  Object.assign(box, { type: "checkbox", id: "org-tf-required", checked: x.required, disabled: !x.editable });
+  label.append(box, el("span", "", t("tf.requireLabel")));
+  out.push(label);
+  const state = el("p", "field-msg", t(x.required ? "tf.requiredStateOn" : "tf.requiredStateOff")
+    + (x.updated ? " · " + t("tf.updated", { when: formatWhen(x.updated), user: x.updatedBy || "—" }) : ""));
+  state.id = "org-tf-state";
+  out.push(state);
+  if (x.required || d.operator) {
+    const missing = el("p", x.missing.length ? "status is-warn" : "field-msg",
+                       x.missing.length ? t("tf.missingSome", { count: x.missing.length, names: x.missing.join(", ") })
+                                        : t("tf.missingNone"));
+    missing.id = "org-tf-missing";
+    out.push(missing);
+  }
+  out.push(el("p", "field-msg", t("tf.orgSso")));
+  if (x.editable) {
+    const save = el("button", "btn btn-primary", t("tf.save"));
+    save.type = "button";
+    save.id = "org-save-tf";
+    save.addEventListener("click", saveOrgSecurity);
+    out.push(save);
+  } else {
+    out.push(el("p", "field-msg", t("secondFactor.readOnly")));
+  }
+  out.push(el("p", "field-msg", t("tf.journalNote")));
+  out.push(...orgApproval(d), ...orgReason(d), ...orgSignature(d));
+  return out;
+}
+
+async function saveOrgSecurity() {
+  const d = orgState.data, enabled = $("#org-tf-required").checked;
+  try {
+    const result = await api("PUT", "second-factor/required", { tenant: d.id, enabled });
+    d.secondFactor = { ...d.secondFactor, ...result.secondFactor };
+    renderOrganisation();
+    orgStatus("ok", result.code, result.params);
+  } catch (e) {
+    orgStatus("error", e.code, e.params);
+  }
 }
 
 /* The hosts the organisation's targets may point to (ADR 0037, section 2.2): set by the organisation's administrators
@@ -2309,11 +2467,30 @@ function orgTargets(d) {
                        placeholder: t("targets.placeholder"), spellcheck: false });
   box.setAttribute("autocapitalize", "off");
   box.setAttribute("aria-describedby", "org-targets-state");
-  const state = el("p", "field-msg", t(x.hosts.length ? "targets.stateList" : "targets.stateAny",
-                                         { count: nf(x.hosts.length), max: nf(x.max) })
+  const listed = x.hosts.length ? (x.scope === "safety" ? "targets.stateListSafety" : "targets.stateList") : "targets.stateAny";
+  const state = el("p", "field-msg", t(listed, { count: nf(x.hosts.length), max: nf(x.max) })
     + (x.updated ? " · " + t("resolution.updated", { when: formatWhen(x.updated), user: x.updatedBy || "—" }) : ""));
   state.id = "org-targets-state";
-  out.push(label, box, state);
+  out.push(label, box);
+  // the installation requires a list for the safety-critical links, and this one is empty (ADR 0074 §2.2)
+  if (x.required && !x.hosts.length) {
+    const warn = el("p", "status is-warn", t("targets.requiredWarning"));
+    warn.id = "org-targets-required";
+    out.push(warn);
+  }
+  // the links the list applies to (ADR 0074 §2.1)
+  const scope = el("fieldset", "target-scope");
+  scope.id = "org-targets-scope";
+  scope.append(el("legend", "", t("targets.scopeLegend")));
+  for (const value of ["all", "safety"]) {
+    const option = el("label", "choice");
+    const radio = el("input");
+    Object.assign(radio, { type: "radio", name: "org-targets-scope", value, checked: x.scope === value,
+                           disabled: !x.editable });
+    option.append(radio, el("span", "", t(value === "all" ? "targets.scopeAll" : "targets.scopeSafety")));
+    scope.append(option);
+  }
+  out.push(scope, state);
   if (x.editable) {
     const save = el("button", "btn btn-primary", t("targets.save"));
     save.type = "button";
@@ -2330,7 +2507,8 @@ function orgTargets(d) {
 async function saveOrgTargets() {
   const d = orgState.data;
   try {
-    const result = await api("PUT", "targets/hosts", { tenant: d.id, hosts: $("#org-target-hosts").value });
+    const scope = $("input[name='org-targets-scope']:checked")?.value || "all";
+    const result = await api("PUT", "targets/hosts", { tenant: d.id, hosts: $("#org-target-hosts").value, scope });
     d.targets = { ...d.targets, ...result.targets };
     renderOrganisation();
     orgStatus("ok", result.code, result.params);
@@ -2401,6 +2579,7 @@ function alertText(a) {
     : a.kind === "gcptable" && d.days !== undefined ? t("overview.alert.gcptable", { days: d.days })
     : a.kind === "journal" && d.count !== undefined ? t("overview.alert.journal", { count: d.count })
     : a.kind === "secrets" && d.names?.length ? t("overview.alert.secrets", { names: d.names.join(", ") })
+    : a.kind === "safety" || a.kind === "recallwalk" ? t("overview.alert." + a.kind, { count: d.count ?? "" })
     : t("overview.check." + a.kind);
   const extra = d.error || d.reason || (d.host ? d.host : "") || "";
   return extra ? `${what} · ${extra}` : what;
@@ -2418,7 +2597,7 @@ async function loadAlerts(event) {
   const kinds = $("#alerts-kind");
   if (!kinds.options.length) {
     kinds.replaceChildren(i18nOption("alerts.anyKind", ""),
-                          ...["resolver", "settings", "backup", "certificate", "logspace", "gcptable", "journal", "secrets", "hostname", "404"].map(k => i18nOption("alerts.kind." + k, k)));
+                          ...["resolver", "settings", "backup", "certificate", "logspace", "gcptable", "journal", "secrets", "hostname", "404", "safety", "recallwalk"].map(k => i18nOption("alerts.kind." + k, k)));
   }
   const fromHash = new URLSearchParams(location.hash.split("?")[1] || "").get("tenant");
   if (fromHash !== null && !event) $("#alerts-tenant").value = fromHash;
@@ -2486,6 +2665,8 @@ async function loadHistory() {
       const what = document.createElement("span"); I18N.set(what, "audit.action." + v.action);
       const who = document.createElement("span"); who.className = "who"; who.textContent = v.user;
       li.append(when, what, who);
+      if (v.reason) li.append(el("span", "field-msg history-reason", t("audit.reason", { reason: v.reason })));
+      if (v.signatures) li.append(el("span", "field-msg history-signature", signaturesText(v.signatures)));
       if (v.doc && v.action !== "delete" && i > 0 && !isReader()) {
         const restore = document.createElement("button");
         restore.type = "button"; restore.className = "btn btn-ghost";
@@ -2533,6 +2714,288 @@ function ask(text, { danger = false } = {}) {
     dialog.showModal();
     $(danger ? "#ask-cancel" : "#ask-ok").focus();
   });
+}
+
+/* ------------------------------------------------------------------ approval by a second person (ADR 0073, section 4)
+   With the organisation's setting on, a change of a safety-critical link waits as a pending change until another of
+   its editors or administrators approves it on the Approvals screen; its author may withdraw it. */
+const approvalsState = { data: null };
+const CHANGE_MARKS = { added: "+", removed: "−", changed: "~" };
+
+function formatDay(iso) {
+  return iso ? new Intl.DateTimeFormat(I18N.locale, { dateStyle: "short" }).format(new Date(iso)) : "—";
+}
+
+/* "+ gs1:recallStatus, ~ gs1:epil": the kinds of change, for a notice or an import's line. */
+function changeSummary(changes) {
+  return (changes || []).map(c => `${CHANGE_MARKS[c.change] || "~"} ${c.linktype}`).join(", ");
+}
+
+/* One change in full: "~ gs1:epil [pt] https://…/v3.pdf → https://…/v4.pdf". */
+function changeLine(c) {
+  const where = `[${(c.hreflang || []).join(",") || "-"}]` + ((c.context || []).length ? ` {${c.context.join(",")}}` : "");
+  const target = c.change === "added" ? c.after : c.change === "removed" ? c.before : `${c.before} → ${c.after}`;
+  return `${CHANGE_MARKS[c.change] || "~"} ${c.linktype} ${where} ${target}`;
+}
+
+/* The editor's notice of the record's pending change (null: none). */
+function showPendingNotice(pending) {
+  const box = $("#approval-notice");
+  box.hidden = !pending;
+  if (!pending) return;
+  I18N.set($("#approval-notice-text"), pending.own ? "approval.noticeOwn" : "approval.notice",
+           { author: pending.author, when: formatWhen(pending.created), changes: changeSummary(pending.changes) });
+}
+
+function approvalsStatus(kind, key, params) {
+  const box = $("#approvals-status");
+  box.hidden = !key;
+  box.className = "status" + (kind ? " is-" + kind : "");
+  if (key) I18N.set(box, key, params);
+}
+
+async function loadApprovals() {
+  try {
+    approvalsState.data = await api("GET", "approvals");
+    renderApprovals();
+  } catch (e) {
+    approvalsStatus("error", e.code, e.params);
+  }
+}
+
+function renderApprovals() {
+  const d = approvalsState.data;
+  if (!d) return;
+  I18N.set($("#approvals-heading"), "approvals.heading", { count: nf(d.pending.length) });
+  I18N.set($("#approvals-intro"), d.required ? "approvals.intro" : "approvals.introOff", { days: nf(d.days) });
+  $("#approvals-empty").hidden = d.pending.length > 0;
+  $("#approvals-body").replaceChildren(...d.pending.map(approvalRow));
+}
+
+function approvalRow(p) {
+  const tr = el("tr", p.own ? "is-own" : "");
+  const [, ai, value] = p.anchor.split("/");
+  const record = el("td");
+  const scope = (p.qualifiers || []).length ? qualText(p.qualifiers)
+    : ai === "01" ? t("records.scope.product") : t("records.scope.key", { name: t(`key.${ai}.short`) });
+  record.append(el("span", "code", keyText(ai, value)), el("small", "", scope));
+  if (p.description) record.append(el("small", "", p.description));
+  if (p.kind === "delete") record.append(el("small", "", t("approvals.kindDelete")));
+  const lines = el("ul", "approval-lines");
+  p.changes.forEach(c => {
+    const li = el("li", "", changeLine(c));
+    if (c.on) li.prepend(el("span", "on", t("approvals.onKeyRecord", { record: c.on })));
+    lines.append(li);
+  });
+  const changes = el("td");
+  changes.append(lines);
+  if (p.changeReason) changes.append(el("small", "approval-reason", t("approvals.changeReason", { reason: p.changeReason })));
+  const author = el("td");
+  const via = p.via === "import" ? "approvals.viaImport" : p.via.startsWith("api:") ? "approvals.viaApi" : "approvals.viaEditor";
+  author.append(el("span", "", p.own ? t("approvals.you") : p.author), el("small", "", t(via)),
+                el("small", "", formatWhen(p.created)));
+  const expires = el("td", "", formatDay(p.expiresAt));
+  const actions = el("td");
+  const box = el("div", "approval-actions");
+  const button = (key, kind, handler) => {
+    const b = el("button", "btn " + kind, t(key));
+    b.type = "button";
+    b.addEventListener("click", handler);
+    box.append(b);
+    return b;
+  };
+  if (p.own) {
+    box.append(el("span", "field-msg", t("approvals.waiting")));
+    button("approvals.withdraw", "btn-ghost", () => withdrawChange(p));
+  } else {
+    button("approvals.approve", "btn-primary", () => approveChange(p));
+    button("approvals.reject", "btn-ghost", () => rejectChange(p));
+  }
+  button("approvals.open", "btn-ghost", () => openFromList({ key: ai, value, qualifiers: p.qualifiers || [] }));
+  actions.append(box);
+  tr.append(record, changes, author, expires, actions);
+  return tr;
+}
+
+async function approveChange(p) {
+  if (!await ask(t("approvals.confirmApprove", { record: p.record, changes: changeSummary(p.changes) }))) return;
+  try {
+    // signed when the organisation requires a signature (ADR 0075, section 3.2): asked after its refusal
+    const result = await sendWithReason((_, signature) => api("POST", `approvals/${encodeURIComponent(p.id)}/approve`,
+                                                              signature ? { signature } : {}), "approve");
+    if (!result) return;
+    approvalsStatus("ok", result.code, result.params);
+  } catch (e) {
+    approvalsStatus("error", e.code, e.params);
+  }
+  loadApprovals();
+}
+
+function askReason(p) {
+  const dialog = $("#reject-dialog");
+  I18N.set($("#reject-text"), "approvals.rejectText", { record: p.record, author: p.author });
+  $("#reject-reason").value = "";
+  dialog.returnValue = "";
+  return new Promise(resolve => {
+    $("#reject-ok").onclick = () => dialog.close("ok");
+    $("#reject-cancel").onclick = () => dialog.close("");
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "ok" ? $("#reject-reason").value.trim() : null),
+                            { once: true });
+    dialog.showModal();
+    $("#reject-reason").focus();
+  });
+}
+
+async function rejectChange(p) {
+  const reason = await askReason(p);
+  if (reason === null) return;
+  try {
+    const result = await api("POST", `approvals/${encodeURIComponent(p.id)}/reject`, { reason });
+    approvalsStatus("ok", result.code, result.params);
+  } catch (e) {
+    approvalsStatus("error", e.code, e.params);
+  }
+  loadApprovals();
+}
+
+async function withdrawChange(p) {
+  if (!await ask(t("approvals.confirmWithdraw", { record: p.record }), { danger: true })) return;
+  try {
+    const result = await api("DELETE", `approvals/${encodeURIComponent(p.id)}`);
+    approvalsStatus("ok", result.code, result.params);
+  } catch (e) {
+    approvalsStatus("error", e.code, e.params);
+  }
+  loadApprovals();
+}
+
+/* The setting on the Organisation page's Security tab: set by its administrators and the server administrators, read
+   only in support access; it cannot be switched on with fewer than two people who can approve. */
+function orgApproval(d) {
+  const x = d.approval;
+  if (!x) return [];
+  const box = el("section", "approval-setting");
+  box.id = "org-approval";
+  box.append(el("h3", "", t("approval.title")), el("p", "field-msg", t("approval.intro")));
+  const label = el("label", "choice");
+  const input = el("input");
+  Object.assign(input, { type: "checkbox", id: "org-approval-required", checked: x.required, disabled: !x.editable });
+  label.append(input, el("span", "", t("approval.requireLabel")));
+  box.append(label);
+  const state = el("p", "field-msg", t(x.required ? "approval.stateOn" : "approval.stateOff")
+    + (x.updated ? " · " + t("approval.updated", { when: formatWhen(x.updated), user: x.updatedBy || "—" }) : "")
+    + " · " + t("approval.approvers", { count: nf(x.approvers) }));
+  state.id = "org-approval-state";
+  box.append(state);
+  if (x.approvers < 2) box.append(el("p", "status is-warn", t("approval.tooFewNote")));
+  else box.append(el("p", "field-msg", t("approval.minimumNote")));
+  if (x.editable) {
+    const save = el("button", "btn btn-primary", t("approval.save"));
+    save.type = "button";
+    save.id = "org-save-approval";
+    save.addEventListener("click", saveOrgApproval);
+    box.append(save);
+  } else {
+    box.append(el("p", "field-msg", t("approval.readOnly")));
+  }
+  return [box];
+}
+
+/* A reason for change on safety-critical links (ADR 0075, section 2.1): set by the organisation's administrators and
+   the server administrators (the operator's for its own codes); read only in support access. */
+function orgReason(d) {
+  const x = d.reason;
+  if (!x) return [];
+  const box = el("section", "approval-setting reason-setting");
+  box.id = "org-reason";
+  box.append(el("h3", "", t("reason.title")), el("p", "field-msg", t("reason.intro")));
+  const label = el("label", "choice");
+  const input = el("input");
+  Object.assign(input, { type: "checkbox", id: "org-reason-required", checked: x.required, disabled: !x.editable });
+  label.append(input, el("span", "", t("reason.requireLabel")));
+  box.append(label);
+  const state = el("p", "field-msg", t(x.required ? "reason.stateOn" : "reason.stateOff")
+    + (x.updated ? " · " + t("reason.updated", { when: formatWhen(x.updated), user: x.updatedBy || "—" }) : ""));
+  state.id = "org-reason-state";
+  box.append(state);
+  if (x.editable) {
+    const save = el("button", "btn btn-primary", t("reason.save"));
+    save.type = "button";
+    save.id = "org-save-reason";
+    save.addEventListener("click", saveOrgReason);
+    box.append(save);
+  } else {
+    box.append(el("p", "field-msg", t("reason.readOnly")));
+  }
+  return [box];
+}
+
+/* An electronic signature on safety-critical links (ADR 0075, section 3.1), beside the reason it implies: set by the
+   organisation's administrators and the server administrators; read only in support access. */
+function orgSignature(d) {
+  const x = d.signature;
+  if (!x) return [];
+  const box = el("section", "approval-setting reason-setting");
+  box.id = "org-signature";
+  box.append(el("h3", "", t("signature.title")), el("p", "field-msg", t("signature.intro")));
+  const label = el("label", "choice");
+  const input = el("input");
+  Object.assign(input, { type: "checkbox", id: "org-signature-required", checked: x.required, disabled: !x.editable });
+  label.append(input, el("span", "", t("signature.requireLabel")));
+  box.append(label);
+  const state = el("p", "field-msg", t(x.required ? "reason.stateOn" : "reason.stateOff")
+    + (x.updated ? " · " + t("reason.updated", { when: formatWhen(x.updated), user: x.updatedBy || "—" }) : ""));
+  state.id = "org-signature-state";
+  box.append(state, el("p", "field-msg", t("signature.limits")));
+  if (x.editable) {
+    const save = el("button", "btn btn-primary", t("signature.save"));
+    save.type = "button";
+    save.id = "org-save-signature";
+    save.addEventListener("click", saveOrgSignature);
+    box.append(save);
+  } else {
+    box.append(el("p", "field-msg", t("reason.readOnly")));
+  }
+  return [box];
+}
+
+async function saveOrgSignature() {
+  const d = orgState.data;
+  try {
+    const result = await api("PUT", "signature/required", { tenant: d.id, enabled: $("#org-signature-required").checked });
+    d.signature = { ...d.signature, ...result.signature };
+    renderOrganisation();
+    orgStatus("ok", result.code, result.params);
+  } catch (e) {
+    orgStatus("error", e.code, e.params);
+  }
+}
+
+async function saveOrgReason() {
+  const d = orgState.data;
+  try {
+    const result = await api("PUT", "reason/required", { tenant: d.id, enabled: $("#org-reason-required").checked });
+    d.reason = { ...d.reason, ...result.reason };
+    renderOrganisation();
+    orgStatus("ok", result.code, result.params);
+  } catch (e) {
+    orgStatus("error", e.code, e.params);
+  }
+}
+
+async function saveOrgApproval() {
+  const d = orgState.data, enabled = $("#org-approval-required").checked;
+  try {
+    const result = await api("PUT", "approval/required", { tenant: d.id, enabled });
+    d.approval = { ...d.approval, ...result.approval };
+    renderOrganisation();
+    orgStatus("ok", result.code, result.params);
+    // the menu's Approvals item follows the setting of one's own organisation
+    CONFIG.approvals = (await api("GET", "config")).approvals;
+    document.body.dataset.approvals = String(Boolean(CONFIG.approvals));
+  } catch (e) {
+    orgStatus("error", e.code, e.params);
+  }
 }
 
 /* ------------------------------------------------------------------ user administration */
@@ -2640,6 +3103,12 @@ function userRow(u) {
   cell("users.email", email);
   const state = cell("users.state", t(u.disabled ? "users.disabled" : u.invited ? "users.invitedState"
                                       : u.mustChange ? "users.mustChange" : "users.active"));
+  const tf = document.createElement("div");           // the second factor (ADR 0072)
+  tf.className = "user-tf";
+  const badge = el("span", "tf-badge " + (u.secondFactor ? "tf-on" : u.secondFactorRequired ? "tf-missing" : "tf-off"),
+                   t(u.secondFactor ? "tf.stateOn" : u.secondFactorRequired ? "tf.stateMissing" : "tf.stateOff"));
+  tf.append(el("small", "muted", t("users.tf")), " ", badge);
+  state.append(tf);
   if (u.sso) {                                       // bound to the provider's subject at the first sign-in (ADR 0025)
     const bound = el("small", "muted user-sso", t("users.ssoBound"));
     bound.title = `${u.sso.issuer} · ${u.sso.subject}`;
@@ -2660,6 +3129,7 @@ function userRow(u) {
   if (u.username !== CONFIG.user) {                // your own password: user menu → Options
     button(mailLink(u) && u.invited ? "users.resendInvite" : "users.resetPassword", () => resetUser(u));
     button(u.disabled ? "users.enable" : "users.disable", () => saveUser(u.username, { disabled: !u.disabled }));
+    if (u.secondFactor) button("users.tfReset", () => resetSecondFactor(u.username));
     if (u.sso) button("users.ssoForget", async () => {
       if (await ask(t("users.confirmSsoForget", { user: u.username }))) saveUser(u.username, { ssoForget: true });
     });
@@ -2700,6 +3170,17 @@ async function createUser(event) {
 async function saveUser(username, changes) {
   try {
     const result = await api("PUT", "users/" + encodeURIComponent(username), changes);
+    usersStatus("ok", result.code, result.params);
+    loadUsers();
+  } catch (e) {
+    usersStatus("error", e.code, e.params);
+  }
+}
+
+async function resetSecondFactor(username) {
+  if (!await ask(t("users.tfResetConfirm", { user: username }), { danger: true })) return;
+  try {
+    const result = await api("DELETE", `users/${encodeURIComponent(username)}/second-factor`);
     usersStatus("ok", result.code, result.params);
     loadUsers();
   } catch (e) {
@@ -2789,6 +3270,7 @@ function apiKeyRow(k) {
   cell("apikeys.name", name);
   cell("apikeys.scopes", k.scopes.map(s => t("apikeys.scopeShort." + s)).join(", "));
   cell("users.prefixes", k.prefixes.length ? k.prefixes.join(", ") : t("users.allPrefixes"));
+  cell("apikeys.addressesColumn", (k.addresses || []).length ? k.addresses.join(", ") : t("apikeys.anyAddress"));
   cell("apikeys.createdAt", `${formatWhen(k.created)} · ${k.createdBy || "—"}`);
   cell("apikeys.expires", formatWhen(k.expiresAt));
   cell("apikeys.lastUsed", formatWhen(k.lastUsed));
@@ -2797,6 +3279,11 @@ function apiKeyRow(k) {
   const actions = document.createElement("div");
   actions.className = "user-actions";
   if (k.state === "active") {
+    const edit = document.createElement("button");            // the addresses it may be used from (ADR 0076 §3)
+    edit.type = "button"; edit.className = "btn btn-ghost apikey-addresses-edit";
+    I18N.set(edit, "apikeys.editAddresses");
+    edit.addEventListener("click", () => editApiKeyAddresses(k));
+    actions.append(edit);
     const b = document.createElement("button");
     b.type = "button"; b.className = "btn btn-danger-ghost";
     I18N.set(b, "apikeys.revoke");
@@ -2815,6 +3302,7 @@ async function createApiKey(event) {
     const result = await api("POST", "keys", {
       name: $("#new-apikey-name").value.trim(), scopes, days: Number($("#new-apikey-days").value),
       prefixes: prefixesFrom($("#new-apikey-prefixes").value),
+      addresses: addressesFrom($("#new-apikey-addresses").value),
     });
     apikeysStatus("ok", result.code, result.params);
     $("#apikey-value").textContent = result.key;
@@ -2825,10 +3313,39 @@ async function createApiKey(event) {
     $("#apikey-new").hidden = false;
     $("#new-apikey-name").value = "";
     $("#new-apikey-prefixes").value = "";
+    $("#new-apikey-addresses").value = "";
     loadApiKeys();
   } catch (e) {
     apikeysStatus("error", e.code, e.params);
   }
+}
+
+/* The addresses typed one per line (or separated by spaces or commas). */
+function addressesFrom(text) {
+  return String(text || "").split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);
+}
+
+/* Changes the addresses an active key may be used from (ADR 0076, section 3); an address refused is shown in the
+   dialog, which stays open. */
+function editApiKeyAddresses(k) {
+  const dialog = $("#apikey-addresses-dialog"), input = $("#apikey-addresses-input"), error = $("#apikey-addresses-error");
+  I18N.set($("#apikey-addresses-title"), "apikeys.addressesTitle", { name: k.name });
+  input.value = (k.addresses || []).join("\n");
+  error.hidden = true;
+  $("#apikey-addresses-cancel").onclick = () => dialog.close();
+  $("#apikey-addresses-save").onclick = async () => {
+    try {
+      const result = await api("PUT", "keys/" + encodeURIComponent(k.id) + "/addresses", { addresses: addressesFrom(input.value) });
+      dialog.close();
+      apikeysStatus("ok", result.code, result.params);
+      loadApiKeys();
+    } catch (e) {
+      I18N.set(error, e.code, e.params);
+      error.hidden = false;
+    }
+  };
+  dialog.showModal();
+  input.focus();
 }
 
 async function revokeApiKey(k) {
@@ -2926,7 +3443,8 @@ async function uploadGcp(event) {
 /* Records outside the rules (Documentation/adr/0056-records-outside-the-rules.md): anchors and targets the resolver
    holds that the data entry API now refuses, the whole installation's; the screen shows the counts and the first rows,
    the files every row. */
-const LEGACY_PROBLEMS = ["anchorShape", "keyValue", "targetNotHttps", "targetHost", "targetForm", "targetNotListed"];
+const LEGACY_PROBLEMS = ["anchorShape", "keyValue", "targetNotHttps", "targetHost", "targetForm", "targetNotListed",
+                         "safetyNoList"];
 const LEGACY_COLUMNS = ["problem", "anchor", "qualifiers", "organisation", "linkType", "target"];
 
 function legacyStatus(kind, key, params) {
@@ -3018,11 +3536,38 @@ async function saveExportMaximum(event) {
   }
 }
 
+/* The installation's requirement of a list of hosts before safety-critical links are saved (ADR 0074 §2.2), with the
+   organisations (and the operator) that have no list yet. */
+function showTargetsRequired(x) {
+  if (!x) return;
+  $("#targets-required").checked = x.enabled;
+  const missing = $("#targets-required-missing");
+  const names = x.organisations || [];
+  const key = names.length ? (x.operator ? "targets.requiredMissingOperator" : "targets.requiredMissing")
+                           : (x.operator ? "targets.requiredMissingOnlyOperator" : null);
+  missing.hidden = !key;
+  if (key) I18N.set(missing, key, { count: nf(names.length), names: names.join(", ") });
+  I18N.set($("#targets-required-state"), x.enabled ? "targets.requiredStateOn" : "targets.requiredStateOff");
+  if (x.updated) $("#targets-required-state").textContent += " · "
+    + t("targets.requiredUpdated", { when: formatWhen(x.updated), user: x.updatedBy || "—" });
+}
+
+async function saveTargetsRequired() {
+  try {
+    const result = await api("PUT", "targets/required", { enabled: $("#targets-required").checked });
+    showTargetsRequired(result.targetsRequired);
+    tenantsStatus("ok", result.code, result.params);
+  } catch (e) {
+    tenantsStatus("error", e.code, e.params);
+  }
+}
+
 async function loadTenants() {
   if (!newTenantRows) newTenantRows = prefixRows($("#new-tenant-prefixes"));
   try {
     const data = await api("GET", "tenants");
     $("#export-maximum").value = data.exportMaximum ?? "";
+    showTargetsRequired(data.targetsRequired);
     showGcpTable();
     $("#tenants-body").replaceChildren(...data.tenants.map(tenantRow));
     $("#tenants-empty").hidden = data.tenants.length > 0;
@@ -3191,7 +3736,9 @@ async function loadAudit(event) {
     $("#audit-body").replaceChildren(...events.map(e => {
       const tr = document.createElement("tr");
       const values = [formatWhen(e.at), e.user, e.tenantName || t("users.operatorName"), t("audit.action." + e.action),
-                      e.anchor ? e.anchor + (e.qpath || "") : "", e.detail || ""];
+                      e.anchor ? e.anchor + (e.qpath || "") : "",
+                      [e.detail, e.reason ? t("audit.reason", { reason: e.reason }) : "", signaturesText(e.signatures)]
+                        .filter(Boolean).join(" · ")];
       values.forEach((v, i) => {
         const td = document.createElement("td");
         if (i === 2) td.className = "audit-tenant-col";
@@ -5114,6 +5661,7 @@ function openImport() {
   clearInterval(importState.polling);
   Object.assign(importState, { token: null, polling: null, imported: false });
   $("#import-file").value = "";
+  $("#import-reason").value = "";
   $("#import-file").disabled = false;
   renderImportLimits();
   $("#import-report").hidden = true;
@@ -5230,11 +5778,12 @@ function renderImportReport(report) {
   apply.disabled = count === 0;
 }
 
-function importRow(rows, gtin, scope, description, action, warnings = []) {
+function importRow(rows, gtin, scope, description, action, warnings = [], changes = null) {
   const tr = document.createElement("tr");
   const badge = document.createElement("span");
   badge.className = "badge badge-" + action;
-  I18N.set(badge, "import.action." + action);
+  if (action === "pending") I18N.set(badge, "import.action.pendingChanges", { changes: changeSummary(changes) });
+  else I18N.set(badge, "import.action." + action);
   [rows.length > 1 ? `${rows[0]}–${rows.at(-1)}` : String(rows[0]), gtin, scope, description || "", badge]
     .forEach((content, i) => {
       const td = document.createElement("td");
@@ -5252,8 +5801,16 @@ async function applyImport() {
   apply.disabled = true;
   $("#import-file").disabled = true;
   try {
-    const started = await api("POST", "import/apply", { token: importState.token,
-      createKeyRecords: !$("#import-keys").hidden && $("#import-createkeys").checked });
+    const typed = $("#import-reason").value.trim();
+    const createKeyRecords = !$("#import-keys").hidden && $("#import-createkeys").checked;
+    // signed once, here, when an organisation of its records requires a signature (ADR 0075, section 3.3)
+    const started = await sendWithReason((reason, signature) => api("POST", "import/apply", { token: importState.token,
+      createKeyRecords, ...(reason ? { reason } : {}), ...(signature ? { signature } : {}) }), "import", typed);
+    if (!started) {                                     // the signature asked for was not given: nothing applied
+      apply.disabled = false;
+      $("#import-file").disabled = false;
+      return;
+    }
     importStatus(null, "job.queued", { done: 0, total: started.total });
     const stop = $("#import-stop");
     stop.disabled = false;
@@ -5301,12 +5858,14 @@ async function pollImport() {
   stop.hidden = true;
   importState.imported = true;
   const count = action => status.results.filter(r => r.action === action).length;
-  const failed = count("failed");
+  const failed = count("failed"), pending = count("pending");
+  // records held for a second person's approval (ADR 0073 §4.8) counted apart
+  const counts = { created: count("created"), updated: count("updated"), failed, pending };
   if (status.state === "cancelled") {
-    importStatus("warn", "import.stopped", { created: count("created"), updated: count("updated"), failed,
-                                             left: status.total - status.results.length });
+    importStatus("warn", pending ? "import.stoppedPending" : "import.stopped",
+                 { ...counts, left: status.total - status.results.length });
   } else {
-    importStatus(failed ? "error" : "ok", "import.done", { created: count("created"), updated: count("updated"), failed });
+    importStatus(failed ? "error" : pending ? "warn" : "ok", pending ? "import.donePending" : "import.done", counts);
   }
   $("#import-errors").replaceChildren(...status.results.filter(r => r.action === "failed").map(r => {
     const li = document.createElement("li");
@@ -5314,7 +5873,7 @@ async function pollImport() {
     return li;
   }));
   $("#import-body").replaceChildren(...status.results.map(r => importRow(r.rows, keyText(r.key, r.value),
-    scopeOf(r), r.description, r.action)));
+    scopeOf(r), r.description, r.action, [], r.changes)));
   $("#import-summary").hidden = true;          // the preview counts no longer apply
   $("#import-apply").hidden = true;
   I18N.set($("#import-cancel"), "import.close");
@@ -5716,7 +6275,14 @@ async function save(event) {
   I18N.set(button, "save.saving");
   hideStatus();
   try {
-    const result = await api("POST", "record", body, precondition());
+    const result = await sendWithReason((reason, signature) => api("POST", "record",
+      { ...body, ...(reason ? { reason } : {}), ...(signature ? { signature } : {}) }, precondition()), "save");
+    if (!result) return;                               // the reason asked for was not given: nothing saved
+    if (result.code === "approval.pending") {          // held for a second person: nothing written (ADR 0073 §4.8)
+      state.snapshot = editorSnapshot();
+      showHeld(result);
+      return;
+    }
     state.revision = result.revision || null;
     if (result.keyRecordCreated) {
       state.hasKeyRecord = true;
@@ -5730,7 +6296,7 @@ async function save(event) {
     renderWarnings(result.warnings || [], true);
     checkLinks();                       // warns about targets that do not answer; never blocks the save
   } catch (e) {
-    showStatus("error", e.code, e.params);
+    showStatus("error", e.code, pendingParams(e));
   } finally {
     button.disabled = false;
     I18N.set(button, "save.button");
@@ -5905,15 +6471,107 @@ async function remove() {
     : t("delete.targetBase", { key: keyText(g.ai, g.value) });
   if (!await ask(t("delete.confirm", { target }), { danger: true })) return;
   try {
-    const result = await api("DELETE", "record?" + query(g, l), undefined, precondition());
+    const result = await sendWithReason((reason, signature) => api("DELETE", "record?" + query(g, l)
+      + (reason ? "&reason=" + encodeURIComponent(reason) : ""), signature ? { signature } : undefined,
+      precondition()), "delete");
+    if (!result) return;
+    if (result.code === "approval.pending") { showHeld(result); return; }
     showStatus("ok", result.code);
     state.exists = false;
     state.revision = null;
     $("#delete").hidden = true;
     setPublished(false);
   } catch (e) {
-    showStatus("error", e.code, e.params);
+    showStatus("error", e.code, pendingParams(e));
   }
+}
+
+/* A reason for change (ADR 0075, section 2.5) and an electronic signature (section 3): a write the organisation wants a
+   reason for is answered 422 change.reasonRequired, one it wants signed 422 change.signatureRequired, naming the
+   record and its changes and whether a code is asked; the dialog asks for them and the write is sent again with them
+   (a wrong password or code, signature.invalid, asks again). send(reason, signature) makes the request; kind is
+   "save", "delete", "import" or "approve" (no reason asked: the author gave it); reason: one already typed. null when
+   the dialog was cancelled. A write that needs neither is never asked. */
+async function sendWithReason(send, kind, reason) {
+  let signature, asked = {};
+  for (;;) {
+    try {
+      return await send(reason || undefined, signature);
+    } catch (e) {
+      const again = e.code === "change.reasonRequired" && !reason && kind !== "approve"
+        || e.code === "change.signatureRequired" && !signature
+        || e.code === "signature.invalid" && signature;
+      if (!again) throw e;
+      asked = { ...asked, ...e.params };
+      const answer = await askChangeReason(asked, kind, {
+        sign: e.code !== "change.reasonRequired" || !!signature, reason, invalid: e.code === "signature.invalid" });
+      if (!answer) return null;
+      reason = answer.reason || reason;
+      signature = answer.signature || undefined;
+    }
+  }
+}
+
+function askChangeReason(params, kind, opts = {}) {
+  const dialog = $("#reason-dialog"), input = $("#reason-input"), ok = $("#reason-ok");
+  const password = $("#sign-password"), code = $("#sign-code"), sign = !!opts.sign, withCode = sign && !!params.withCode;
+  const approve = kind === "approve", reasonAsked = !approve;
+  I18N.set($("#reason-title"), !sign ? "reason.dialogTitle" : approve ? "signature.approveTitle" : "signature.dialogTitle");
+  I18N.set($("#reason-text"), approve ? "signature.approveIntro" : kind === "import" ? "signature.importIntro"
+           : kind === "delete" ? "reason.dialogIntroDelete" : "reason.dialogIntro", { record: params.record || "" });
+  $("#reason-changes").replaceChildren(...(params.changes || []).map(line => el("li", "", line)));
+  $("#reason-box").hidden = !reasonAsked;
+  $("#sign-box").hidden = !sign;
+  $("#sign-code-box").hidden = !withCode;
+  $("#sign-error").hidden = !opts.invalid;
+  if (opts.invalid) I18N.set($("#sign-error"), "signature.invalid");
+  I18N.set($("#sign-note"), withCode ? "signature.noteCode" : "signature.note",
+           { user: params.user || CONFIG.user, meaning: t(approve ? "signature.meaning.approval" : "signature.meaning.authorship") });
+  I18N.set(ok, sign ? "signature." + (approve ? "approveWith" : kind === "delete" ? "deleteWith" : kind === "import"
+                                      ? "importWith" : "saveWith")
+                    : kind === "delete" ? "reason.deleteWith" : "reason.saveWith");
+  input.value = opts.reason || "";
+  password.value = "";
+  code.value = "";
+  const ready = () => (!reasonAsked || !!input.value.trim()) && (!sign || (!!password.value && (!withCode || !!code.value.trim())));
+  ok.disabled = !ready();
+  input.oninput = password.oninput = code.oninput = () => { ok.disabled = !ready(); };
+  dialog.returnValue = "";
+  return new Promise(resolve => {
+    ok.onclick = () => dialog.close("ok");
+    $("#reason-cancel").onclick = () => dialog.close("");
+    dialog.addEventListener("close", () => {
+      const answer = dialog.returnValue === "ok" ? {
+        reason: reasonAsked ? input.value.trim() || null : null,
+        signature: sign ? { password: password.value, ...(withCode ? { code: code.value.replace(/\s+/g, "") } : {}) } : null,
+      } : null;
+      password.value = "";                                // never kept in the page
+      code.value = "";
+      resolve(answer);
+    }, { once: true });
+    dialog.showModal();
+    (reasonAsked && !input.value.trim() ? input : sign ? password : input).focus();
+  });
+}
+
+/* The electronic signatures of a version (ADR 0075, section 3.4): "Signed by … (authorship, password and code)". */
+function signaturesText(signatures) {
+  return (signatures || []).filter(x => x && x.by).map(x => t("signature.signedBy", {
+    user: x.by, meaning: t("signature.meaning." + (x.meaning === "approval" ? "approval" : "authorship")),
+    method: t(x.method === "password+totp" ? "signature.method.totp" : "signature.method.password"),
+    when: formatWhen(x.at) })).join(" · ");
+}
+
+/* A save or delete held for a second person's approval (ADR 0073, section 4.8): what was sent, until when, and the
+   record's notice of its pending change. */
+function showHeld(result) {
+  showStatus("warn", "approval.sent", { changes: changeSummary(result.changes), date: formatDay(result.expiresAt) });
+  showPendingNotice({ author: CONFIG.user, own: true, created: new Date().toISOString(), changes: result.changes });
+}
+
+/* 409 approval.pendingExists names who sent the change waiting and when: the date in the user's format. */
+function pendingParams(e) {
+  return e.code === "approval.pendingExists" ? { ...e.params, at: formatWhen(e.params.at) } : e.params;
 }
 
 function showStatus(kind, code, params) {
@@ -5921,7 +6579,9 @@ function showStatus(kind, code, params) {
   el.className = "status is-" + kind;
   I18N.set(el, code, params);
   el.hidden = false;
-  $("#status-actions").hidden = code !== "record.changed";   // someone else saved: offer to open the record again
+  $("#reopen").hidden = code !== "record.changed";             // someone else saved: offer to open the record again
+  $("#status-approvals").hidden = !["approval.sent", "approval.pendingExists"].includes(code);
+  $("#status-actions").hidden = $("#reopen").hidden && $("#status-approvals").hidden;
   el.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
@@ -5970,16 +6630,221 @@ async function signOut() {
   location.replace("login?reason=signedOut");
 }
 
+/* ------------------------------------------------------------------ options: the second factor (ADR 0072)
+   The Options show the account's state; one dialog holds the set-up (QR code, key, a code to confirm), the recovery
+   codes shown once, and the password (and code) asked to make new codes or turn it off. A required set-up cannot be
+   cancelled: only confirmed, or left by signing out. */
+const secondFactor = { state: null, codes: [], required: false, confirm: null };
+
+function tfStatus(box, kind, code, params) {
+  const el = $(box);
+  el.hidden = !code;
+  if (!code) return;
+  el.className = "status is-" + kind;
+  I18N.set(el, code, params);
+}
+
+async function loadSecondFactor() {
+  tfStatus("#tf-status", null, null);
+  try {
+    renderSecondFactor(await api("GET", "second-factor"));
+  } catch (e) {
+    tfStatus("#tf-status", "error", e.code, e.params);
+  }
+}
+
+function renderSecondFactor(s) {
+  secondFactor.state = s;
+  const badge = $("#tf-badge");
+  badge.className = "tf-badge " + (s.on ? "tf-on" : s.required && !s.sso ? "tf-missing" : "tf-off");
+  I18N.set(badge, s.on ? "tf.stateOn" : s.required && !s.sso ? "tf.stateMissing" : "tf.stateOff");
+  const since = $("#tf-since");
+  since.textContent = s.on ? t("tf.since", { when: formatWhen(s.since), count: s.recoveryLeft }) : "";
+  $("#tf-few").hidden = !s.fewRecovery;
+  if (s.fewRecovery) I18N.set($("#tf-few"), "tf.fewCodes", { count: s.recoveryLeft });
+  $("#tf-required-note").hidden = !(s.on && s.required);
+  $("#tf-sso-note").hidden = !s.sso;
+  $("#tf-turn-on").hidden = s.on;
+  $("#tf-again").hidden = !s.on;
+  $("#tf-new-codes").hidden = !s.on;
+  $("#tf-turn-off").hidden = !s.on;
+  $("#tf-turn-off").disabled = s.required;
+}
+
+function showTfPane(id, titleKey) {
+  ["#tf-setup", "#tf-codes", "#tf-confirm"].forEach(sel => { $(sel).hidden = sel !== id; });
+  I18N.set($("#tf-dialog-title"), titleKey);
+}
+
+async function openSecondFactorSetup(required = false) {
+  const dialog = $("#tf-dialog");
+  if (dialog.open && secondFactor.required) return;     // already open for a required set-up
+  secondFactor.required = required;
+  if ($("#options-dialog").open) $("#options-dialog").close();
+  $("#tf-setup").reset();
+  tfStatus("#tf-setup-status", null, null);
+  $("#tf-setup-required").hidden = !required;
+  $("#tf-setup-cancel").hidden = required;
+  $("#tf-setup-logout").hidden = !required;
+  $("#tf-close").hidden = required;
+  $("#tf-qr").removeAttribute("src");
+  $("#tf-secret").textContent = "";
+  showTfPane("#tf-setup", "tf.setupTitle");
+  if (!dialog.open) dialog.showModal();
+  try {
+    const data = await api("POST", "second-factor/setup", {});
+    $("#tf-qr").src = data.qr;
+    $("#tf-secret").textContent = data.secret;
+    $("#tf-setup-code").focus();
+  } catch (e) {
+    tfStatus("#tf-setup-status", "error", e.code, e.params);
+  }
+}
+
+async function confirmSecondFactor(event) {
+  event.preventDefault();
+  const code = $("#tf-setup-code").value.trim();
+  if (!code) return $("#tf-setup-code").focus();
+  const button = $("#tf-setup-confirm");
+  button.disabled = true;
+  try {
+    const result = await api("POST", "second-factor/confirm", { code });
+    secondFactor.state = result.secondFactor;
+    if (CONFIG) CONFIG.secondFactorSetup = false;
+    secondFactor.required = false;
+    $("#tf-close").hidden = false;
+    showCodes(result.recovery, "tf.onTitle");
+  } catch (e) {
+    tfStatus("#tf-setup-status", "error", e.code, e.params);
+    $("#tf-setup-code").value = "";
+    $("#tf-setup-code").focus();
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function showCodes(codes, titleKey) {
+  secondFactor.codes = codes;
+  $("#tf-codes-list").replaceChildren(...codes.map(c => el("li", "", c)));
+  tfStatus("#tf-codes-status", null, null);
+  showTfPane("#tf-codes", titleKey);
+  $("#tf-codes-done").focus();
+}
+
+function codesText() {
+  return `${CONFIG?.user || ""}\n${location.origin}${BASE}\n\n${secondFactor.codes.join("\n")}\n`;
+}
+
+async function copyCodes() {
+  try {
+    await navigator.clipboard.writeText(codesText());
+    tfStatus("#tf-codes-status", "ok", "tf.copied");
+  } catch {
+    tfStatus("#tf-codes-status", "error", "error.unexpected", { status: "clipboard" });
+  }
+}
+
+function downloadCodes() {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([codesText()], { type: "text/plain" }));
+  a.download = `recovery-codes-${CONFIG?.user || "portal"}.txt`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function closeSecondFactor() {
+  if (secondFactor.required) return;
+  secondFactor.codes = [];
+  $("#tf-codes-list").replaceChildren();
+  $("#tf-dialog").close();
+  openOptions();
+}
+
+function openSecondFactorConfirm(kind) {
+  secondFactor.confirm = kind;
+  $("#tf-confirm").reset();
+  $("#tf-confirm-username").value = CONFIG?.user || "";
+  tfStatus("#tf-confirm-status", null, null);
+  I18N.set($("#tf-confirm-lede"), kind === "off" ? "tf.offLede" : "tf.codesPasswordLede");
+  $("#tf-confirm-code-field").hidden = kind !== "off";
+  $("#tf-confirm-code").required = kind === "off";
+  I18N.set($("#tf-confirm-ok"), kind === "off" ? "tf.turnOff" : "tf.confirm");
+  $("#tf-confirm-ok").className = "btn " + (kind === "off" ? "btn-danger" : "btn-primary");
+  showTfPane("#tf-confirm", kind === "off" ? "tf.offTitle" : "tf.codesTitleNew");
+  secondFactor.required = false;
+  $("#tf-close").hidden = false;
+  $("#options-dialog").close();
+  $("#tf-dialog").showModal();
+  $("#tf-confirm-password").focus();
+}
+
+async function sendSecondFactorConfirm(event) {
+  event.preventDefault();
+  const password = $("#tf-confirm-password").value;
+  const code = $("#tf-confirm-code").value.trim();
+  if (!password || (secondFactor.confirm === "off" && !code)) return;
+  const button = $("#tf-confirm-ok");
+  button.disabled = true;
+  try {
+    if (secondFactor.confirm === "off") {
+      const result = await api("DELETE", "second-factor", { password, code });
+      $("#tf-dialog").close();
+      openOptions();
+      tfStatus("#tf-status", "ok", result.code);
+    } else {
+      const result = await api("POST", "second-factor/recovery", { password });
+      showCodes(result.recovery, "tf.codesTitleNew");
+    }
+  } catch (e) {
+    tfStatus("#tf-confirm-status", "error", e.code, e.params);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+/* After a sign-in with a recovery code (login.js keeps how many are left for this page). */
+function recoveryCodeNotice() {
+  let left = null;
+  try {
+    left = sessionStorage.getItem("recoveryLeft");
+    sessionStorage.removeItem("recoveryLeft");
+  } catch { /* storage blocked: the e-mail says it */ }
+  if (left !== null) ask(t("tf.recoveryUsed", { count: Number(left) }));
+}
+
+$("#tf-turn-on").addEventListener("click", () => openSecondFactorSetup(false));
+$("#tf-again").addEventListener("click", () => openSecondFactorSetup(false));
+$("#tf-new-codes").addEventListener("click", () => openSecondFactorConfirm("codes"));
+$("#tf-turn-off").addEventListener("click", () => openSecondFactorConfirm("off"));
+$("#tf-setup").addEventListener("submit", confirmSecondFactor);
+$("#tf-setup-cancel").addEventListener("click", closeSecondFactor);
+$("#tf-setup-logout").addEventListener("click", () => signOut());
+$("#tf-codes-copy").addEventListener("click", copyCodes);
+$("#tf-codes-download").addEventListener("click", downloadCodes);
+$("#tf-codes-done").addEventListener("click", () => { secondFactor.required = false; closeSecondFactor(); });
+$("#tf-confirm").addEventListener("submit", sendSecondFactorConfirm);
+$("#tf-confirm-cancel").addEventListener("click", closeSecondFactor);
+$("#tf-close").addEventListener("click", closeSecondFactor);
+$("#tf-dialog").addEventListener("cancel", event => {    // Escape: not while a required set-up is open
+  if (secondFactor.required) event.preventDefault();
+  else { event.preventDefault(); closeSecondFactor(); }
+});
+
 /* ------------------------------------------------------------------ options: change password */
 function openOptions(mustChange = false) {
   const form = $("#password-form");
   form.reset();
   $("#must-change-note").hidden = !mustChange;
+  // why: a temporary password, or one found in the list of breached passwords (ADR 0076, section 2.3)
+  I18N.set($("#must-change-note"), CONFIG?.mustChangeReason === "breached" ? "password.breachedNote" : "password.mustChangeNote");
   $("#password-status").hidden = true;
   I18N.set($("#password-cancel"), "options.cancel");
   fillPreferences();
   sessionsStatus(null, null);
   loadSessions();
+  loadSecondFactor();
   $("#options-dialog").showModal();
   $("#current-password").focus();
 }
@@ -6006,7 +6871,12 @@ async function changePassword(event) {
     passwordStatus("ok", result.code);
     if (CONFIG?.mustChange) {                   // temporary password replaced: the portal is now usable
       CONFIG.mustChange = false;
+      CONFIG.mustChangeReason = null;
       $("#must-change-note").hidden = true;
+      if (CONFIG.secondFactorSetup) {            // … once a required second factor is set up (ADR 0072)
+        $("#options-dialog").close();
+        openSecondFactorSetup(true);
+      }
     }
     I18N.set($("#password-cancel"), "options.close");
   } catch (e) {
@@ -6230,6 +7100,7 @@ async function init() {
   $("#users-tenant-filter").addEventListener("change", renderUsers);
   $("#tenants-create").addEventListener("submit", createTenant);
   $("#export-maximum-form").addEventListener("submit", saveExportMaximum);
+  $("#targets-required-save").addEventListener("click", saveTargetsRequired);
   $("#gcp-form").addEventListener("submit", uploadGcp);
   $("#legacy-check").addEventListener("click", checkLegacy);
   $("#legacy-xlsx").addEventListener("click", () => exportLegacy("xlsx"));
@@ -6350,6 +7221,7 @@ async function init() {
   document.body.dataset.role = CONFIG.role;
   document.body.dataset.accountRole = CONFIG.accountRole;
   document.body.dataset.serverAdmin = String(Boolean(CONFIG.serverAdmin));
+  document.body.dataset.approvals = String(Boolean(CONFIG.approvals));      // the Approvals screen (ADR 0073 §4.9)
   document.body.dataset.export = CONFIG.exportLimit === 0 ? "off" : "on";   // export limits (items 7.1, 9.8)
   document.body.dataset.operatorView = String(Boolean(CONFIG.serverAdmin && !CONFIG.support));
   document.body.dataset.mail = CONFIG.mail?.enabled ? "on" : "off";
@@ -6362,11 +7234,14 @@ async function init() {
   fillSizeOptions();                             // the scanning environments come with the configuration
   fillLanguages();
   document.addEventListener("localechange", fillLanguages);
+  document.addEventListener("localechange", renderApprovals);   // the Approvals screen's rows follow the language
   window.addEventListener("resize", closeLanguagePicker);
   fillKeyTypes();
   onKeyTypeChange();
   applyView();                                   // administrator views need the role
   if (CONFIG.mustChange) openOptions(true);
+  else if (CONFIG.secondFactorSetup) openSecondFactorSetup(true);
+  else recoveryCodeNotice();
   $("#user-name").textContent = CONFIG.user;
   $("#password-username").value = CONFIG.user;   // lets password managers pair the new password with the account
   onIdentityChange();

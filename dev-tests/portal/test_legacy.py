@@ -42,6 +42,7 @@ import store  # noqa: E402
 import users  # noqa: E402
 users.create("root", "root-password-long", "admin", must_change=False)
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 import api_v1  # noqa: E402,F401
 import legacy  # noqa: E402
 import tenants  # noqa: E402
@@ -165,7 +166,8 @@ data = r.get_json() or {}
 check("report: a server administrator gets the counts (200, JSON by default)",
       r.status_code == 200 and (data.get("total"), data.get("anchors"), data.get("targets")) == (6, 2, 4), data)
 check("report: …by problem", data.get("byProblem") == {"anchorShape": 1, "keyValue": 1, "targetNotHttps": 3,
-                                                        "targetHost": 1, "targetForm": 0, "targetNotListed": 0},
+                                                        "targetHost": 1, "targetForm": 0, "targetNotListed": 0,
+                                                        "safetyNoList": 0},
       data.get("byProblem"))
 rows = data.get("rows") or []
 check("report: …anchors first, one row per anchor, then the targets in the summary's order",

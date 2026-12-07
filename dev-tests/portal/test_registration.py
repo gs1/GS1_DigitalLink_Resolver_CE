@@ -40,6 +40,7 @@ import mock_data_entry  # noqa: E402
 import users  # noqa: E402
 users.set_password("maria", "a-long-test-password")
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 
 threading.Thread(target=make_server("127.0.0.1", DATA_ENTRY_PORT, mock_data_entry.app, threaded=True).serve_forever,
                  daemon=True).start()

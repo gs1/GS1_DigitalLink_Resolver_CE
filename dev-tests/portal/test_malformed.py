@@ -45,6 +45,7 @@ users.create("root", "root-password-long", "admin", must_change=False)
 acme = tenants.create("Acme Pharma", ["7891234"], "root")
 gamma = tenants.create("Gamma Labs", ["7895555"], "root")
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 import apikeys  # noqa: E402
 import bodies  # noqa: E402
 
@@ -88,7 +89,8 @@ def code(r):
 
 # --------------------------------------------------------------------------- every write route, from the app itself
 PLACES = {"username": "zed", "tenant_id": gamma["id"], "scope": gamma["id"], "prefix": "7895555", "name": "id.gamma.example",
-          "key_id": "k-unknown", "token": "unknown-token", "key": "01", "value": "07891234000019", "ref": "0123456789abcdef"}
+          "key_id": "k-unknown", "token": "unknown-token", "key": "01", "value": "07891234000019", "ref": "0123456789abcdef",
+          "pending_id": "0123456789abcdef01234567"}
 ROUTES = []
 for rule in portal.app.url_map.iter_rules():
     if not rule.rule.startswith("/portal/api/"):
@@ -144,8 +146,13 @@ SEEDS = {
     ("POST", "/portal/api/tenants"): {"name": "Delta Foods", "prefixes": ["7895678"]},
     ("POST", "/portal/api/users"): {"email": "caio@acme.example", "prefixes": ["78912345"], "role": "editor", "tenant": T,
                                     "username": "caio", "invite": False},
+    ("POST", "/portal/api/approvals/<pending_id>/reject"): {"reason": "The leaflet must stay."},
+    ("PUT", "/portal/api/approval/required"): {"enabled": False, "tenant": T},
+    ("PUT", "/portal/api/reason/required"): {"enabled": False, "tenant": T},
+    ("PUT", "/portal/api/signature/required"): {"enabled": False, "tenant": T},
     ("PUT", "/portal/api/appearance"): {"accent": "#e8b100", "action": "#8a1538", "colour": "#1a3d2b", "logo": "",
                                         "icon": "", "title": "Acme Resolver"},
+    ("PUT", "/portal/api/keys/<key_id>/addresses"): {"addresses": ["203.0.113.10", "2001:db8::/48"]},
     ("PUT", "/portal/api/branding/<prefix>"): {"name": "Gamma", "colour": "#1a3d2b", "logo": "", "verified": False},
     ("PUT", "/portal/api/domains/<name>"): {"mode": "redirect", "stem": "/id", "defaultFor": ["7895555"]},
     ("PUT", "/portal/api/exports/limits"): {"limits": {"api": "1", "editor": None, "reader": 5}, "tenant": T},
@@ -159,7 +166,8 @@ SEEDS = {
     ("PUT", "/portal/api/sso/<scope>"): {"clientId": "portal-client", "clientSecret": "s3cret-value", "domains": ["gamma.example"],
                                          "enabled": False, "issuer": "https://login.gamma.example", "passwordOff": False,
                                          "emailVerifiedOptional": False},
-    ("PUT", "/portal/api/targets/hosts"): {"hosts": ["example.org", "cdn.example.net"], "tenant": T},
+    ("PUT", "/portal/api/targets/hosts"): {"hosts": ["example.org", "cdn.example.net"], "tenant": T, "scope": "all"},
+    ("PUT", "/portal/api/targets/required"): {"enabled": False},
     ("PUT", "/portal/api/tenants/<tenant_id>"): {"disabled": False, "name": "Gamma Labs", "prefixes": ["7895555"]},
     ("PUT", "/portal/api/users/<username>"): {"email": "zed@gamma.example", "role": "editor", "disabled": False,
                                               "ssoForget": False, "prefixes": []},
@@ -312,6 +320,10 @@ check("an array, a text, a number or null as the body is refused by bodies.probl
       all(bodies.problem(b) == ("request.jsonInvalid", 400, {}) for b in ([], [{}], "x", 5, None, True)))
 
 send(client("root"), "PUT", "/portal/api/targets/hosts", body={"tenant": T, "hosts": []})   # as the seeds left it
+send(client("root"), "PUT", "/portal/api/approval/required", body={"tenant": T, "enabled": False})   # likewise
+send(client("root"), "PUT", "/portal/api/reason/required", body={"tenant": T, "enabled": False})     # likewise
+send(client("root"), "PUT", "/portal/api/signature/required", body={"tenant": T, "enabled": False})  # likewise
+send(client("root"), "PUT", "/portal/api/targets/required", body={"enabled": False})              # likewise
 ana = client("ana")
 r = send(ana, "POST", "/portal/api/record", body=SEEDS[("POST", "/portal/api/record")] | {"keyRecord": None, "qualifiers": None})
 check("a valid record is still saved (the seeds made it: 200 save.updated), with null for fields the route reads as "

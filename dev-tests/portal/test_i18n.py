@@ -122,6 +122,7 @@ same = {tag: sum(1 for k, v in catalogue(tag).items()
 check("the catalogues are translations (few long texts left as the English)", all(n < 40 for n in same.values()), same)
 
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 client = portal.app.test_client()
 answers = {tag: client.get(f"/portal/locales/{tag}.json") for tag in OTHERS}
 check("the portal serves each catalogue to anyone (the sign-in page needs it)",

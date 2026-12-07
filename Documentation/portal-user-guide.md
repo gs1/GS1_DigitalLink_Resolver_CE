@@ -103,6 +103,11 @@ page, and the language you chose on one name may have to be chosen again on the 
   forget it. If your organisation has switched password sign-in off, the portal tells you to use this button.
 - **Temporary password.** A new account, or one whose password an administrator has reset, starts with a
   temporary password. After signing in the portal asks you to set your own password before going on.
+- **A password found in breaches.** When your password appears in public lists of breached passwords, which attackers
+  try first, the portal signs you in but asks for a new password before going on, saying why
+  ([ADR 0076](adr/0076-breached-passwords-and-api-key-addresses.md)).
+- **Two-step verification.** When your account has it, the page asks for the code of your authenticator app after
+  the password (section 3, *Two-step verification*).
 - **Show the password.** The eye button inside a password field shows what you typed; it hides again when
   the form is sent.
 - **Too many attempts.** After 3 wrong passwords for a user name, the computer they came from waits
@@ -182,7 +187,10 @@ key) keeps everything as it was. What cannot be undone has a red button.
 ![Options: change password](images/guide/password.png)
 
 **Options** opens the password form. Enter the **Current password**, the **New password** (at least
-12 characters) and **Repeat the new password**, then **Save password**. Every other session open with your
+12 characters, and not one of the passwords found in public lists of breached passwords: *This password appears in
+public lists of breached passwords…*; a phrase of a few words only you know is a good choice) and **Repeat the new
+password**, then **Save password**. A link that sets a password (an invitation, a recovery) refuses those passwords
+too. Every other session open with your
 account (another browser, another computer) is signed out; the current one stays open.
 
 ### Your sessions
@@ -197,6 +205,26 @@ them but this one, and says how many; a spreadsheet import still running that wa
 too. If you do not recognise a session, end it and change your password. To end the
 session of this browser, use **Sign out** in the user menu.
 
+### Two-step verification
+
+**Options** also holds **Two-step verification**: besides the password, signing in then asks for the 6-digit code that
+an authenticator app on your phone shows (Google Authenticator, Microsoft Authenticator, 1Password and others), so
+whoever learns your password cannot sign in without the phone. **Turn on** shows a QR code: in the app choose to add an
+account or scan a QR code, point the camera at it (or type the key shown under it) and type the code the app shows;
+**Confirm and turn on**. The portal then shows ten **recovery codes** once: copy them or download them, and keep them
+somewhere safe, away from the phone. Each one signs you in once in place of the app's code if you lose the phone. Your
+other sessions are signed out, and you receive an e-mail.
+
+At the next sign-in, after the password, type the code the app shows now; **Use a recovery code** takes one of the
+recovery codes instead (the portal says how many remain, and you receive an e-mail). A code works once; after five
+wrong codes, type the password again. **Set up again (new phone)** moves it to another phone, **New recovery codes**
+replaces the codes (with your password), and **Turn off** removes it (with your password and a code).
+
+Server administrators must use it, and an organisation can require it of its editors and administrators: the portal
+then asks you to turn it on before anything else, and **Turn off** is not offered. Without the phone and the recovery
+codes, ask your organisation's administrator to **Reset two-step** on the Users screen. If you sign in with your
+organisation's account, your organisation's provider asks for its own second step instead.
+
 ### E-mail preferences
 
 ![Options: e-mail](images/guide/options-email.png)
@@ -207,8 +235,8 @@ Security notices are always sent; **When an import or link check I started has f
 long imports and for **Check every record's links**. Administrators also choose **Monitoring alerts** (on until
 switched off): the resolver not answering, a daily backup that failed, is late or was written unencrypted, the HTTPS
 certificate about to
-expire, and spikes of scans of codes nobody registered (an organisation's administrators receive these for its codes
-only); an organisation's administrators also receive, under the same choice, the DNS record of one of its domains gone
+expire, spikes of scans of codes nobody registered, safety-critical links that stop answering and recall status
+requests answered by a less specific record (an organisation's administrators receive these for its codes only); an organisation's administrators also receive, under the same choice, the DNS record of one of its domains gone
 missing and a forwarding rule of the server administrators that starts or stops sending its codes to another resolver
 (the message names the prefix, the destination and the organisation's prefixes covered), or that already sends the
 codes of a prefix the organisation has just been given. Select **Save preferences**.
@@ -437,6 +465,19 @@ version; the earlier one stays in the record's history (section 8). A save that 
 is applied whole or not at all: if it is refused, the record stays as it was, never with the new targets beside the
 old ones ([ADR 0059](adr/0059-save-in-one-write.md)).
 
+**A change that waits for a second person.** When your organisation requires approval of changes to safety-critical
+links (section 14, the organisation's page, *Security*), a save that adds, removes or changes a *Recall status*, a
+*Safety information*, a patient leaflet, a summary of product characteristics or instructions for use is not written:
+*Sent for approval. The change of safety-critical links (~ gs1:epil) takes effect only once another editor or
+administrator of your organisation approves it, by 13/12/2026. Until then nothing of this save is written.* The whole
+save waits, the other targets and the description included; **See approvals** opens the
+[Approvals](#approvals-editors-and-administrators) screen. Whoever opens the record meanwhile sees *This record has a
+change waiting for approval, sent by … on … (~ gs1:epil)*, and another change of its safety-critical links is refused
+until it is approved, rejected or expires; a change of its other targets or of its description is saved at once. A
+version restored from the history (section 8) and deleting the record (section 7) wait in the same way.
+
+![The editor after a save sent for approval](images/guide/approval-editor.png)
+
 ## 6. Other records of the same identifier
 
 ![Other records of the same GTIN](images/guide/other-records.png)
@@ -467,13 +508,17 @@ The deletion removes that record in one step: the identifier's other records kee
 resolver cannot delete it (*The resolver could not delete the record.*) nothing is removed, so you can simply try
 again. An identifier holding an old record that today's rules would refuse does not stop you deleting another one.
 The deletion is kept in the history and in the audit trail, so the record can be recreated from there.
+With approval of changes to safety-critical links required (section 14, *Security*), deleting a record that holds one
+waits for another editor or administrator to approve it, as a save does (section 5, *Saving*).
 
 ## 8. History of a record
 
 ![History of a record](images/guide/history.png)
 
 **History** (under the steps) lists the versions of the record saved through the portal, newest first:
-when, what (*Record created*, *Record changed*, *Record deleted*, *Spreadsheet import*) and who.
+when, what (*Record created*, *Record changed*, *Record deleted*, *Spreadsheet import*) and who, and under a version
+the **reason for change** given with it (*Reason: …*) and its electronic signatures (*Signed by maria (authorship,
+password) on …*).
 
 **Restore this version** (editors and administrators, on every version except the current one, and on a
 deletion) brings that version's description and targets back into the form. Nothing changes on the
@@ -737,7 +782,12 @@ record; the **Default** column marks the target that opens first.
    format); split larger files. Only the first 64 columns of the first sheet are read, and an Excel file whose
    contents unpack into more than 32 MB is refused (*Once unpacked, the file holds more than 32 MB…*); a spreadsheet
    with the import's columns never comes near either.
-2. Optionally tick **Also check that the addresses answer** (section 13).
+2. Optionally tick **Also check that the addresses answer** (section 13), and type a **Reason for change** for every
+   record of the import: the audit trail keeps it with each version. When the organisation requires a reason for
+   changes of safety-critical links (section 14, *Security*), a record whose safety-critical links the import changes
+   is not written without one (*The organisation requires a reason…* in its row); the others are. When it requires an
+   electronic signature, **Apply** first opens **Sign the change**: give the reason and your password (and the code of
+   your app, with two-step verification) once, for every record; **Cancel** applies nothing.
 3. The portal checks every row with the editor's rules and shows a **preview** — *New*, *Changed*,
    *Unchanged*, *With errors* — and, for every wrong row, the row number and the reason (an invalid
    identifier, an address without `https://`, an unknown language, two default targets…). A record with a
@@ -755,6 +805,11 @@ The import is done by the resolver's job processor, so it goes on if you close t
 import or link check is running, the dialog says *In the queue…* until its turn comes. If it says that the
 job processor is not running, tell the resolver's administrator: the import starts as soon as the processor
 is back. If the processor is restarted in the middle, the import continues where it was.
+
+With approval required (section 14, *Security*), a record whose safety-critical links the file would change is sent for
+approval instead of being written: its row says *Sent for approval (+ gs1:recallStatus)* and the summary counts it
+(*Sent for approval: 2*). Another editor or administrator approves it on the
+[Approvals](#approvals-editors-and-administrators) screen.
 
 **Stop import**, under the progress, stops it: at once while it waits in the queue, after the record being written
 while it runs. The records already written stay, and the dialog lists them with the number not imported
@@ -831,6 +886,8 @@ task is:
 | Limit exports per role (readers, editors, API keys) | their own | any organisation, and the operator's users | the organisation's page, *Exports* |
 | The strict mode for safety-critical link types | their own | any organisation, and the codes no organisation holds | the organisation's page, *Resolution* |
 | The hosts the links may point to | their own | any organisation, and the codes no organisation holds | the organisation's page, *Targets* |
+| Require a list of hosts before safety-critical links are saved | — | yes | [Organisations](#organisations-server-administrators) |
+| Approval by a second person of changes to safety-critical links | their own | any organisation, and the codes no organisation holds | the organisation's page, *Security* |
 | The most rows per export in every organisation | — | yes | [Organisations](#organisations-server-administrators) |
 | Create, rename, disable, remove organisations; their GS1 Company Prefixes | — | yes | [Organisations](#organisations-server-administrators) and the organisation's page |
 | Upload GS1's GCP length table | — | yes | [Organisations](#organisations-server-administrators) |
@@ -872,6 +929,9 @@ temporary password to be changed*, *Invited — waiting for the password*) and l
 - change the role or prefixes and **Save**;
 - **Reset password** — the user's password stops working at once and the open sessions end; with e-mail and
   an address, the user receives a link to choose a new one; otherwise a new temporary password is shown once;
+- **Reset two-step** — shown for a user who has two-step verification (*Two-step: On* under the status): removes
+  it when the user lost the phone and the recovery codes; the user's sessions end, the user is told by e-mail, and
+  sets it up again at the next sign-in when it is required. *Required — not set up* marks who still has to turn it on;
 - **Disable** / **Enable** — a disabled user cannot sign in, and keeps the account;
 - **Forget organisation account** — shown for a user marked *bound to the organisation's account* (pointing at it
   shows the provider and the person's identity there): the portal accepts that user's organisation sign-in only from
@@ -942,14 +1002,19 @@ The keys you create reach your organisation's records (for a server administrato
 
 **Create a key.** Give it a **Name** that says which system uses it, tick its **Scopes** (*Read records*, *Write and
 delete records*, *Make labels*, *Read statistics* — the overview's figures, section 17), choose the **Validity** (30 to 365 days) and, optionally, **GS1 Company
-Prefixes** to limit it further, then **Create key**. The key (`rk_…`) appears **once**, with an example request:
+Prefixes** to limit it further and, optionally, the **Allowed addresses** it may be used from — one per line, IPv4 or
+IPv6 addresses or networks such as `203.0.113.0/24`, up to 20; a call from any other address is refused; empty: any
+address ([ADR 0076](adr/0076-breached-passwords-and-api-key-addresses.md)) —, then **Create key**. The key (`rk_…`)
+appears **once**, with an example request:
 copy it (**Copy key**) straight into the system that will use it. It is not shown again, not even to you; if it is
 lost, revoke it and create another. You receive an e-mail when a key is created and a week before it expires
 (installations with e-mail).
 
 **Keys** lists each key with its id (the part after `rk_`, shown in the audit trail as `api:<id>`), scopes,
-prefixes, who created it and when, its expiry, its last use and its state (*Active*, *Expired*, *Revoked by …*).
-**Revoke** stops a key at once. Changes made with a key appear in the history and the audit trail with the user
+prefixes, the addresses it may be used from (*any address* when none), who created it and when, its expiry, its last
+use and its state (*Active*, *Expired*, *Revoked by …*). **Addresses** changes the addresses of an active key (empty
+the list to allow any address again); the change applies at once and the audit trail records it. **Revoke** stops a key
+at once. Changes made with a key appear in the history and the audit trail with the user
 `api:<id>`. The technical description of the API is linked under the list (`openapi.json`); the README describes
 its operations. This is the way for your systems to reach the records: the resolver's older data entry API (`/api`)
 is closed to the internet unless the server's operator opens it to listed addresses. When it is open, it accepts a key
@@ -1010,6 +1075,12 @@ belong to no organisation (the operator's).
   the record spreadsheet, the requests' CSV, the tenant API's record listing —, its administrators included. Empty (the
   default) is no limit. Each organisation sets limits per role below it on its page (**Exports**). Server
   administrators have no limit.
+- **Safety-critical links** ([ADR 0074](adr/0074-safety-critical-hosts-and-recall-walk-ups.md)): **Require a list of
+  hosts to save safety-critical links** — off as it starts. When on, an organisation (or the operator, for the codes no
+  organisation holds) without a list on its **Targets** tab cannot save a recall status, safety information, patient
+  leaflet, summary of product characteristics or instructions for use; the section names the organisations without a
+  list first, and records saved before keep their links until they are edited (*Records outside the rules* lists them).
+  The audit trail records each change.
 
 **Creating an organisation takes its records away from the operator's users, you included.** You see them again,
 without changing them, only through support access.
@@ -1021,7 +1092,7 @@ without changing them, only through support access.
 **Organisation management** (user menu; the page is titled with the organisation's name) gathers an organisation's
 settings in one place, each in a tab: its **Prefixes**, its
 **Users** with their prefixes, its **Domains**, its **Item page** brands, its **Organisation sign-in**, its **API
-keys**, its **Exports**, its **Alerts**, its **Resolution** and its **Targets**. Each tab links to the screen that changes it. An organisation's
+keys**, its **Exports**, its **Alerts**, its **Resolution**, its **Targets** and its **Security**. Each tab links to the screen that changes it. An organisation's
 administrators see their own; the server administrator opens any organisation from **Organisations** (**Open**),
 changes its prefixes on the **Prefixes** tab, and reaches another organisation's brands and API keys through support
 access; without choosing an organisation, the page shows the operator's own settings.
@@ -1053,6 +1124,73 @@ only in support access. Under the table the tab counts the **batch or serial rec
 link** a broader record of their identifier holds, and lists the first ten with the types each lacks: those are the
 requests the strict mode would withhold, and the records to open in the editor before switching it on.
 
+**Security** holds **Require two-step verification of editors and administrators**, changed on the tab itself
+([ADR 0072](adr/0072-second-factor.md)): once it is on and saved, each editor and administrator of the organisation who
+signs in with a password must turn two-step verification on before going on — at the next sign-in, or at the next
+action if already signed in. The tab lists who has not set it up yet. Readers are never required, and people who sign
+in with the organisation's account use the second step of its provider, where it should be required too. The audit
+trail records each change (*Two-step verification requirement changed*). On the operator's page it applies to the
+operator's editors; server administrators always need it. Read only in support access.
+
+Below it, **Approval by a second person** ([ADR 0073](adr/0073-safety-critical-links.md) §4): with **Require the
+approval of a second person for changes of safety-critical links** on and saved, a change of a recall status, safety
+information, patient leaflet, summary of product characteristics or instructions for use — in the editor, by an import,
+through the API or by restoring a version — waits until another editor or administrator of the organisation approves it
+on the [Approvals](#approvals-editors-and-administrators) screen; whoever sent it cannot approve it, and a change not
+approved in 7 days expires. It needs at least two people who can approve (enabled editors or administrators): the
+section says how many there are, and it cannot be switched on with fewer. Off by default; the audit trail records each
+change (*Approval by a second person changed*). Read only in support access.
+
+![The Security tab's approval by a second person](images/guide/approval-setting.png)
+
+Last, **Reason for changes of safety-critical links** ([ADR 0075](adr/0075-reason-for-change-and-signature.md) §2):
+with **Require a reason for changes of safety-critical links** on and saved, whoever creates, changes or removes a
+link of those five types gives the reason, which the audit trail keeps with the version. In the editor, **Save
+links** (or **Delete record**) then opens **Reason for change**, naming the record and its changes: type the reason
+and select **Save with this reason** (or **Delete with this reason**); **Cancel** saves nothing. A save that changes
+no safety-critical link is never asked. An import takes one reason for all its records, and the API a `reason` with
+each write. With approval by a second person on too, the reason is asked first and travels with the change. Off by
+default; the audit trail records each change (*Reason required for safety-critical links changed*). Read only in
+support access. On the operator's page it applies to the codes no organisation holds.
+
+Under it, **Electronic signature on safety-critical links** ([ADR 0075](adr/0075-reason-for-change-and-signature.md)
+§3): with **Require an electronic signature for changes of safety-critical links** on and saved, whoever creates,
+changes or removes a link of those five types, and whoever approves such a change, signs it. **Save links** (or
+**Delete record**) then opens **Sign the change**: type the reason (the signature includes it) and your **Password** —
+and the **Code of the authenticator app** when you use two-step verification (a recovery code does not sign) — then
+**Sign and save** (or **Sign and delete**). A wrong password or code asks again (*The password or the code is not
+right…*); too many wrong ones lock signing for a while, as at sign-in. On the **Approvals** screen, **Approve** then
+opens **Approve with a signature** (*meaning approval*): **Sign and approve**. The audit trail and the History panel
+show who signed, with the meaning and the method (*Signed by ana (approval, password and code) on …*). API keys cannot
+sign: with the signature on, their changes of these links are refused unless approval by a second person is on too, and
+then the person who approves signs. An account that signs in only through single sign-on has no password in the portal
+and cannot sign (*Your account signs in only through single sign-on…*). Off by default; the audit trail records each
+change (*Signature required for safety-critical links changed*). Read only in support access.
+
+Under the table, **Scheduled checks of safety-critical links** ([ADR 0073](adr/0073-safety-critical-links.md)): the
+portal checks by itself whether the addresses of the five safety-critical types answer — **Daily** (as it starts),
+**Weekly** or **Off**; choose and **Save** (the audit trail records it). When an address fails in two checks in a row,
+the organisation's administrators receive an alert listing it with its records, repeated each day while it lasts and
+shown on the overview and the Alerts screen; another message says when every address answers again. The section shows
+the last check, how many addresses it covered and those failing. The checks count against the organisation's daily
+budget of link checks (section 13). Whatever the setting, every change of a safety-critical link — added, given another
+address or removed, in the editor, by an import, through the API or by deleting the record — is told by e-mail to the
+organisation's administrators, an import in one summary; these messages are alerts, which each administrator may switch
+off in Options.
+
+Last on the tab, **Recall status requests answered by a less specific record**
+([ADR 0074](adr/0074-safety-critical-hosts-and-recall-walk-ups.md) §3), with nothing to set: once a day the portal reads
+the organisation's requests of the last 24 hours for a *Recall status* answered by a less specific record than the one
+asked for — a batch without a record of its own answered by the product's recall link, for example, so whoever scanned
+it may have received another batch's status. When there are some, the organisation's administrators receive an alert
+listing the first 20 codes and batches, how many requests each and the record that answered, repeated each day while
+they go on and shown on the overview and the Alerts screen; another message says when a day passes without any. The
+section shows the last check and, after one that found some, the codes and batches (a serial number shows as `*`: the
+request log does not keep it). Register a record with its own recall status link for a batch that is recalled, or
+switch on the strict mode above, which answers such requests 404 and so leaves them out of the check. With no request
+log kept (a retention of 0 days, *Requests*) the section says that the check has no data. On the operator's page it
+covers the codes no organisation holds, and the server administrators receive its alert.
+
 **Targets** lists the **hosts the organisation's links may point to**, also changed on the tab itself
 ([ADR 0037](adr/0037-target-addresses.md)). Empty, as it starts, any public site is accepted. Type the sites one per
 line — the name only, such as `example.com`, without `https://`, a path or a port — and **Save hosts**: from then on a
@@ -1062,15 +1200,53 @@ tenant API and when a version is restored; records saved before do not change un
 administrator's *Records outside the rules* lists those whose links point elsewhere), and the item's page is never
 refused. A list holds up to 50 hosts unless the operator sets another number. The audit trail records each change (*Link hosts changed*). On the operator's page the same tab
 sets the list for the codes no organisation holds; read only in support access. Whatever the list, no organisation's
-link may carry a user name or password, an IP address or a name that only exists inside a network. The server's older data entry API, when the operator opens it to a system, refuses the same addresses for every new link ([ADR 0048](adr/0048-data-entry-target-rule.md)).
+link may carry a user name or password, an IP address or a name that only exists inside a network. Under the list, **The list applies to** chooses **Every link** (as it starts) or **Only the safety-critical links**
+([ADR 0074](adr/0074-safety-critical-hosts-and-recall-walk-ups.md)): with the second, product pages and the other links
+may point to any public site, while a recall status, safety information, patient leaflet, summary of product
+characteristics or instructions for use must point to a listed host (*Link 2: the host … is not on this
+organisation's list for the safety-critical links*). When the installation requires a list for the safety-critical
+links (below, *Organisations*) and the organisation has none, the tab says so, and records with those links cannot be
+saved until one is set (*Link 2: this installation requires a list of hosts for the safety-critical links, and this
+organisation has none yet*).
+
+![The Targets tab with the list for the safety-critical links only](images/guide/targets-scope.png)
+ The server's older data entry API, when the operator opens it to a system, refuses the same addresses for every new link ([ADR 0048](adr/0048-data-entry-target-rule.md)).
+
+### Approvals (editors and administrators)
+
+When the organisation requires approval of changes to safety-critical links (*Security*, above), its editors and
+administrators find **Approvals** in the menu ([ADR 0073](adr/0073-safety-critical-links.md) §4). The screen lists the
+changes waiting, newest first: the record, each change in full (`+` added, `−` removed, `~` changed, with the link type,
+its languages and the address, before → after), the **reason** its author gave (*Reason: …*, when the organisation
+requires one or the author gave one), who sent it and how (the editor, an import, an API key), when, and when it
+expires. Approving it writes the change with its author's reason.
+
+![The Approvals screen](images/guide/approvals.png)
+
+- **Approve** writes the change as it was sent, after a confirmation; it takes effect at once for whoever scans the code.
+  When the organisation requires an electronic signature (section 14, *Security*), it then asks for your password (and
+  code) in **Approve with a signature**.
+  If the record changed since the change was sent, the approval is refused and the change discarded: *The record changed
+  after this change was sent*; its author is told to make it again.
+- **Reject** discards it, with an optional reason that its author receives by e-mail.
+- **Open record** opens it in the editor.
+- A change you sent shows *Waiting for another person* and **Withdraw**: you cannot approve your own change.
+
+Each step is told by e-mail: the organisation's other editors and administrators receive *A change of safety-critical
+links waits for your approval* (an alert); the author receives *Your change was approved*, *was rejected*, *expired
+without approval* or *could not be approved* (security messages, always sent); the organisation's administrators then
+receive the usual message of a safety-critical change as it takes effect. The audit trail records every step
+(*Change of safety-critical links sent for approval*, *approved*, *rejected*, *withdrawn*, *expired*). An editor whose
+GS1 Company Prefixes do not cover the record can neither approve it nor is told of it. Server administrators approve
+the changes of the codes no organisation holds, never in support access.
 
 ### Alerts (administrators)
 
 **Alerts** (user menu) lists every alert the monitoring raised (section 17): when it started, when it ended (or
 *Ongoing*), its kind (resolver down, backup, certificate, request log space, GCP length table, audit trail integrity,
-spike of unregistered codes) and its detail, filtered by
-kind and dates and, for the server administrator, by organisation. An organisation's administrators see their
-organisation's spikes. Alerts are listed from this version on (kept 400 days); earlier ones were not recorded.
+spike of unregistered codes, safety-critical links not answering, recall answered by a less specific record) and its
+detail, filtered by kind and dates and, for the server administrator, by organisation. An organisation's administrators
+see their organisation's spikes, failing safety-critical links and recall walk-ups. Alerts are listed from this version on (kept 400 days); earlier ones were not recorded.
 
 ### About
 
@@ -1241,8 +1417,10 @@ it, and that is recorded too.
 (and refused sign-ins), sign-outs, password changes, record creations, changes and deletions, imports,
 exports and user administration.
 
-Filter by **User**, by date (**From**, **To**) and by **Identifier or text** (a GTIN, a prefix, *import*…),
-then **Filter**. **Export CSV** downloads the same events for Excel. An administrator limited to some GS1
+Filter by **User**, by date (**From**, **To**) and by **Identifier or text** (a GTIN, a prefix, *import*, words of
+a reason for change…), then **Filter**. The *Detail* column shows a change's reason (*Reason: …*) and electronic
+signatures (*Signed by … (authorship, password) on …*). **Export CSV** downloads the same events for Excel, the reason
+and the signature's four columns (*signed_by*, *signature_meaning*, *signature_method*, *signed_at*) at its end. An administrator limited to some GS1
 Company Prefixes sees only the record events of those prefixes.
 
 Each organisation has its own audit trail: its administrators see only its events. What the server
@@ -1398,7 +1576,8 @@ GS1-Conformant Resolver 2.5.9); records **without a description**; the **keys no
 records with problems in the **last check of every link** (section 13).
 
 Under it, when every link was last checked, how long requests are kept and the **active alerts** of your scope (an
-organisation's users see its spikes of codes nobody registered).
+organisation's users see its spikes of codes nobody registered, failing safety-critical links and recall status
+requests answered by a less specific record).
 
 **Operation** (server administrator only). Whether the job worker runs, whether e-mail is on, up to which day the
 daily counts are complete, the installation's active alerts and the state of each check of the monitoring: the
@@ -1438,6 +1617,9 @@ the tenant API (`GET /portal/api/v1/stats`, API keys with the scope *Read statis
 | *Targets N and M have the same type and language.* | Change the language of one of them, or remove one. |
 | *This identifier is outside what your user can reach (its organisation or GS1 Company Prefixes).* | The identifier belongs to another organisation, or to a prefix your user is not given: ask an administrator. |
 | *Your user's organisation is disabled. Contact the server administrator.* | The organisation was disabled by the server administrator. |
+| *Set up two-step verification before going on (user menu → Options).* | Two-step verification is required of your account: turn it on in the dialog the portal opens. |
+| *Wrong or already used code. Type the code the app shows now.* | Type the code the app shows at this moment; check that the phone's clock is set automatically. |
+| *Too many wrong codes. Type your password again.* | Sign in again with the password, then the code; or use a recovery code. |
 | *Too many user names already in use were tried. Try again in 15 minute(s).* | An organisation's administrator met five user names already taken within 15 minutes; wait, then choose names nobody uses (user names are unique in the installation). |
 | *Too many user names of other organisations were tried today. Try again in N hour(s).* | An organisation's administrator met twenty user names of other organisations within a day; wait the hours shown. A server administrator can create the user meanwhile. |
 | *Prefix N overlaps M, which belongs to the organisation X.* | Each prefix belongs to one organisation only: check the prefix with GS1. |

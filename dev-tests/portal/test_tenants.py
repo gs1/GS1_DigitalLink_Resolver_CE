@@ -39,6 +39,7 @@ import users  # noqa: E402
 users.create("root", "root-password-long", "admin", must_change=False)          # server administrator
 users.create("opedit", "opedit-password-long", "editor", must_change=False)     # operator editor, every prefix
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 import journal  # noqa: E402
 import mailtexts  # noqa: E402
 import tenants  # noqa: E402
@@ -301,8 +302,10 @@ check("the server administrator's trail: the operator's events and what operator
       and not any(e["user"] in ("ana", "bia", "dino") for e in root_events)
       and any(e.get("tenantName") == "Acme Foods" for e in root_events), root_events)
 csv_text = root.get("/portal/api/audit.csv").data.decode("utf-8-sig")
-check("audit CSV: organisation and by-operator columns", csv_text.splitlines()[0].endswith(";organisation;by_operator")
-      and ";Acme Foods;yes" in csv_text, csv_text[:300])
+check("audit CSV: organisation and by-operator columns (then the reason for change and the signature, ADR 0075)",
+      csv_text.splitlines()[0].endswith(";organisation;by_operator;reason;signed_by;signature_meaning;"
+                                        "signature_method;signed_at")
+      and ";Acme Foods;yes;" in csv_text, csv_text[:300])
 bad, r = client("ana", "wrong-password-xx")
 check("a failed sign-in of a tenant user goes to the tenant's trail",
       store.col("journal").find_one({"action": "login-failed", "user": "ana"})["tenant"] == acme["id"])

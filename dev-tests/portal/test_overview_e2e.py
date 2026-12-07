@@ -38,6 +38,7 @@ import mock_data_entry  # noqa: E402
 import users  # noqa: E402
 import tenants  # noqa: E402
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 import requestlog  # noqa: E402
 
 acme = tenants.create("Acme Foods", ["7891234"], "root")

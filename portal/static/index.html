@@ -49,6 +49,10 @@
                 <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M4 5h2v2H4V5Zm4 0h12v2H8V5Zm-4 6h2v2H4v-2Zm4 0h12v2H8v-2Zm-4 6h2v2H4v-2Zm4 0h12v2H8v-2Z"/></svg>
                 <span data-i18n="menu.records"></span>
               </a>
+              <a class="menu-item nav-item needs-approvals" role="menuitem" href="#approvals" id="menu-approvals">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M9 2h6v2h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h3V2Zm2 2v2h2V4h-2ZM6 6v14h12V6h-2v2H8V6H6Zm4.6 10.9-3.2-3.2 1.4-1.4 1.8 1.8 4.6-4.6 1.4 1.4-6 6Z"/></svg>
+                <span data-i18n="menu.approvals"></span>
+              </a>
               <a class="menu-item nav-item" role="menuitem" href="#requests" id="menu-requests">
                 <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 20h18v2H3v-2Zm1-8h3v6H4v-6Zm5-5h3v11H9V7Zm5 3h3v8h-3v-8Zm5-7h3v15h-3V3Z"/></svg>
                 <span data-i18n="menu.requests"></span>
@@ -202,6 +206,11 @@
         </div>
       </section>
 
+      <!-- a change of the record's safety-critical links waiting for a second person (ADR 0073, section 4.8) -->
+      <div class="status is-warn approval-notice" id="approval-notice" role="status" hidden>
+        <span id="approval-notice-text"></span><a href="#approvals" data-i18n="approval.seeApprovals"></a>
+      </div>
+
       <fieldset id="editor" class="edit" disabled>
         <!-- Step 2 -->
         <section class="step" aria-labelledby="step2">
@@ -265,6 +274,7 @@
       <div id="status" class="status" role="status" aria-live="polite" hidden></div>
       <p id="status-actions" class="status-actions" hidden>
         <button type="button" id="reopen" class="btn btn-secondary" data-i18n="record.reopen"></button>
+        <a id="status-approvals" class="btn btn-secondary" href="#approvals" data-i18n="approval.seeApprovals" hidden></a>
       </p>
     </form>
 
@@ -576,6 +586,128 @@
     </div>
   </dialog>
 
+  <!-- The addresses an API key may be used from (ADR 0076, section 3) -->
+  <dialog id="apikey-addresses-dialog" class="session-dialog ask-dialog" aria-labelledby="apikey-addresses-title">
+    <div class="dialog-head">
+      <h2 id="apikey-addresses-title"></h2>
+    </div>
+    <div class="dialog-body">
+      <p data-i18n="apikeys.addressesIntro"></p>
+      <label for="apikey-addresses-input" data-i18n="apikeys.addressesLabel"></label>
+      <textarea id="apikey-addresses-input" rows="4" spellcheck="false"></textarea>
+      <p class="field-msg" data-i18n="apikeys.addressesHint" data-i18n-params='{"max":20}'></p>
+      <p class="field-msg error" id="apikey-addresses-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="apikey-addresses-cancel" data-i18n="options.cancel"></button>
+        <button type="button" class="btn btn-primary" id="apikey-addresses-save" data-i18n="apikeys.addressesSave"></button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- The reason for a change of safety-critical links, asked when the organisation requires one (ADR 0075, section 2.5) -->
+  <dialog id="reason-dialog" class="session-dialog ask-dialog" aria-labelledby="reason-title" aria-describedby="reason-text">
+    <div class="dialog-head">
+      <h2 id="reason-title" data-i18n="reason.dialogTitle"></h2>
+    </div>
+    <div class="dialog-body">
+      <p id="reason-text"></p>
+      <ul id="reason-changes" class="reason-changes"></ul>
+      <div id="reason-box">
+        <p class="field-msg" data-i18n="reason.dialogNote"></p>
+        <label for="reason-input" data-i18n="reason.label"></label>
+        <textarea id="reason-input" rows="3" maxlength="500"></textarea>
+      </div>
+      <!-- An electronic signature, when the organisation requires one (ADR 0075, section 3) -->
+      <div id="sign-box" class="sign-box" hidden>
+        <p class="field-msg" id="sign-note"></p>
+        <p class="field-msg error" id="sign-error" role="alert" hidden></p>
+        <label for="sign-password" data-i18n="signature.password"></label>
+        <input id="sign-password" type="password" autocomplete="current-password">
+        <div id="sign-code-box" hidden>
+          <label for="sign-code" data-i18n="signature.code"></label>
+          <input id="sign-code" class="sign-code" inputmode="numeric" autocomplete="one-time-code" maxlength="9">
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="reason-cancel" data-i18n="options.cancel"></button>
+        <button type="button" class="btn btn-primary" id="reason-ok" disabled></button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Rejecting a change waiting for approval, with an optional reason told to its author (ADR 0073, section 4.6) -->
+  <dialog id="reject-dialog" class="session-dialog ask-dialog" aria-labelledby="reject-title">
+    <div class="dialog-head">
+      <h2 id="reject-title" data-i18n="approvals.rejectTitle"></h2>
+    </div>
+    <div class="dialog-body">
+      <p id="reject-text"></p>
+      <label for="reject-reason" data-i18n="approvals.reason"></label>
+      <textarea id="reject-reason" rows="3" maxlength="500"></textarea>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="reject-cancel" data-i18n="options.cancel"></button>
+        <button type="button" class="btn btn-danger" id="reject-ok" data-i18n="approvals.reject"></button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Setting up the second factor, its recovery codes, and the password asked to turn it off or make new codes
+       (Documentation/adr/0072-second-factor.md) -->
+  <dialog id="tf-dialog" class="tf-dialog" aria-labelledby="tf-dialog-title">
+    <div class="dialog-head">
+      <h2 id="tf-dialog-title"></h2>
+      <button type="button" class="dialog-close" id="tf-close" data-i18n-attr="aria-label:options.close">×</button>
+    </div>
+    <form class="dialog-body" id="tf-setup" novalidate hidden>
+      <div class="status is-error" id="tf-setup-required" hidden data-i18n="tf.requiredSetup"></div>
+      <div class="tf-setup-grid">
+        <img id="tf-qr" alt="" width="200" height="200">
+        <div>
+          <ol class="tf-steps">
+            <li data-i18n="tf.step1"></li>
+            <li><span data-i18n="tf.step2"></span><br><code class="tf-secret" id="tf-secret"></code></li>
+            <li data-i18n="tf.step3"></li>
+          </ol>
+          <label for="tf-setup-code" data-i18n="tf.appCode"></label>
+          <input id="tf-setup-code" class="otp-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+        </div>
+      </div>
+      <p class="field-msg" data-i18n="tf.setupNote"></p>
+      <div id="tf-setup-status" class="status" role="status" aria-live="polite" hidden></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="tf-setup-cancel" data-i18n="options.cancel"></button>
+        <button type="button" class="btn btn-ghost" id="tf-setup-logout" hidden data-i18n="menu.logout"></button>
+        <button type="submit" class="btn btn-primary" id="tf-setup-confirm" data-i18n="tf.confirmOn"></button>
+      </div>
+    </form>
+    <section class="dialog-body" id="tf-codes" hidden>
+      <h3 data-i18n="tf.codesTitle"></h3>
+      <p class="field-msg" data-i18n="tf.codesLede"></p>
+      <ul class="tf-codes" id="tf-codes-list"></ul>
+      <div id="tf-codes-status" class="status" role="status" aria-live="polite" hidden></div>
+      <div class="dialog-actions tf-codes-actions">
+        <span><button type="button" class="btn btn-secondary" id="tf-codes-copy" data-i18n="tf.copy"></button>
+          <button type="button" class="btn btn-secondary" id="tf-codes-download" data-i18n="tf.download"></button></span>
+        <button type="button" class="btn btn-primary" id="tf-codes-done" data-i18n="tf.saved"></button>
+      </div>
+    </section>
+    <form class="dialog-body" id="tf-confirm" novalidate hidden>
+      <p class="field-msg" id="tf-confirm-lede"></p>
+      <input type="text" name="username" id="tf-confirm-username" autocomplete="username" hidden>
+      <label for="tf-confirm-password" data-i18n="password.current"></label>
+      <input id="tf-confirm-password" type="password" autocomplete="current-password" required>
+      <div id="tf-confirm-code-field">
+        <label for="tf-confirm-code" data-i18n="tf.codeOrRecovery"></label>
+        <input id="tf-confirm-code" autocomplete="one-time-code" maxlength="13" required>
+      </div>
+      <div id="tf-confirm-status" class="status" role="status" aria-live="polite" hidden></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="tf-confirm-cancel" data-i18n="options.cancel"></button>
+        <button type="submit" class="btn btn-primary" id="tf-confirm-ok" data-i18n="tf.confirm"></button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="options-dialog" aria-labelledby="options-title">
     <div class="dialog-head">
       <h2 id="options-title" data-i18n="options.title"></h2>
@@ -598,6 +730,22 @@
         <button type="submit" class="btn btn-primary" id="password-save" data-i18n="password.save"></button>
       </div>
     </form>
+    <!-- The user's second factor (Documentation/adr/0072-second-factor.md) -->
+    <section class="dialog-body tf-section" id="tf-section" aria-labelledby="tf-title">
+      <h3 id="tf-title" data-i18n="tf.title"></h3>
+      <div class="tf-state"><span class="tf-badge" id="tf-badge"></span> <span class="field-msg" id="tf-since"></span></div>
+      <p class="field-msg" data-i18n="tf.lede"></p>
+      <p class="status is-warn" id="tf-few" hidden></p>
+      <p class="field-msg" id="tf-required-note" hidden data-i18n="tf.requiredNote"></p>
+      <p class="field-msg" id="tf-sso-note" hidden data-i18n="tf.ssoNote"></p>
+      <div id="tf-status" class="status" role="status" aria-live="polite" hidden></div>
+      <div class="dialog-actions tf-actions">
+        <button type="button" class="btn btn-primary" id="tf-turn-on" data-i18n="tf.turnOn"></button>
+        <button type="button" class="btn btn-secondary" id="tf-again" data-i18n="tf.again"></button>
+        <button type="button" class="btn btn-secondary" id="tf-new-codes" data-i18n="tf.newCodes"></button>
+        <button type="button" class="btn btn-ghost" id="tf-turn-off" data-i18n="tf.turnOff"></button>
+      </div>
+    </section>
     <!-- The user's e-mail preferences (shown when the installation has e-mail; Documentation/adr/0004-e-mail.md) -->
     <form class="dialog-body prefs-form needs-mail" id="prefs-form" novalidate>
       <h3 data-i18n="prefs.title"></h3>
@@ -721,6 +869,14 @@
       </form>
       <p class="field-msg" id="export-maximum-hint" data-i18n="tenants.exportsHint"></p>
 
+      <!-- The installation's requirement of a list of hosts before safety-critical links are saved (ADR 0074 §2.2) -->
+      <h2 data-i18n="targets.requiredTitle"></h2>
+      <p class="field-msg" data-i18n="targets.requiredIntro"></p>
+      <label class="choice"><input type="checkbox" id="targets-required"> <span data-i18n="targets.requiredLabel"></span></label>
+      <p class="status is-warn" id="targets-required-missing" hidden></p>
+      <p class="field-msg" id="targets-required-state"></p>
+      <button type="button" class="btn btn-primary" id="targets-required-save" data-i18n="targets.requiredSave"></button>
+
       <!-- GS1's GCP length table (Documentation/adr/0015-gcp-length-table.md) -->
       <h2 data-i18n="gcp.title"></h2>
       <p class="field-msg" data-i18n="gcp.intro"></p>
@@ -807,6 +963,12 @@
           <label for="new-apikey-prefixes" data-i18n="users.prefixes"></label>
           <input id="new-apikey-prefixes" autocomplete="off" data-i18n-attr="placeholder:apikeys.prefixesPlaceholder">
         </div>
+        <!-- the addresses the key may be used from (ADR 0076, section 3) -->
+        <div class="apikeys-addresses">
+          <label for="new-apikey-addresses" data-i18n="apikeys.addresses"></label>
+          <textarea id="new-apikey-addresses" rows="3" autocomplete="off" spellcheck="false" aria-describedby="new-apikey-addresses-hint"></textarea>
+          <p class="field-msg" id="new-apikey-addresses-hint" data-i18n="apikeys.addressesHint" data-i18n-params='{"max":20}'></p>
+        </div>
         <button type="submit" class="btn btn-primary" data-i18n="apikeys.create"></button>
       </form>
       <div class="status" id="apikeys-status" role="status" aria-live="polite" hidden></div>
@@ -826,6 +988,7 @@
               <th scope="col" data-i18n="apikeys.name"></th>
               <th scope="col" data-i18n="apikeys.scopes"></th>
               <th scope="col" data-i18n="users.prefixes"></th>
+              <th scope="col" data-i18n="apikeys.addressesColumn"></th>
               <th scope="col" data-i18n="apikeys.createdAt"></th>
               <th scope="col" data-i18n="apikeys.expires"></th>
               <th scope="col" data-i18n="apikeys.lastUsed"></th>
@@ -877,6 +1040,7 @@
         <button type="button" role="tab" data-tab="alerts" id="org-tab-alerts" data-i18n="org.tab.alerts"></button>
         <button type="button" role="tab" data-tab="resolution" id="org-tab-resolution" data-i18n="org.tab.resolution"></button>
         <button type="button" role="tab" data-tab="targets" id="org-tab-targets" data-i18n="org.tab.targets"></button>
+        <button type="button" role="tab" data-tab="security" id="org-tab-security" data-i18n="org.tab.security"></button>
       </div>
       <div class="org-panel" role="tabpanel" id="org-panel" aria-live="polite"></div>
     </section>
@@ -982,6 +1146,32 @@
           <tbody id="privacy-versions"></tbody>
         </table>
       </div>
+    </section>
+  </main>
+
+  <!-- Changes of safety-critical links waiting for a second person (Documentation/adr/0073-safety-critical-links.md,
+       section 4): editors and administrators of an organisation that requires approval -->
+  <main class="records-main" id="approvals-view" hidden>
+    <section class="sheet">
+      <h2 id="approvals-heading"></h2>
+      <p class="field-msg" id="approvals-intro"></p>
+      <div class="status" id="approvals-status" role="status" hidden></div>
+      <div class="table-wrap">
+        <table class="records-table approvals-table">
+          <thead>
+            <tr>
+              <th scope="col" data-i18n="approvals.record"></th>
+              <th scope="col" data-i18n="approvals.changes"></th>
+              <th scope="col" data-i18n="approvals.author"></th>
+              <th scope="col" data-i18n="approvals.expires"></th>
+              <th scope="col" data-i18n="approvals.actions"></th>
+            </tr>
+          </thead>
+          <tbody id="approvals-body"></tbody>
+        </table>
+      </div>
+      <p class="records-empty" id="approvals-empty" data-i18n="approvals.none" hidden></p>
+      <p class="field-msg" id="approvals-note" data-i18n="approvals.note"></p>
     </section>
   </main>
 
@@ -1594,6 +1784,9 @@
       <p class="import-limits-title" id="import-limits-title" data-i18n="import.limits"></p>
       <ul class="import-limits" id="import-limits"></ul>
       <label class="choice import-check"><input type="checkbox" id="import-checklinks"> <span data-i18n="import.checkLinks"></span></label>
+      <label for="import-reason" class="import-reason-label" data-i18n="import.reason"></label>
+      <textarea id="import-reason" class="import-reason" rows="2" maxlength="500" aria-describedby="import-reason-note"></textarea>
+      <p class="field-msg" id="import-reason-note" data-i18n="import.reasonNote"></p>
       <div id="import-status" class="status" role="status" aria-live="polite" hidden></div>
       <div id="import-report" hidden>
         <p class="import-summary" id="import-summary"></p>

@@ -1,5 +1,188 @@
 # Changelog
 
+## 3.6.0 — 7 December 2026
+
+The controls for healthcare the owner chose from the threat model (backlog item 10.3, sessions 87 to 90,
+[ADR 0072](../adr/0072-second-factor.md) to [ADR 0076](../adr/0076-breached-passwords-and-api-key-addresses.md)): a
+second factor at sign-in, required of server administrators; safety-critical links (recall status, safety information,
+patient leaflet, summary of product characteristics, instructions for use) told to the organisation's administrators
+when they change, checked on a schedule, approved by a second person, limited to a list of hosts and watched for recall
+walk-ups; a reason for change and an electronic signature on them; passwords found in breaches refused; and the
+addresses an API key may be used from. Every control an organisation chooses is off by default. A minor release of v3:
+the same architecture and services, an installation of 3.5.0 upgraded in place, no stored data to migrate and nothing
+to add to `.env`. It is minor rather than a patch because it adds behaviour people meet.
+
+To update an installation: `git pull`; `docker compose up -d --build`. **Server administrators** must set up two-step
+verification at their next sign-in (an authenticator app). **People whose password is in the list of breached
+passwords** are asked to change it at their next sign-in; a first administrator in `.env` with such a password is not
+created. **Integrators** of the tenant API: a change of a safety-critical link may be answered 202 (held for approval)
+or 403 `signature.required` when the organisation asks for them; a key limited to addresses answers 403
+`api.addressNotAllowed` from any other; the audit trail's CSV has five more columns at its end. **Translators:** the new
+texts are drafts in the ten languages other than Portuguese and English.
+
+### The addresses an API key may be used from (session 90)
+- **Added: allowed addresses per API key** (backlog item 10.3, gap G-26 completed;
+  [ADR 0076](../adr/0076-breached-passwords-and-api-key-addresses.md) §3; code `6d6c116`): on the **API keys** screen, a
+  key may name the IPv4 or IPv6 addresses or networks (up to 20) it may be used from, when it is created or later with
+  **Addresses**; a call of the tenant API from any other address is refused (403 `api.addressNotAllowed`) before it
+  counts against the key's limit. Keys without addresses, as every existing key, work from anywhere as before.
+- **Operators:** `git pull`, then `docker compose up -d --build`; nothing to add to `.env`. The address is the one the
+  proxy in front of the portal resolves through its trusted proxies (`PROXY_TRUSTED_PROXIES`). **Integrators:** a key
+  limited to addresses answers 403 `api.addressNotAllowed` from any other. **Translators:** the new texts are drafts in
+  the ten languages other than Portuguese and English.
+
+### Passwords found in breaches refused (session 90)
+- **Added: passwords from public lists of breached passwords are refused** (backlog item 10.3, gap G-26;
+  [ADR 0076](../adr/0076-breached-passwords-and-api-key-addresses.md) §2; code `8a3df15`): a new password — in
+  **Options**, through an invitation or recovery link, with `create_user.py`, or the first administrator's in `.env` —
+  is compared with a list of about 46,800 breached passwords of 12 characters or more (from SecLists: the xato.net
+  collection's most frequent million and the NCSC's 100,000 from Have I Been Pwned), kept with the portal: nothing is
+  sent anywhere. A password found is refused (*This password appears in public lists of breached passwords…*).
+- **Added: a breached password must be replaced**: whoever signs in with a password found in the list is signed in
+  but asked for a new one before going on, as with a temporary password, and the sign-in is recorded in the audit trail
+  (*Signed in with a password found in lists of breached passwords*).
+- **Operators:** `git pull`, then `docker compose up -d --build`; nothing to add to `.env`. A first administrator in
+  `.env` whose password is in the list is not created (a warning in the portal's log). People whose password is in the
+  list are asked to change it at their next sign-in. **Translators:** the new texts are drafts in the ten languages
+  other than Portuguese and English.
+
+### An electronic signature on safety-critical links (session 90)
+- **Added: an electronic signature that an organisation may require** (backlog item 10.3, gap G-25 completed;
+  [ADR 0075](../adr/0075-reason-for-change-and-signature.md) §3; code `876fc0b`): on the Organisation page's
+  **Security** tab, **Require an electronic signature for changes of safety-critical links** (off by default; it
+  includes the reason for change). With it on, whoever creates, changes or removes a recall status, safety information,
+  patient leaflet, summary of product characteristics or instructions for use signs the change with their password —
+  and the code of their app when they use two-step verification —, and whoever approves such a change signs the
+  approval. The editor asks in the reason dialog; an import is signed once at its last step; a wrong password or code
+  refuses the write and counts towards the sign-in's lock.
+- **Added: the signature in the audit trail**: who signed, with its meaning (authorship or approval), the method and
+  the time, sealed in the journal with the version, shown in the audit trail's *Detail* column, in four new columns at
+  the end of its CSV (`signed_by`, `signature_meaning`, `signature_method`, `signed_at`) and in the editor's **History**
+  panel; a change held for approval keeps its author's signature and is written with the approver's after it.
+- **Limits:** API keys cannot sign: with the signature on, their changes of safety-critical links are refused (403
+  `signature.required`) unless approval by a second person is also on, when the change waits and its approver signs.
+  Accounts that sign in only through single sign-on have no password in the portal and cannot sign.
+- **Operators:** `git pull`, then `docker compose up -d --build`; nothing to add to `.env`; nothing changes until an
+  organisation switches it on. **Integrators:** a record's `PUT` or `DELETE` that changes a safety-critical link of an
+  organisation requiring a signature is answered 403 `signature.required` (or 202, held, when approval is on); the audit
+  trail's CSV has four more columns at its end. **Translators:** the new texts are drafts in the ten languages other
+  than Portuguese and English.
+
+### A reason for changes of safety-critical links (session 89)
+- **Added: a reason for change that an organisation may require** (backlog item 10.3, gap G-25;
+  [ADR 0075](../adr/0075-reason-for-change-and-signature.md) §2; code `cb9f6cb`): on the Organisation page's
+  **Security** tab, **Require a reason for changes of safety-critical links** (off by default). With it on, creating,
+  changing or removing a recall status, safety information, patient leaflet, summary of product characteristics or
+  instructions for use needs a reason: the editor asks for it in a dialog when it saves or deletes such a change, an
+  import takes one for all its records, and the tenant API a `reason` in the body (or `?reason=` on a delete).
+- **Added: the reason in the audit trail**: kept with the version in the sealed journal, shown in the audit trail's
+  *Detail* column (searchable, and in a new last column `reason` of its CSV), in the editor's **History** panel and on
+  the **Approvals** screen; a change held for approval keeps its author's reason and is written with it.
+- **Operators:** `git pull`, then `docker compose up -d --build`; nothing to add to `.env`; nothing changes until an
+  organisation switches it on. **Integrators:** the record's `PUT` takes `reason` (at most 500 characters); a refusal
+  for a missing reason is 422 `change.reasonRequired`; the audit trail's CSV has one more column at its end.
+  **Translators:** the new texts are drafts in the ten languages other than Portuguese and English.
+
+### An alert when recall status requests are answered by a less specific record (session 89)
+- **Added: a daily check of recall walk-ups** (backlog item 10.3, gap G-7;
+  [ADR 0074](../adr/0074-safety-critical-hosts-and-recall-walk-ups.md) §3; code `06ba664`): once a day, the portal reads
+  each organisation's request log of the last 24 hours for requests of the recall status (`gs1:recallStatus`) answered by
+  a less specific record than the one asked for — a batch without a record of its own answered by the product's recall
+  link, for example. When there are some, the organisation's administrators (the server administrators for the codes no
+  organisation holds) receive the alert **alert-recall-walkup** with the first 20 codes and batches, how many requests
+  each and the record that answered; it is reminded daily while it lasts, and **alert-recall-walkup-ok** says when a day
+  passes without any. Both are *alerts*, which each administrator may switch off.
+- **Added: the Organisation page's Resolution tab** shows the last check and what it found, says when the organisation
+  keeps no request log (the check then has no data) and, with the strict mode on, that such requests are answered 404
+  instead. The overview and the **Alerts** screen show the new alert.
+- **Fixed: the Alerts screen** can filter by the failing safety-critical links (ADR 0073), and the overview names that
+  alert in words instead of a text key.
+- **Operators:** `git pull`, then `docker compose up -d --build`; nothing to add to `.env`. The check runs with the
+  monitoring (`PORTAL_MONITOR_MINUTES`, not 0) and needs the request log (`RESOLVER_LOG_DAYS`, not 0). **Translators:**
+  the two messages and the tab's texts are drafts in the ten languages other than Portuguese and English.
+
+### Safety-critical links: a list of hosts for them, and the operator's requirement (session 88)
+- **Added: the list of hosts can apply to the safety-critical links only** (backlog item 10.3, gap G-12;
+  [ADR 0074](../adr/0074-safety-critical-hosts-and-recall-walk-ups.md) §2; code `fb03188`): on the Organisation page's
+  **Targets** tab, *The list applies to* **Every link** (as before) or **Only the safety-critical links** — recall status,
+  safety information, patient leaflet, summary of product characteristics, instructions for use —, so an organisation
+  can keep those on two or three hosts while its product pages point anywhere.
+- **Added: the operator can require a list before safety-critical links are saved** (**Organisations →
+  Safety-critical links**, server administrators, off by default): an organisation (or the operator's own codes)
+  without a list then cannot save a recall status or a leaflet until its administrators list the hosts; the section
+  names who has no list. The report *Records outside the rules* lists their earlier safety-critical links.
+- **Changed: a save of another organisation's code** is refused by the access check before any list is looked at, so
+  the answer no longer tells whether that organisation keeps a list of hosts.
+- **Operators:** `git pull`, then `docker compose up -d --build`; nothing to add to `.env`; nothing changes until a list
+  is scoped or the requirement switched on. **Integrators:** a refusal under the scope *safety* has the code
+  `link.urlNotAllowedSafety`; with the requirement on, `link.safetyListRequired`. **Translators:** the new texts are
+  drafts in the ten languages other than Portuguese and English.
+
+### Approval by a second person of changes to safety-critical links (session 88)
+- **Added: approval by a second person** (backlog item 10.3, gap G-6; [ADR 0073](../adr/0073-safety-critical-links.md)
+  §4; code `be40158`): an organisation may require that a change of a recall status, safety information, patient leaflet,
+  summary of product characteristics or instructions for use — from the editor, an import, the tenant API, a deleted
+  record or a version restored — waits until another of its editors or administrators approves it (**Organisation
+  management → Security**, off by default; it needs at least two people who can approve). Nothing of the change is
+  written until then; the editor says *Sent for approval* and shows a record's change waiting to whoever opens it, and
+  another change of that record's safety-critical links is refused meanwhile.
+- **Added: the Approvals screen** (menu **Approvals**, for the organisation's editors and administrators): each change
+  waiting, with its lines, author and expiry; **Approve**, **Reject** (with a reason told to the author), **Open
+  record**, and **Withdraw** for one's own. A change is written as it was sent; if the record changed since, the approval
+  is refused and its author asked to make it again. A change not approved in 7 days expires. Each step is told by e-mail
+  (five new messages) and recorded in the audit trail.
+- **Operators:** `git pull`, then `docker compose up -d --build` (the portal's and the worker's image change); nothing to
+  add to `.env`; nothing changes until an organisation switches the approval on. **Integrators:** with the approval on,
+  `PUT` and `DELETE /portal/api/v1/records/…` may answer **202** `approval.pending` with the pending change's id and
+  `GET /portal/api/v1/pending/{pending_id}` gives its state; 409 `approval.pendingExists` while one waits (see the API
+  reference). **Translators:** the new texts and the five new e-mail messages are drafts in the ten languages other than
+  Portuguese and English.
+
+### Safety-critical links: every change told, scheduled checks (session 87)
+- **Added: every change of a safety-critical link is told to the organisation's administrators** (backlog item 10.3,
+  gap G-6; [ADR 0073](../adr/0073-safety-critical-links.md); code `e167f5a`): when a recall status, safety information,
+  patient leaflet, summary of product characteristics or instructions for use is added, removed or given another
+  address — in the editor, by deleting a record, through the tenant API or by an import — the organisation's
+  administrators (the server administrators for the codes no organisation holds) receive an e-mail with the record,
+  who saved it, when and each change (`+`, `−`, `~` before → after). An import sends one summary when it ends. The
+  messages are alerts: each administrator may switch them off in Options.
+- **Added: scheduled checks of the safety-critical links**: the portal checks by itself whether their addresses answer,
+  daily by default, or weekly, or never, as each organisation chooses on the Organisation page's **Resolution** tab,
+  which also shows the last check and the addresses failing. An address that fails in two checks in a row raises an
+  alert to the organisation's administrators (repeated daily while it lasts, shown on the overview and the Alerts
+  screen), and a message tells when every address answers again. The checks count against the organisation's daily
+  budget of link checks; the first one runs an hour or more after the update.
+- **Operators:** `git pull`, then `docker compose up -d --build` (the portal's and the worker's image change); nothing
+  to add to `.env`. Expect the first scheduled checks within the next hours. **Integrators:** nothing changes.
+  **Translators:** the new texts of the portal and the four new e-mail messages are drafts in the ten languages other
+  than Portuguese and English.
+
+### A second factor at sign-in (session 87)
+- **Added: two-step verification** (backlog item 10.3, gap G-5 of the [threat model](../threat-model.md);
+  [ADR 0072](../adr/0072-second-factor.md); code `1fb3f5b`): besides the password, signing in asks for a 6-digit code from
+  an authenticator app on the phone (Google Authenticator, Microsoft Authenticator, 1Password and others). **Options →
+  Two-step verification** turns it on with a QR code (or a key to type) and a code to confirm, and shows ten recovery
+  codes once, each signing in once in place of the app's code; it can be set up again for a new phone, the recovery
+  codes made again, or turned off with the password and a code. The secret is sealed in the database, each code works
+  once, five wrong codes ask for the password again and tell the account's owner; turning it on or off and using a
+  recovery code are told by e-mail (security messages) and recorded in the audit trail.
+- **Changed, deliberately: every server administrator must use it.** A server administrator without it is signed in
+  only to set it up (the portal allows nothing else but signing out) — at the next sign-in, or at the next action of a
+  session already open.
+- **Added: an organisation can require it** of its editors and administrators (**Organisation management →
+  Security**, set by its administrators; the operator's page for the operator's own editors); the tab lists who has
+  not set it up yet. Readers may turn it on. Sign-ins through the organisation's single sign-on keep its provider's
+  factors.
+- **Added: an administrator resets it** for a user who lost the phone and the recovery codes (**Users → Reset
+  two-step**; an organisation's administrator for its users, a server administrator for anyone): the user's sessions
+  end and the user sets it up again at the next sign-in when it is required. The last server administrator uses the
+  command line: `docker compose exec portal-service python create_user.py <name> --reset-second-factor`.
+- **Operators:** `git pull`, then `docker compose up -d --build` (the portal's image changes); nothing to add to `.env`.
+  Every server administrator sets up two-step verification at the next sign-in: have a phone with an authenticator app
+  at hand and keep the recovery codes away from it. **Integrators:** nothing changes; API keys of the tenant API are
+  not affected. **Translators:** the new texts of the portal and the three new e-mail messages are drafts in the ten
+  languages other than Portuguese and English.
+
 ## 3.5.0 — 5 December 2026
 
 Phase 2 of the security assessment, the adversarial verification ([ADR 0071](../adr/0071-adversarial-verification.md),

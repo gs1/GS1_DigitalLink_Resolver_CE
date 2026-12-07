@@ -501,6 +501,90 @@ TEXTS = {
                   "O acesso de suporte é somente leitura: o administrador vê os dados da sua organização como um leitor os vê e pode exportá-los, mas não pode alterar nada. Ele termina quando o administrador o encerra ou sai do portal, o que também fica registrado. Se vocês não esperavam por isso, procurem o operador do portal. O acesso está na sua trilha de auditoria.\n\n"
                   "Você recebe esta mensagem como administrador; pode desligar os alertas em Opções → E-mail."),
     },
+    "second-factor-on": {
+        "en-GB": ("Two-step verification was turned on",
+                  "Hello,\n\nTwo-step verification was turned on for the user {user} in the link management portal on {when} (UTC). From now on, signing in with the password also asks for a code from the authenticator app. Every other open session of the account was ended.\n\nIf it was you, keep the recovery codes in a safe place. If it was not, change your password at once and tell your administrator."),
+        "pt-BR": ("A verificação em duas etapas foi ativada",
+                  "Olá,\n\nA verificação em duas etapas foi ativada para o usuário {user} no portal de gestão de links em {when} (UTC). A partir de agora, a entrada com senha também pede um código do aplicativo autenticador. Todas as outras sessões abertas da conta foram encerradas.\n\nSe foi você, guarde os códigos de recuperação num lugar seguro. Se não foi, troque a sua senha imediatamente e avise o seu administrador."),
+    },
+    "second-factor-off": {
+        "en-GB": ("Two-step verification was turned off",
+                  "Hello,\n\nTwo-step verification was turned off for the user {user} in the link management portal on {when} (UTC), by {by}. Signing in with the password no longer asks for a code; if it is required of your account, the portal will ask you to set it up again at your next sign-in. Every session of the account opened before was ended when an administrator did it.\n\nIf you did not expect this, change your password at once and tell your administrator."),
+        "pt-BR": ("A verificação em duas etapas foi desativada",
+                  "Olá,\n\nA verificação em duas etapas foi desativada para o usuário {user} no portal de gestão de links em {when} (UTC), por {by}. A entrada com senha não pede mais um código; se ela for exigida da sua conta, o portal pedirá que você a configure de novo na próxima entrada. Quando um administrador a desativa, todas as sessões da conta abertas antes são encerradas.\n\nSe você não esperava isso, troque a sua senha imediatamente e avise o seu administrador."),
+    },
+    "recovery-code-used": {
+        "en-GB": ("A recovery code was used to sign in",
+                  "Hello,\n\nThe user {user} signed in to the link management portal on {when} (UTC) with a recovery code instead of a code from the authenticator app. Each recovery code works once; {left} remain.\n\nIf you lost your phone, set up two-step verification again in Options. If it was not you, change your password at once and tell your administrator."),
+        "pt-BR": ("Um código de recuperação foi usado para entrar",
+                  "Olá,\n\nO usuário {user} entrou no portal de gestão de links em {when} (UTC) com um código de recuperação no lugar de um código do aplicativo autenticador. Cada código de recuperação funciona uma vez; restam {left}.\n\nSe você perdeu o celular, configure de novo a verificação em duas etapas em Opções. Se não foi você, troque a sua senha imediatamente e avise o seu administrador."),
+    },
+    "safety-link-changed": {
+        "en-GB": ("A safety-critical link was changed: {record}",
+                  "Hello,\n\nOn {at} (UTC), {by} saved the record {record} in the link management portal, changing its safety-critical links (recall status, safety information, patient leaflet, summary of product characteristics or instructions for use):\n\n{changes}\n\n+ added, − removed, ~ changed (before → after). If the change was not expected, open the record in the portal and check it; its history keeps every version.\n\nYou receive this message as an administrator; you can switch alerts off in Options → E-mail."),
+        "pt-BR": ("Um link crítico foi alterado: {record}",
+                  "Olá,\n\nEm {at} (UTC), {by} salvou o registro {record} no portal de gestão de links, alterando os seus links críticos (status de recall, informações de segurança, bula do paciente, resumo das características do produto ou instruções de uso):\n\n{changes}\n\n+ incluído, − removido, ~ alterado (antes → depois). Se a mudança não era esperada, abra o registro no portal e confira; o histórico guarda todas as versões.\n\nVocê recebe esta mensagem como administrador; pode desligar os alertas em Opções → E-mail."),
+    },
+    "safety-links-imported": {
+        "en-GB": ("An import changed safety-critical links of {count} records",
+                  "Hello,\n\nAn import by {by}, finished on {at} (UTC), changed the safety-critical links of {count} records in the link management portal:\n\n{changes}\n\n+ added, − removed, ~ changed (before → after). If these changes were not expected, check the records in the portal; their history keeps every version.\n\nYou receive this message as an administrator; you can switch alerts off in Options → E-mail."),
+        "pt-BR": ("Uma importação alterou links críticos de {count} registros",
+                  "Olá,\n\nUma importação feita por {by}, concluída em {at} (UTC), alterou os links críticos de {count} registros no portal de gestão de links:\n\n{changes}\n\n+ incluído, − removido, ~ alterado (antes → depois). Se essas mudanças não eram esperadas, confira os registros no portal; o histórico guarda todas as versões.\n\nVocê recebe esta mensagem como administrador; pode desligar os alertas em Opções → E-mail."),
+    },
+    "alert-safety-links": {
+        "en-GB": ("Alert: {count} safety-critical links do not answer",
+                  "Hello,\n\nThe scheduled checks of the link management portal found {count} addresses of safety-critical links (recall status, safety information, patient leaflet, summary of product characteristics or instructions for use) that failed twice in a row, the first time since {since}:\n\n{links}\n\nA patient who scans these codes may not reach the information. Check the sites, or correct the records in the portal. You will receive a message when every address answers again.\n\nYou receive this message as an administrator; you can switch alerts off in Options → E-mail."),
+        "pt-BR": ("Alerta: {count} links críticos não respondem",
+                  "Olá,\n\nAs verificações agendadas do portal de gestão de links encontraram {count} endereços de links críticos (status de recall, informações de segurança, bula do paciente, resumo das características do produto ou instruções de uso) que falharam duas vezes seguidas, a primeira desde {since}:\n\n{links}\n\nUm paciente que leia esses códigos pode não chegar à informação. Confira os sites, ou corrija os registros no portal. Você receberá uma mensagem quando todos os endereços voltarem a responder.\n\nVocê recebe esta mensagem como administrador; pode desligar os alertas em Opções → E-mail."),
+    },
+    "alert-safety-links-ok": {
+        "en-GB": ("Resolved: every safety-critical link answers again",
+                  "Hello,\n\nThe scheduled checks of the link management portal found every address of the safety-critical links answering again. The alert had lasted since {since}.\n\nYou receive this message as an administrator; you can switch alerts off in Options → E-mail."),
+        "pt-BR": ("Resolvido: todos os links críticos voltaram a responder",
+                  "Olá,\n\nAs verificações agendadas do portal de gestão de links encontraram todos os endereços dos links críticos respondendo de novo. O alerta durava desde {since}.\n\nVocê recebe esta mensagem como administrador; pode desligar os alertas em Opções → E-mail."),
+    },
+    "alert-recall-walkup": {
+        "en-GB": ("Alert: {count} requests for the recall status answered by a less specific record",
+                  "Hello,\n\nIn the last 24 hours, {count} requests for the recall status (gs1:recallStatus) of your organisation's codes were answered by a less specific record than the one asked for — for example, a batch without a record of its own answered by the product's recall link. Whoever scanned these codes may have received the recall status of another batch. The alert started on {since}:\n\n{codes}\n\nIn brackets, how many requests; after the arrow, the record that answered (* a serial number, which the request log does not keep). If one of these batches is recalled, save a record for it with its own recall status link; if not, check that the product's link holds for every batch. The strict mode, on the Resolution tab of the organisation's page, answers such requests with 404 instead of another record. You will receive a reminder each day while there are such requests, and a message when a day passes without any.\n\nYou receive this message as an administrator; you can switch alerts off in Options → E-mail."),
+        "pt-BR": ("Alerta: {count} pedidos de status de recall respondidos por um registro menos específico",
+                  "Olá,\n\nNas últimas 24 horas, {count} pedidos de status de recall (gs1:recallStatus) de códigos da sua organização foram respondidos por um registro menos específico que o pedido — por exemplo, um lote sem registro próprio respondido pelo link de recall do produto. Quem leu esses códigos pode ter recebido o status de recall de outro lote. O alerta começou em {since}:\n\n{codes}\n\nEntre parênteses, quantos pedidos; depois da seta, o registro que respondeu (* um número de série, que o registro de acessos não guarda). Se um desses lotes está em recall, cadastre um registro para ele com o seu próprio link de status de recall; se não, confira se o link do produto vale para todos os lotes. O modo estrito, na aba Resolução da página da organização, faz esses pedidos receberem 404 em vez de outro registro. Você receberá um lembrete por dia enquanto houver pedidos assim, e uma mensagem quando um dia passar sem nenhum.\n\nVocê recebe esta mensagem como administrador; pode desligar os alertas em Opções → E-mail."),
+    },
+    "alert-recall-walkup-ok": {
+        "en-GB": ("Resolved: no request for the recall status answered by a less specific record",
+                  "Hello,\n\nThe daily check of the link management portal found no request for the recall status of your organisation's codes answered by a less specific record in the last 24 hours. The alert had lasted since {since}.\n\nYou receive this message as an administrator; you can switch alerts off in Options → E-mail."),
+        "pt-BR": ("Resolvido: nenhum pedido de status de recall respondido por um registro menos específico",
+                  "Olá,\n\nA verificação diária do portal de gestão de links não encontrou, nas últimas 24 horas, pedidos de status de recall de códigos da sua organização respondidos por um registro menos específico. O alerta durava desde {since}.\n\nVocê recebe esta mensagem como administrador; pode desligar os alertas em Opções → E-mail."),
+    },
+    "approval-requested": {
+        "en-GB": ("A change of safety-critical links waits for your approval: {record}",
+                  "Hello,\n\n{by} changed the safety-critical links (recall status, safety information, patient leaflet, summary of product characteristics or instructions for use) of the record {record} in the link management portal. Your organisation asks for the approval of a second person before such a change takes effect:\n\n{changes}\n\n+ added, − removed, ~ changed (before → after). Nothing changes for whoever scans the code until another editor or administrator approves it. Approve or reject it on the Approvals screen; it expires on {expires}:\n\n{link}\n\nYou receive this message as an editor or administrator who can approve it."),
+        "pt-BR": ("Uma mudança em links críticos aguarda a sua aprovação: {record}",
+                  "Olá,\n\n{by} alterou os links críticos (status de recall, informações de segurança, bula do paciente, resumo das características do produto ou instruções de uso) do registro {record} no portal de gestão de links. A sua organização exige a aprovação de uma segunda pessoa antes que uma mudança dessas valha:\n\n{changes}\n\n+ incluído, − removido, ~ alterado (antes → depois). Nada muda para quem lê o código até que outro editor ou administrador aprove. Aprove ou rejeite na tela Aprovações; a mudança expira em {expires}:\n\n{link}\n\nVocê recebe esta mensagem como editor ou administrador que pode aprová-la."),
+    },
+    "approval-approved": {
+        "en-GB": ("Your change was approved: {record}",
+                  "Hello,\n\nThe change of safety-critical links of the record {record} that you sent on {created} (UTC) was approved by {by} on {at} (UTC) and now takes effect:\n\n{changes}\n\n+ added, − removed, ~ changed (before → after)."),
+        "pt-BR": ("A sua mudança foi aprovada: {record}",
+                  "Olá,\n\nA mudança nos links críticos do registro {record} que você enviou em {created} (UTC) foi aprovada por {by} em {at} (UTC) e passa a valer agora:\n\n{changes}\n\n+ incluído, − removido, ~ alterado (antes → depois)."),
+    },
+    "approval-rejected": {
+        "en-GB": ("Your change was rejected: {record}",
+                  "Hello,\n\nThe change of safety-critical links of the record {record} that you sent on {created} (UTC) was rejected by {by} on {at} (UTC). Nothing in the record changed.\n\n{changes}\n\nReason: {reason}\n\n+ added, − removed, ~ changed (before → after). Talk to {by} if you need to, and send the change again if it is still needed."),
+        "pt-BR": ("A sua mudança foi rejeitada: {record}",
+                  "Olá,\n\nA mudança nos links críticos do registro {record} que você enviou em {created} (UTC) foi rejeitada por {by} em {at} (UTC). Nada no registro foi alterado.\n\n{changes}\n\nMotivo: {reason}\n\n+ incluído, − removido, ~ alterado (antes → depois). Converse com {by} se precisar e envie a mudança de novo se ela ainda for necessária."),
+    },
+    "approval-expired": {
+        "en-GB": ("Your change expired without approval: {record}",
+                  "Hello,\n\nThe change of safety-critical links of the record {record} that you sent on {created} (UTC) was not approved within 7 days and expired on {at} (UTC). Nothing in the record changed.\n\n{changes}\n\n+ added, − removed, ~ changed (before → after). Send the change again if it is still needed, and ask another editor or administrator to approve it."),
+        "pt-BR": ("A sua mudança expirou sem aprovação: {record}",
+                  "Olá,\n\nA mudança nos links críticos do registro {record} que você enviou em {created} (UTC) não foi aprovada em 7 dias e expirou em {at} (UTC). Nada no registro foi alterado.\n\n{changes}\n\n+ incluído, − removido, ~ alterado (antes → depois). Envie a mudança de novo se ela ainda for necessária e peça a outro editor ou administrador que a aprove."),
+    },
+    "approval-conflict": {
+        "en-GB": ("Your change could not be approved: {record}",
+                  "Hello,\n\nThe change of safety-critical links of the record {record} that you sent on {created} (UTC) could not be written when {by} approved it on {at} (UTC): the record had changed since you opened it. The change was discarded and nothing in the record changed.\n\n{changes}\n\n+ added, − removed, ~ changed (before → after). Open the record again in the portal and send the change once more if it is still needed."),
+        "pt-BR": ("A sua mudança não pôde ser aprovada: {record}",
+                  "Olá,\n\nA mudança nos links críticos do registro {record} que você enviou em {created} (UTC) não pôde ser gravada quando {by} a aprovou em {at} (UTC): o registro tinha mudado desde que você o abriu. A mudança foi descartada e nada no registro foi alterado.\n\n{changes}\n\n+ incluído, − removido, ~ alterado (antes → depois). Abra o registro de novo no portal e envie a mudança outra vez se ela ainda for necessária."),
+    },
     "test": {
         "en-GB": ("Test message from the link management portal",
                   "Hello,\n\n"

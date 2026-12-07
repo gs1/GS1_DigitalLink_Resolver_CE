@@ -42,6 +42,7 @@ users.create("root", "root-password-long", "admin", must_change=False)
 store.col("settings").delete_one({"_id": "resolution.strict"})
 acme = tenants.create("Acme Pharma", ["7891234"], "root")
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 import safety  # noqa: E402
 import sheet  # noqa: E402
 

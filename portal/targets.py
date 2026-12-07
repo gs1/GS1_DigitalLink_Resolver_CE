@@ -5,6 +5,11 @@ holds. Set by the organisation's administrators and the server administrators; e
 host, as before. With hosts listed, a record is saved only when each target's host is one of them or a name under one
 (shop.example.com under example.com). The item's page (gs1:defaultLink to the resolver's own page) is never checked.
 
+Documentation/adr/0074-safety-critical-hosts-and-recall-walk-ups.md, section 2: the list's scope ("targetHostsScope", or
+"scope" in the setting), "all" (every link, the default) or "safety" (only the five safety-critical types); and the
+installation's requirement (the setting REQUIRED_SETTING, off by default): safety-critical links are saved only for an
+owner that has a list.
+
 The forms no target may take (user information, address literals, names that are not public) are refused for every
 organisation by gs1.target_host_problem(); this list narrows what remains.
 """
@@ -14,10 +19,14 @@ from urllib.parse import urlsplit
 
 import domains
 import gs1
+import safetylinks
 import store
 
 SETTING = "targets.hosts"
 TENANT_FIELD = "targetHosts"
+SCOPE_FIELD = "targetHostsScope"
+SCOPES = ("all", "safety")
+REQUIRED_SETTING = "targets.safetyRequired"
 # hosts a list may hold (ADR 0037 §2.4): PORTAL_TARGET_HOSTS_MAX, 1 to 1000, 50 when empty
 MAX_HOSTS = domains.whole_setting("PORTAL_TARGET_HOSTS_MAX", 50, 1, 1000)
 MAX_HOST = 253
@@ -78,26 +87,66 @@ def hosts(tenant_id: str | None, tenant: dict | None = None) -> dict:
     if tenant_id is None:
         value = store.get_setting(SETTING) or {}
         listed, updated, by = value.get("hosts"), value.get("updated"), value.get("updatedBy")
+        scope = value.get("scope")
     else:
         doc = tenant if tenant is not None else (store.col("tenants").find_one({"_id": tenant_id}) or {})
         listed = doc.get(TENANT_FIELD)
         updated, by = doc.get(TENANT_FIELD + "Updated"), doc.get(TENANT_FIELD + "By")
-    return {"hosts": list(listed or []), "updated": store.iso(updated) if updated else None, "updatedBy": by,
-            "max": MAX_HOSTS}
+        scope = doc.get(SCOPE_FIELD)
+    return {"hosts": list(listed or []), "scope": scope if scope in SCOPES else "all",
+            "updated": store.iso(updated) if updated else None, "updatedBy": by, "max": MAX_HOSTS}
 
 
-def set_hosts(tenant_id: str | None, value, user: str) -> tuple[dict, bool]:
-    """Replaces an organisation's list (or the operator's, None); (the list now, whether it changed)."""
+def set_hosts(tenant_id: str | None, value, user: str, scope=None) -> tuple[dict, bool]:
+    """Replaces an organisation's list (or the operator's, None) and, when given, its scope ("all" or "safety"); (the
+    list now, whether it changed). TargetsError targets.scopeInvalid for another scope."""
     listed = clean(value)
-    before = hosts(tenant_id)["hosts"]
+    before = hosts(tenant_id)
+    if scope is None:
+        scope = before["scope"]
+    elif scope not in SCOPES:
+        raise TargetsError("targets.scopeInvalid")
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     if tenant_id is None:
-        store.set_setting(SETTING, {"hosts": listed, "updated": store.iso(now), "updatedBy": user})
+        store.set_setting(SETTING, {"hosts": listed, "scope": scope, "updated": store.iso(now), "updatedBy": user})
     else:
-        store.col("tenants").update_one({"_id": tenant_id}, {"$set": {TENANT_FIELD: listed,
+        store.col("tenants").update_one({"_id": tenant_id}, {"$set": {TENANT_FIELD: listed, SCOPE_FIELD: scope,
                                                                       TENANT_FIELD + "Updated": now,
                                                                       TENANT_FIELD + "By": user}})
-    return hosts(tenant_id), before != listed
+    return hosts(tenant_id), (before["hosts"], before["scope"]) != (listed, scope)
+
+
+def required_setting() -> dict:
+    """{"enabled", "updated", "updatedBy"}: whether the installation requires a list before safety-critical links are
+    saved (ADR 0074 §2.2)."""
+    value = store.get_setting(REQUIRED_SETTING) or {}
+    return {"enabled": value.get("enabled") is True, "updated": value.get("updated"), "updatedBy": value.get("updatedBy")}
+
+
+def required() -> bool:
+    return required_setting()["enabled"]
+
+
+def set_required(value, user: str) -> tuple[dict, bool]:
+    """Switches the installation's requirement on or off; (the setting now, whether it changed)."""
+    if not isinstance(value, bool):
+        raise TargetsError("targets.requiredInvalid")
+    before = required()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    store.set_setting(REQUIRED_SETTING, {"enabled": value, "updated": store.iso(now), "updatedBy": user})
+    return required_setting(), before != value
+
+
+def without_list(tenant_list: list[dict]) -> dict:
+    """{"organisations": [names of the enabled organisations without a list], "operator": whether the operator's keys
+    have none}: who cannot save safety-critical links while the requirement is on."""
+    return {"organisations": [t["name"] for t in tenant_list if not t["disabled"] and not t.get("targetHosts")],
+            "operator": not hosts(None)["hosts"]}
+
+
+def applies(link_type, scope: str) -> bool:
+    """Whether a list of that scope restricts a link of that type."""
+    return scope != "safety" or safetylinks.is_critical(link_type)
 
 
 def allowed(url: str, listed: list[str]) -> bool:
@@ -108,8 +157,9 @@ def allowed(url: str, listed: list[str]) -> bool:
     return any(host == name or host.endswith("." + name) for name in listed)
 
 
-def check(url: str, listed: list[str], position: int) -> None:
-    """Raises gs1.ValidationError link.urlNotAllowed {position, url, host} when the host is not on the list."""
+def check(url: str, listed: list[str], position: int, scope: str = "all") -> None:
+    """Raises gs1.ValidationError link.urlNotAllowed {position, url, host} when the host is not on the list
+    (link.urlNotAllowedSafety for a list of the safety-critical links only)."""
     if not allowed(url, listed):
-        raise gs1.ValidationError("link.urlNotAllowed", position=position, url=url,
-                                  host=urlsplit(url).hostname or "")
+        raise gs1.ValidationError("link.urlNotAllowedSafety" if scope == "safety" else "link.urlNotAllowed",
+                                  position=position, url=url, host=urlsplit(url).hostname or "")

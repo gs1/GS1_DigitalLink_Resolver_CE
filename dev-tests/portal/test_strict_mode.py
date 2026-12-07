@@ -41,6 +41,7 @@ store.col("settings").delete_one({"_id": "resolution.strict"})
 acme = tenants.create("Acme Pharma", ["7891234"], "root")
 beta = tenants.create("Beta Health", ["7895555"], "root")
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 import requestlog  # noqa: E402
 import resolution  # noqa: E402
 

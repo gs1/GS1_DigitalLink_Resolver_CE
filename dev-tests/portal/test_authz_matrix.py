@@ -10,8 +10,8 @@ organisation's objects.
    403 access.serverAdmin, 401 api.keyMissing, 403 api.scope); an actor the gates admit is never refused with one of
    those codes. The program reads behaviour, never the decorators.
 3. The other organisation: every route that takes an organisation's object (a record, a user, an API key, a domain, a
-   brand, a single sign-on scope, a job token, an import token, a session, an organisation's id, a receipt) is called
-   by every actor that must not reach that object: refused (or the object ignored), nothing of another scope in the
+   brand, a single sign-on scope, a job token, an import token, a session, an organisation's id, a receipt, a pending
+   change) is called by every actor that must not reach that object: refused (or the object ignored), nothing of another scope in the
    answer, and nothing in the portal's database or the data entry API changed by the whole sweep.
 4. Confinement: no answer to an actor confined to its own scope (an organisation's users and keys, the operator's users
    that are not server administrators, the anonymous caller) carries an identifier of another scope — the
@@ -60,6 +60,7 @@ import users  # noqa: E402
 users.create("root", "root-password-long", "admin", must_change=False)       # server administrator
 users.create("root-two", "root-two-password-long", "admin", must_change=False)   # the one in support access
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 import api_v1  # noqa: E402,F401
 import domains  # noqa: E402
 import fake_oidc  # noqa: E402
@@ -193,6 +194,17 @@ r = setup["beta-editor"].post("/portal/api/import/preview", json={
 B_IMPORT = (r.get_json() or {}).get("token")
 assert r.status_code == 200 and B_IMPORT, r.get_json()
 B_SESSION = setup["beta-reader"].get("/portal/api/sessions").get_json()["sessions"][0]["id"]
+# a change of a safety-critical link waiting for a second person (ADR 0073 §4); the setting switched off again, the
+# pending change kept, so that the sweep's own saves are written as before
+r = setup["beta-admin"].put("/portal/api/approval/required", json={"tenant": B_ID, "enabled": True})
+assert r.status_code == 200, r.get_json()
+r = setup["beta-editor"].post("/portal/api/record", json={**record(BETA, "Betanova"), "links": [
+    *record(BETA, "Betanova")["links"], {"linkType": "gs1:epil", "url": "https://betanova.example/leaflet",
+                                         "hreflang": ["en"], "title": "Leaflet"}]})
+B_PENDING = (r.get_json() or {}).get("pending")
+assert r.status_code == 202 and B_PENDING, r.get_json()
+r = setup["beta-admin"].put("/portal/api/approval/required", json={"tenant": B_ID, "enabled": False})
+assert r.status_code == 200, r.get_json()
 B_RECEIPT = f"{B_ID}/audit:1:{'0' * 64}"
 
 # what each scope's people asked of the resolver and of the tenant API (the request log's views)
@@ -207,7 +219,7 @@ store.col("api_requests").insert_many([{"t": NOW - timedelta(minutes=3), "tenant
 # what must never reach an actor confined to another scope (compared without case)
 FOREIGN = {
     "A": ["acmeline", A_ID, A_PREFIX, "acme-", *(KEYS[k][1] for k in KEYS if KEYS[k][3] == "A")],
-    "B": ["betanova", B_ID, B_PREFIX, "beta-", B_KEY_ID, B_JOB, B_IMPORT, B_SESSION],
+    "B": ["betanova", B_ID, B_PREFIX, "beta-", B_KEY_ID, B_JOB, B_IMPORT, B_SESSION, B_PENDING],
     "operator": ["operator-records", OPER[1:], KEYS["op-key-read"][1]],
 }
 
@@ -327,6 +339,7 @@ ROUTES = [
     Route("GET", "/portal/api/privacy", ("public",), "/portal/api/privacy"),
     Route("GET", "/portal/api/login/options", ("public",), "/portal/api/login/options"),
     Route("POST", "/portal/api/login", ("public",), "/portal/api/login", {}, disruptive=True),
+    Route("POST", "/portal/api/login/code", ("public",), "/portal/api/login/code", {}, disruptive=True),
     Route("POST", "/portal/api/logout", ("public",), "/portal/api/logout", disruptive=True),
     Route("POST", "/portal/api/password/forgot", ("public",), "/portal/api/password/forgot", {}),
     Route("POST", "/portal/api/password/link/check", ("public",), "/portal/api/password/link/check", {}),
@@ -343,6 +356,11 @@ ROUTES = [
     Route("GET", "/portal/api/sessions", S, "/portal/api/sessions"),
     Route("DELETE", "/portal/api/sessions/<ref>", S, "/portal/api/sessions/{ref}", other="session"),
     Route("POST", "/portal/api/sessions/end-others", S, "/portal/api/sessions/end-others", disruptive=True),
+    Route("GET", "/portal/api/second-factor", S, "/portal/api/second-factor"),
+    Route("POST", "/portal/api/second-factor/setup", S, "/portal/api/second-factor/setup", {}),
+    Route("POST", "/portal/api/second-factor/confirm", S, "/portal/api/second-factor/confirm", {}),
+    Route("POST", "/portal/api/second-factor/recovery", S, "/portal/api/second-factor/recovery", {}),
+    Route("DELETE", "/portal/api/second-factor", S, "/portal/api/second-factor", {}),
     # ---------------------------------------------------------------- records
     Route("GET", "/portal/api/records", S, "/portal/api/records"),
     Route("GET", "/portal/api/record", S, "/portal/api/record?key=01&value={gtin}", other=REC),
@@ -383,15 +401,30 @@ ROUTES = [
     Route("POST", "/portal/api/users/<username>/reset", AD, "/portal/api/users/{user}/reset", other="user",
           server="reach"),
     Route("DELETE", "/portal/api/users/<username>", AD, "/portal/api/users/{user}", other="user", server="reach"),
+    Route("DELETE", "/portal/api/users/<username>/second-factor", AD, "/portal/api/users/{user}/second-factor",
+          other="user", server="reach"),
     Route("GET", "/portal/api/keys", AD, "/portal/api/keys"),
     Route("POST", "/portal/api/keys", AD, "/portal/api/keys", {}),
     Route("DELETE", "/portal/api/keys/<key_id>", AD, "/portal/api/keys/{key}", other="key"),
+    Route("PUT", "/portal/api/keys/<key_id>/addresses", AD, "/portal/api/keys/{key}/addresses", {}, other="key"),
     # ---------------------------------------------------------------- the organisation's settings
     Route("GET", "/portal/api/organisation", AD, "/portal/api/organisation?id={tenant}", other="tenant",
           expect="ignored", server="reach"),
     Route("PUT", "/portal/api/exports/limits", AD, "/portal/api/exports/limits", {}),
     Route("PUT", "/portal/api/resolution/strict", AD, "/portal/api/resolution/strict", {}),
+    Route("PUT", "/portal/api/second-factor/required", AD, "/portal/api/second-factor/required", {}),
+    Route("PUT", "/portal/api/safety/checks", AD, "/portal/api/safety/checks", {}),
+    Route("PUT", "/portal/api/approval/required", AD, "/portal/api/approval/required", {}),
+    Route("PUT", "/portal/api/reason/required", AD, "/portal/api/reason/required", {}),
+    Route("PUT", "/portal/api/signature/required", AD, "/portal/api/signature/required", {}),
+    Route("GET", "/portal/api/approvals", ED, "/portal/api/approvals"),
+    Route("POST", "/portal/api/approvals/<pending_id>/approve", ED, "/portal/api/approvals/{pending}/approve",
+          other="pending"),
+    Route("POST", "/portal/api/approvals/<pending_id>/reject", ED, "/portal/api/approvals/{pending}/reject",
+          {"reason": "matrix"}, other="pending"),
+    Route("DELETE", "/portal/api/approvals/<pending_id>", ED, "/portal/api/approvals/{pending}", other="pending"),
     Route("PUT", "/portal/api/targets/hosts", AD, "/portal/api/targets/hosts", {}),
+    Route("PUT", "/portal/api/targets/required", SV, "/portal/api/targets/required", {}),
     Route("GET", "/portal/api/alerts", AD, "/portal/api/alerts?tenant={tenant}", other="tenant", expect="ignored",
           server="reach"),
     Route("GET", "/portal/api/domains", AD, "/portal/api/domains"),
@@ -474,6 +507,8 @@ ROUTES = [
           "/portal/api/v1/records/01/{gtin}", other=REC),
     Route("GET", "/portal/api/v1/labels/<key>/<path:value>", ("key", "labels:read"),
           "/portal/api/v1/labels/01/{gtin}", other=REC),
+    Route("GET", "/portal/api/v1/pending/<pending_id>", ("key", "records:read"), "/portal/api/v1/pending/{pending}",
+          other="pending"),
     Route("GET", "/portal/api/v1/stats", ("key", "stats:read"), "/portal/api/v1/stats"),
 ]
 GATE_CODES = {"auth.required", "password.mustChange", "access.role", "access.serverAdmin", "api.keyMissing",
@@ -532,7 +567,8 @@ def neutral(actor: Actor) -> dict:
     value = NEW[actor.home or "operator"]
     return {"gtin": value, "sheet": sheet_of(value), "user": "nobody-here", "key": "k-000000000000",
             "domain": "none.example", "prefix": "7790000", "scope": "t-000000000000", "tenant": "t-000000000000",
-            "token": "0" * 32, "itoken": "0" * 32, "ref": "0" * 16, "receipt": "operator/audit:1:" + "0" * 64}
+            "token": "0" * 32, "itoken": "0" * 32, "ref": "0" * 16, "receipt": "operator/audit:1:" + "0" * 64,
+            "pending": "0" * 24}
 
 
 OTHER_RECORDS = {   # the records another scope holds, as seen from each home (and each limited actor)
@@ -550,7 +586,7 @@ def other_targets(actor: Actor, route: Route) -> list[dict]:
     objects = {"user": {"user": "beta-reader"}, "key": {"key": B_KEY_ID}, "domain": {"domain": B_DOMAIN},
                "brand": {"prefix": B_PREFIX}, "sso": {"scope": B_ID}, "job": {"token": B_JOB},
                "import": {"itoken": B_IMPORT}, "session": {"ref": B_SESSION}, "tenant": {"tenant": B_ID},
-               "receipt": {"receipt": B_RECEIPT}}
+               "receipt": {"receipt": B_RECEIPT}, "pending": {"pending": B_PENDING}}
     return [{**base, **objects[route.other]}]
 
 

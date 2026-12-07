@@ -153,6 +153,62 @@
    "test": [
     "Mensaje de prueba del portal de gestión de enlaces",
     "Hola:\n\nEste es un mensaje de prueba enviado el {when} (UTC) para comprobar la configuración de correo electrónico del portal. Si puede leerlo, el servidor de envío aceptó el mensaje y lo entregó."
+   ],
+   "second-factor-on": [
+    "Se ha activado la verificación en dos pasos",
+    "Hola:\n\nSe ha activado la verificación en dos pasos para el usuario {user} en el portal de gestión de enlaces el {when} (UTC). A partir de ahora, iniciar sesión con la contraseña también pide un código de la aplicación de autenticación. Se han cerrado todas las demás sesiones abiertas de la cuenta.\n\nSi ha sido usted, guarde los códigos de recuperación en un lugar seguro. Si no, cambie su contraseña de inmediato y avise a su administrador."
+   ],
+   "second-factor-off": [
+    "Se ha desactivado la verificación en dos pasos",
+    "Hola:\n\nSe ha desactivado la verificación en dos pasos para el usuario {user} en el portal de gestión de enlaces el {when} (UTC), por {by}. Iniciar sesión con la contraseña ya no pide un código; si su cuenta la exige, el portal le pedirá que la configure de nuevo en el próximo inicio de sesión. Cuando lo hace un administrador, se cierran todas las sesiones de la cuenta abiertas antes.\n\nSi no lo esperaba, cambie su contraseña de inmediato y avise a su administrador."
+   ],
+   "recovery-code-used": [
+    "Se ha usado un código de recuperación para iniciar sesión",
+    "Hola:\n\nEl usuario {user} inició sesión en el portal de gestión de enlaces el {when} (UTC) con un código de recuperación en lugar de un código de la aplicación de autenticación. Cada código de recuperación funciona una sola vez; quedan {left}.\n\nSi ha perdido el teléfono, vuelva a configurar la verificación en dos pasos en Opciones. Si no ha sido usted, cambie su contraseña de inmediato y avise a su administrador."
+   ],
+   "safety-link-changed": [
+    "Se ha cambiado un enlace crítico: {record}",
+    "Hola:\n\nEl {at} (UTC), {by} guardó el registro {record} en el portal de gestión de enlaces y cambió sus enlaces críticos (estado de retirada, información de seguridad, prospecto, ficha técnica o instrucciones de uso):\n\n{changes}\n\n+ añadido, − eliminado, ~ cambiado (antes → después). Si el cambio no era esperado, abra el registro en el portal y compruébelo; su historial guarda todas las versiones.\n\nRecibe este mensaje como administrador; puede desactivar las alertas en Opciones → Correo electrónico."
+   ],
+   "safety-links-imported": [
+    "Una importación cambió enlaces críticos de {count} registros",
+    "Hola:\n\nUna importación de {by}, terminada el {at} (UTC), cambió los enlaces críticos de {count} registros en el portal de gestión de enlaces:\n\n{changes}\n\n+ añadido, − eliminado, ~ cambiado (antes → después). Si estos cambios no eran esperados, compruebe los registros en el portal; su historial guarda todas las versiones.\n\nRecibe este mensaje como administrador; puede desactivar las alertas en Opciones → Correo electrónico."
+   ],
+   "alert-safety-links": [
+    "Alerta: {count} enlaces críticos no responden",
+    "Hola:\n\nLas comprobaciones programadas del portal de gestión de enlaces encontraron {count} direcciones de enlaces críticos (estado de retirada, información de seguridad, prospecto, ficha técnica o instrucciones de uso) que fallaron dos veces seguidas, la primera desde {since}:\n\n{links}\n\nUn paciente que escanee estos códigos puede no llegar a la información. Compruebe los sitios o corrija los registros en el portal. Recibirá un mensaje cuando todas las direcciones vuelvan a responder.\n\nRecibe este mensaje como administrador; puede desactivar las alertas en Opciones → Correo electrónico."
+   ],
+   "alert-safety-links-ok": [
+    "Resuelto: todos los enlaces críticos vuelven a responder",
+    "Hola:\n\nLas comprobaciones programadas del portal de gestión de enlaces encontraron que todas las direcciones de los enlaces críticos vuelven a responder. La alerta duraba desde {since}.\n\nRecibe este mensaje como administrador; puede desactivar las alertas en Opciones → Correo electrónico."
+   ],
+   "alert-recall-walkup": [
+    "Alerta: {count} solicitudes del estado de retirada respondidas por un registro menos específico",
+    "Hola:\n\nEn las últimas 24 horas, {count} solicitudes del estado de retirada (gs1:recallStatus) de códigos de su organización fueron respondidas por un registro menos específico que el solicitado; por ejemplo, un lote sin registro propio respondido por el enlace de retirada del producto. Quien escaneó estos códigos puede haber recibido el estado de retirada de otro lote. La alerta empezó el {since}:\n\n{codes}\n\nEntre paréntesis, cuántas solicitudes; tras la flecha, el registro que respondió (* un número de serie, que el registro de accesos no guarda). Si uno de estos lotes está retirado, guarde un registro para él con su propio enlace de estado de retirada; si no, compruebe que el enlace del producto vale para todos los lotes. El modo estricto, en la pestaña Resolución de la página de la organización, responde a estas solicitudes con 404 en lugar de con otro registro. Recibirá un recordatorio cada día mientras haya solicitudes así, y un mensaje cuando pase un día sin ninguna.\n\nRecibe este mensaje como administrador; puede desactivar las alertas en Opciones → Correo electrónico."
+   ],
+   "alert-recall-walkup-ok": [
+    "Resuelto: ninguna solicitud del estado de retirada respondida por un registro menos específico",
+    "Hola:\n\nLa comprobación diaria del portal de gestión de enlaces no encontró, en las últimas 24 horas, solicitudes del estado de retirada de códigos de su organización respondidas por un registro menos específico. La alerta duraba desde {since}.\n\nRecibe este mensaje como administrador; puede desactivar las alertas en Opciones → Correo electrónico."
+   ],
+   "approval-requested": [
+    "Un cambio de enlaces críticos espera su aprobación: {record}",
+    "Hola:\n\n{by} cambió los enlaces críticos (estado de retirada, información de seguridad, prospecto, ficha técnica o instrucciones de uso) del registro {record} en el portal de gestión de enlaces. Su organización exige la aprobación de una segunda persona antes de que un cambio así surta efecto:\n\n{changes}\n\n+ añadido, − eliminado, ~ cambiado (antes → después). Nada cambia para quien escanea el código hasta que otro editor o administrador lo apruebe. Apruébelo o recházelo en la pantalla Aprobaciones; caduca el {expires}:\n\n{link}\n\nRecibe este mensaje como editor o administrador que puede aprobarlo."
+   ],
+   "approval-approved": [
+    "Se ha aprobado su cambio: {record}",
+    "Hola:\n\nEl cambio de los enlaces críticos del registro {record} que envió el {created} (UTC) fue aprobado por {by} el {at} (UTC) y ya surte efecto:\n\n{changes}\n\n+ añadido, − eliminado, ~ cambiado (antes → después)."
+   ],
+   "approval-rejected": [
+    "Se ha rechazado su cambio: {record}",
+    "Hola:\n\nEl cambio de los enlaces críticos del registro {record} que envió el {created} (UTC) fue rechazado por {by} el {at} (UTC). No ha cambiado nada en el registro.\n\n{changes}\n\nMotivo: {reason}\n\n+ añadido, − eliminado, ~ cambiado (antes → después). Hable con {by} si lo necesita y envíe el cambio de nuevo si aún hace falta."
+   ],
+   "approval-expired": [
+    "Su cambio ha caducado sin aprobación: {record}",
+    "Hola:\n\nEl cambio de los enlaces críticos del registro {record} que envió el {created} (UTC) no se aprobó en 7 días y caducó el {at} (UTC). No ha cambiado nada en el registro.\n\n{changes}\n\n+ añadido, − eliminado, ~ cambiado (antes → después). Envíe el cambio de nuevo si aún hace falta y pida a otro editor o administrador que lo apruebe."
+   ],
+   "approval-conflict": [
+    "No se ha podido aprobar su cambio: {record}",
+    "Hola:\n\nEl cambio de los enlaces críticos del registro {record} que envió el {created} (UTC) no se pudo guardar cuando {by} lo aprobó el {at} (UTC): el registro había cambiado desde que usted lo abrió. El cambio se ha descartado y no ha cambiado nada en el registro.\n\n{changes}\n\n+ añadido, − eliminado, ~ cambiado (antes → después). Vuelva a abrir el registro en el portal y envíe el cambio otra vez si aún hace falta."
    ]
   }
  },
@@ -310,6 +366,62 @@
    "test": [
     "Message de test du portail de gestion des liens",
     "Bonjour,\n\nCeci est un message de test envoyé le {when} (UTC) pour vérifier les paramètres e-mail du portail. Si vous pouvez le lire, le relais a accepté et distribué le message."
+   ],
+   "second-factor-on": [
+    "La validation en deux étapes a été activée",
+    "Bonjour,\n\nLa validation en deux étapes a été activée pour l'utilisateur {user} dans le portail de gestion des liens le {when} (UTC). Désormais, la connexion par mot de passe demande aussi un code de l'application d'authentification. Toutes les autres sessions ouvertes du compte ont été fermées.\n\nSi c'était vous, conservez les codes de récupération en lieu sûr. Sinon, changez votre mot de passe immédiatement et prévenez votre administrateur."
+   ],
+   "second-factor-off": [
+    "La validation en deux étapes a été désactivée",
+    "Bonjour,\n\nLa validation en deux étapes a été désactivée pour l'utilisateur {user} dans le portail de gestion des liens le {when} (UTC), par {by}. La connexion par mot de passe ne demande plus de code ; si votre compte l'exige, le portail vous demandera de la configurer à nouveau à votre prochaine connexion. Lorsqu'un administrateur la désactive, toutes les sessions du compte ouvertes auparavant sont fermées.\n\nSi vous ne vous y attendiez pas, changez votre mot de passe immédiatement et prévenez votre administrateur."
+   ],
+   "recovery-code-used": [
+    "Un code de récupération a servi à se connecter",
+    "Bonjour,\n\nL'utilisateur {user} s'est connecté au portail de gestion des liens le {when} (UTC) avec un code de récupération au lieu d'un code de l'application d'authentification. Chaque code de récupération ne sert qu'une fois ; il en reste {left}.\n\nSi vous avez perdu votre téléphone, configurez à nouveau la validation en deux étapes dans Options. Si ce n'était pas vous, changez votre mot de passe immédiatement et prévenez votre administrateur."
+   ],
+   "safety-link-changed": [
+    "Un lien critique a été modifié : {record}",
+    "Bonjour,\n\nLe {at} (UTC), {by} a enregistré la fiche {record} dans le portail de gestion des liens en modifiant ses liens critiques (statut de rappel, informations de sécurité, notice patient, résumé des caractéristiques du produit ou mode d'emploi) :\n\n{changes}\n\n+ ajouté, − supprimé, ~ modifié (avant → après). Si la modification n'était pas attendue, ouvrez la fiche dans le portail et vérifiez-la ; son historique garde toutes les versions.\n\nVous recevez ce message en tant qu'administrateur ; vous pouvez désactiver les alertes dans Options → E-mail."
+   ],
+   "safety-links-imported": [
+    "Une importation a modifié les liens critiques de {count} fiches",
+    "Bonjour,\n\nUne importation de {by}, terminée le {at} (UTC), a modifié les liens critiques de {count} fiches dans le portail de gestion des liens :\n\n{changes}\n\n+ ajouté, − supprimé, ~ modifié (avant → après). Si ces modifications n'étaient pas attendues, vérifiez les fiches dans le portail ; leur historique garde toutes les versions.\n\nVous recevez ce message en tant qu'administrateur ; vous pouvez désactiver les alertes dans Options → E-mail."
+   ],
+   "alert-safety-links": [
+    "Alerte : {count} liens critiques ne répondent pas",
+    "Bonjour,\n\nLes vérifications planifiées du portail de gestion des liens ont trouvé {count} adresses de liens critiques (statut de rappel, informations de sécurité, notice patient, résumé des caractéristiques du produit ou mode d'emploi) en échec deux fois de suite, la première depuis le {since} :\n\n{links}\n\nUn patient qui scanne ces codes peut ne pas accéder à l'information. Vérifiez les sites ou corrigez les fiches dans le portail. Vous recevrez un message quand toutes les adresses répondront à nouveau.\n\nVous recevez ce message en tant qu'administrateur ; vous pouvez désactiver les alertes dans Options → E-mail."
+   ],
+   "alert-safety-links-ok": [
+    "Résolu : tous les liens critiques répondent à nouveau",
+    "Bonjour,\n\nLes vérifications planifiées du portail de gestion des liens ont trouvé toutes les adresses des liens critiques de nouveau en état de répondre. L'alerte durait depuis le {since}.\n\nVous recevez ce message en tant qu'administrateur ; vous pouvez désactiver les alertes dans Options → E-mail."
+   ],
+   "alert-recall-walkup": [
+    "Alerte : {count} demandes du statut de rappel servies par une fiche moins précise",
+    "Bonjour,\n\nAu cours des dernières 24 heures, {count} demandes du statut de rappel (gs1:recallStatus) de codes de votre organisation ont été servies par une fiche moins précise que celle demandée — par exemple, un lot sans fiche propre servi par le lien de rappel du produit. Les personnes qui ont scanné ces codes ont peut-être reçu le statut de rappel d'un autre lot. L'alerte a commencé le {since} :\n\n{codes}\n\nEntre parenthèses, le nombre de demandes ; après la flèche, la fiche qui a répondu (* un numéro de série, que le journal des accès ne conserve pas). Si l'un de ces lots fait l'objet d'un rappel, enregistrez une fiche pour lui avec son propre lien de statut de rappel ; sinon, vérifiez que le lien du produit vaut pour tous les lots. Le mode strict, dans l'onglet Résolution de la page de l'organisation, répond à ces demandes par 404 au lieu d'une autre fiche. Vous recevrez un rappel chaque jour tant qu'il y aura de telles demandes, et un message quand une journée passera sans aucune.\n\nVous recevez ce message en tant qu'administrateur ; vous pouvez désactiver les alertes dans Options → E-mail."
+   ],
+   "alert-recall-walkup-ok": [
+    "Résolu : aucune demande du statut de rappel servie par une fiche moins précise",
+    "Bonjour,\n\nLa vérification quotidienne du portail de gestion des liens n'a trouvé, au cours des dernières 24 heures, aucune demande du statut de rappel de codes de votre organisation servie par une fiche moins précise. L'alerte durait depuis le {since}.\n\nVous recevez ce message en tant qu'administrateur ; vous pouvez désactiver les alertes dans Options → E-mail."
+   ],
+   "approval-requested": [
+    "Une modification de liens critiques attend votre approbation : {record}",
+    "Bonjour,\n\n{by} a modifié les liens critiques (statut de rappel, informations de sécurité, notice patient, résumé des caractéristiques du produit ou mode d'emploi) de la fiche {record} dans le portail de gestion des liens. Votre organisation exige l'approbation d'une deuxième personne avant qu'une telle modification ne prenne effet :\n\n{changes}\n\n+ ajouté, − supprimé, ~ modifié (avant → après). Rien ne change pour qui scanne le code tant qu'un autre éditeur ou administrateur ne l'a pas approuvée. Approuvez-la ou rejetez-la dans l'écran Approbations ; elle expire le {expires} :\n\n{link}\n\nVous recevez ce message en tant qu'éditeur ou administrateur pouvant l'approuver."
+   ],
+   "approval-approved": [
+    "Votre modification a été approuvée : {record}",
+    "Bonjour,\n\nLa modification des liens critiques de la fiche {record} que vous avez envoyée le {created} (UTC) a été approuvée par {by} le {at} (UTC) et prend effet maintenant :\n\n{changes}\n\n+ ajouté, − supprimé, ~ modifié (avant → après)."
+   ],
+   "approval-rejected": [
+    "Votre modification a été rejetée : {record}",
+    "Bonjour,\n\nLa modification des liens critiques de la fiche {record} que vous avez envoyée le {created} (UTC) a été rejetée par {by} le {at} (UTC). Rien n'a changé dans la fiche.\n\n{changes}\n\nMotif : {reason}\n\n+ ajouté, − supprimé, ~ modifié (avant → après). Parlez-en avec {by} si nécessaire et envoyez de nouveau la modification si elle est toujours utile."
+   ],
+   "approval-expired": [
+    "Votre modification a expiré sans approbation : {record}",
+    "Bonjour,\n\nLa modification des liens critiques de la fiche {record} que vous avez envoyée le {created} (UTC) n'a pas été approuvée en 7 jours et a expiré le {at} (UTC). Rien n'a changé dans la fiche.\n\n{changes}\n\n+ ajouté, − supprimé, ~ modifié (avant → après). Envoyez de nouveau la modification si elle est toujours utile et demandez à un autre éditeur ou administrateur de l'approuver."
+   ],
+   "approval-conflict": [
+    "Votre modification n'a pas pu être approuvée : {record}",
+    "Bonjour,\n\nLa modification des liens critiques de la fiche {record} que vous avez envoyée le {created} (UTC) n'a pas pu être enregistrée lorsque {by} l'a approuvée le {at} (UTC) : la fiche avait changé depuis que vous l'aviez ouverte. La modification a été abandonnée et rien n'a changé dans la fiche.\n\n{changes}\n\n+ ajouté, − supprimé, ~ modifié (avant → après). Rouvrez la fiche dans le portail et envoyez de nouveau la modification si elle est toujours utile."
    ]
   }
  },
@@ -467,6 +579,62 @@
    "test": [
     "Testnachricht des Linkverwaltungsportals",
     "Guten Tag,\n\ndies ist eine Testnachricht, die am {when} (UTC) gesendet wurde, um die E-Mail-Einstellungen des Portals zu prüfen. Wenn Sie sie lesen können, hat der Mailserver die Nachricht angenommen und zugestellt."
+   ],
+   "second-factor-on": [
+    "Die Bestätigung in zwei Schritten wurde aktiviert",
+    "Guten Tag,\n\nfür den Benutzer {user} im Portal zur Linkverwaltung wurde am {when} (UTC) die Bestätigung in zwei Schritten aktiviert. Ab jetzt verlangt die Anmeldung mit Passwort zusätzlich einen Code aus der Authenticator-App. Alle anderen offenen Sitzungen des Kontos wurden beendet.\n\nWenn Sie das waren, bewahren Sie die Wiederherstellungscodes sicher auf. Wenn nicht, ändern Sie sofort Ihr Passwort und informieren Sie Ihren Administrator."
+   ],
+   "second-factor-off": [
+    "Die Bestätigung in zwei Schritten wurde deaktiviert",
+    "Guten Tag,\n\nfür den Benutzer {user} im Portal zur Linkverwaltung wurde die Bestätigung in zwei Schritten am {when} (UTC) von {by} deaktiviert. Die Anmeldung mit Passwort verlangt keinen Code mehr; ist sie für Ihr Konto vorgeschrieben, fordert das Portal Sie bei der nächsten Anmeldung auf, sie wieder einzurichten. Wenn ein Administrator sie deaktiviert, werden alle vorher geöffneten Sitzungen des Kontos beendet.\n\nWenn Sie das nicht erwartet haben, ändern Sie sofort Ihr Passwort und informieren Sie Ihren Administrator."
+   ],
+   "recovery-code-used": [
+    "Für eine Anmeldung wurde ein Wiederherstellungscode verwendet",
+    "Guten Tag,\n\nder Benutzer {user} hat sich am {when} (UTC) mit einem Wiederherstellungscode statt mit einem Code aus der Authenticator-App im Portal zur Linkverwaltung angemeldet. Jeder Wiederherstellungscode funktioniert nur einmal; es bleiben {left}.\n\nWenn Sie Ihr Telefon verloren haben, richten Sie die Bestätigung in zwei Schritten unter Optionen neu ein. Wenn Sie das nicht waren, ändern Sie sofort Ihr Passwort und informieren Sie Ihren Administrator."
+   ],
+   "safety-link-changed": [
+    "Ein sicherheitskritischer Link wurde geändert: {record}",
+    "Guten Tag,\n\nam {at} (UTC) hat {by} den Datensatz {record} im Portal zur Linkverwaltung gespeichert und dabei seine sicherheitskritischen Links geändert (Rückrufstatus, Sicherheitsinformationen, Packungsbeilage, Fachinformation oder Gebrauchsanweisung):\n\n{changes}\n\n+ hinzugefügt, − entfernt, ~ geändert (vorher → nachher). Wenn die Änderung nicht erwartet war, öffnen Sie den Datensatz im Portal und prüfen Sie ihn; sein Verlauf bewahrt jede Version.\n\nSie erhalten diese Nachricht als Administrator; Warnungen können Sie unter Optionen → E-Mail ausschalten."
+   ],
+   "safety-links-imported": [
+    "Ein Import hat sicherheitskritische Links von {count} Datensätzen geändert",
+    "Guten Tag,\n\nein Import von {by}, abgeschlossen am {at} (UTC), hat die sicherheitskritischen Links von {count} Datensätzen im Portal zur Linkverwaltung geändert:\n\n{changes}\n\n+ hinzugefügt, − entfernt, ~ geändert (vorher → nachher). Wenn diese Änderungen nicht erwartet waren, prüfen Sie die Datensätze im Portal; ihr Verlauf bewahrt jede Version.\n\nSie erhalten diese Nachricht als Administrator; Warnungen können Sie unter Optionen → E-Mail ausschalten."
+   ],
+   "alert-safety-links": [
+    "Warnung: {count} sicherheitskritische Links antworten nicht",
+    "Guten Tag,\n\ndie geplanten Prüfungen des Portals zur Linkverwaltung haben {count} Adressen sicherheitskritischer Links (Rückrufstatus, Sicherheitsinformationen, Packungsbeilage, Fachinformation oder Gebrauchsanweisung) gefunden, die zweimal hintereinander fehlschlugen, zum ersten Mal seit {since}:\n\n{links}\n\nEin Patient, der diese Codes scannt, erreicht die Information möglicherweise nicht. Prüfen Sie die Websites oder korrigieren Sie die Datensätze im Portal. Sie erhalten eine Nachricht, sobald alle Adressen wieder antworten.\n\nSie erhalten diese Nachricht als Administrator; Warnungen können Sie unter Optionen → E-Mail ausschalten."
+   ],
+   "alert-safety-links-ok": [
+    "Behoben: alle sicherheitskritischen Links antworten wieder",
+    "Guten Tag,\n\ndie geplanten Prüfungen des Portals zur Linkverwaltung haben festgestellt, dass alle Adressen der sicherheitskritischen Links wieder antworten. Die Warnung bestand seit {since}.\n\nSie erhalten diese Nachricht als Administrator; Warnungen können Sie unter Optionen → E-Mail ausschalten."
+   ],
+   "alert-recall-walkup": [
+    "Warnung: {count} Anfragen nach dem Rückrufstatus von einem weniger genauen Datensatz beantwortet",
+    "Guten Tag,\n\nin den letzten 24 Stunden wurden {count} Anfragen nach dem Rückrufstatus (gs1:recallStatus) von Codes Ihrer Organisation von einem weniger genauen Datensatz beantwortet als dem angefragten — zum Beispiel eine Charge ohne eigenen Datensatz, beantwortet vom Rückruf-Link des Produkts. Wer diese Codes gescannt hat, hat möglicherweise den Rückrufstatus einer anderen Charge erhalten. Die Warnung begann am {since}:\n\n{codes}\n\nIn Klammern die Zahl der Anfragen; nach dem Pfeil der Datensatz, der geantwortet hat (* eine Seriennummer, die das Zugriffsprotokoll nicht speichert). Wird eine dieser Chargen zurückgerufen, legen Sie für sie einen Datensatz mit eigenem Link zum Rückrufstatus an; sonst prüfen Sie, ob der Link des Produkts für alle Chargen gilt. Der strenge Modus auf der Registerkarte Auflösung der Organisationsseite beantwortet solche Anfragen mit 404 statt mit einem anderen Datensatz. Sie erhalten jeden Tag eine Erinnerung, solange es solche Anfragen gibt, und eine Nachricht, wenn ein Tag ohne sie vergeht.\n\nSie erhalten diese Nachricht als Administrator; Warnungen können Sie unter Optionen → E-Mail ausschalten."
+   ],
+   "alert-recall-walkup-ok": [
+    "Behoben: keine Anfrage nach dem Rückrufstatus von einem weniger genauen Datensatz beantwortet",
+    "Guten Tag,\n\ndie tägliche Prüfung des Portals zur Linkverwaltung hat in den letzten 24 Stunden keine Anfrage nach dem Rückrufstatus von Codes Ihrer Organisation gefunden, die von einem weniger genauen Datensatz beantwortet wurde. Die Warnung bestand seit {since}.\n\nSie erhalten diese Nachricht als Administrator; Warnungen können Sie unter Optionen → E-Mail ausschalten."
+   ],
+   "approval-requested": [
+    "Eine Änderung sicherheitskritischer Links wartet auf Ihre Freigabe: {record}",
+    "Guten Tag,\n\n{by} hat die sicherheitskritischen Links (Rückrufstatus, Sicherheitsinformationen, Packungsbeilage, Fachinformation oder Gebrauchsanweisung) des Datensatzes {record} im Portal zur Linkverwaltung geändert. Ihre Organisation verlangt die Freigabe durch eine zweite Person, bevor eine solche Änderung wirksam wird:\n\n{changes}\n\n+ hinzugefügt, − entfernt, ~ geändert (vorher → nachher). Für alle, die den Code scannen, ändert sich nichts, bis ein anderer Bearbeiter oder Administrator sie freigibt. Geben Sie sie im Bildschirm Freigaben frei oder lehnen Sie sie ab; sie verfällt am {expires}:\n\n{link}\n\nSie erhalten diese Nachricht als Bearbeiter oder Administrator, der sie freigeben kann."
+   ],
+   "approval-approved": [
+    "Ihre Änderung wurde freigegeben: {record}",
+    "Guten Tag,\n\ndie Änderung der sicherheitskritischen Links des Datensatzes {record}, die Sie am {created} (UTC) gesendet haben, wurde am {at} (UTC) von {by} freigegeben und ist jetzt wirksam:\n\n{changes}\n\n+ hinzugefügt, − entfernt, ~ geändert (vorher → nachher)."
+   ],
+   "approval-rejected": [
+    "Ihre Änderung wurde abgelehnt: {record}",
+    "Guten Tag,\n\ndie Änderung der sicherheitskritischen Links des Datensatzes {record}, die Sie am {created} (UTC) gesendet haben, wurde am {at} (UTC) von {by} abgelehnt. Am Datensatz hat sich nichts geändert.\n\n{changes}\n\nGrund: {reason}\n\n+ hinzugefügt, − entfernt, ~ geändert (vorher → nachher). Sprechen Sie bei Bedarf mit {by} und senden Sie die Änderung erneut, wenn sie noch nötig ist."
+   ],
+   "approval-expired": [
+    "Ihre Änderung ist ohne Freigabe verfallen: {record}",
+    "Guten Tag,\n\ndie Änderung der sicherheitskritischen Links des Datensatzes {record}, die Sie am {created} (UTC) gesendet haben, wurde nicht innerhalb von 7 Tagen freigegeben und ist am {at} (UTC) verfallen. Am Datensatz hat sich nichts geändert.\n\n{changes}\n\n+ hinzugefügt, − entfernt, ~ geändert (vorher → nachher). Senden Sie die Änderung erneut, wenn sie noch nötig ist, und bitten Sie einen anderen Bearbeiter oder Administrator, sie freizugeben."
+   ],
+   "approval-conflict": [
+    "Ihre Änderung konnte nicht freigegeben werden: {record}",
+    "Guten Tag,\n\ndie Änderung der sicherheitskritischen Links des Datensatzes {record}, die Sie am {created} (UTC) gesendet haben, konnte nicht gespeichert werden, als {by} sie am {at} (UTC) freigab: Der Datensatz hatte sich geändert, seit Sie ihn geöffnet hatten. Die Änderung wurde verworfen, und am Datensatz hat sich nichts geändert.\n\n{changes}\n\n+ hinzugefügt, − entfernt, ~ geändert (vorher → nachher). Öffnen Sie den Datensatz im Portal erneut und senden Sie die Änderung noch einmal, wenn sie noch nötig ist."
    ]
   }
  },
@@ -624,6 +792,62 @@
    "test": [
     "Messaggio di prova dal portale di gestione dei link",
     "Buongiorno,\n\nquesto è un messaggio di prova inviato il {when} (UTC) per verificare le impostazioni e-mail del portale. Se riesce a leggerlo, il server di inoltro ha accettato il messaggio e lo ha consegnato."
+   ],
+   "second-factor-on": [
+    "La verifica in due passaggi è stata attivata",
+    "Gentile utente,\n\nla verifica in due passaggi è stata attivata per l'utente {user} nel portale di gestione dei link il {when} (UTC). D'ora in poi l'accesso con la password chiede anche un codice dell'app di autenticazione. Tutte le altre sessioni aperte dell'account sono state chiuse.\n\nSe è stato Lei, conservi i codici di recupero in un luogo sicuro. Se non è stato Lei, cambi subito la password e avvisi il Suo amministratore."
+   ],
+   "second-factor-off": [
+    "La verifica in due passaggi è stata disattivata",
+    "Gentile utente,\n\nla verifica in due passaggi è stata disattivata per l'utente {user} nel portale di gestione dei link il {when} (UTC), da {by}. L'accesso con la password non chiede più un codice; se il Suo account la richiede, il portale Le chiederà di configurarla di nuovo al prossimo accesso. Quando la disattiva un amministratore, tutte le sessioni dell'account aperte prima vengono chiuse.\n\nSe non se lo aspettava, cambi subito la password e avvisi il Suo amministratore."
+   ],
+   "recovery-code-used": [
+    "È stato usato un codice di recupero per accedere",
+    "Gentile utente,\n\nl'utente {user} ha effettuato l'accesso al portale di gestione dei link il {when} (UTC) con un codice di recupero invece di un codice dell'app di autenticazione. Ogni codice di recupero funziona una sola volta; ne restano {left}.\n\nSe ha perso il telefono, configuri di nuovo la verifica in due passaggi in Opzioni. Se non è stato Lei, cambi subito la password e avvisi il Suo amministratore."
+   ],
+   "safety-link-changed": [
+    "È stato modificato un link critico: {record}",
+    "Gentile utente,\n\nil {at} (UTC) {by} ha salvato il record {record} nel portale di gestione dei link modificandone i link critici (stato di richiamo, informazioni di sicurezza, foglietto illustrativo, riassunto delle caratteristiche del prodotto o istruzioni per l'uso):\n\n{changes}\n\n+ aggiunto, − rimosso, ~ modificato (prima → dopo). Se la modifica non era attesa, apra il record nel portale e lo verifichi; la sua cronologia conserva ogni versione.\n\nRiceve questo messaggio come amministratore; può disattivare gli avvisi in Opzioni → E-mail."
+   ],
+   "safety-links-imported": [
+    "Un'importazione ha modificato i link critici di {count} record",
+    "Gentile utente,\n\nun'importazione di {by}, terminata il {at} (UTC), ha modificato i link critici di {count} record nel portale di gestione dei link:\n\n{changes}\n\n+ aggiunto, − rimosso, ~ modificato (prima → dopo). Se queste modifiche non erano attese, verifichi i record nel portale; la loro cronologia conserva ogni versione.\n\nRiceve questo messaggio come amministratore; può disattivare gli avvisi in Opzioni → E-mail."
+   ],
+   "alert-safety-links": [
+    "Avviso: {count} link critici non rispondono",
+    "Gentile utente,\n\nle verifiche programmate del portale di gestione dei link hanno trovato {count} indirizzi di link critici (stato di richiamo, informazioni di sicurezza, foglietto illustrativo, riassunto delle caratteristiche del prodotto o istruzioni per l'uso) che non hanno risposto due volte di seguito, la prima dal {since}:\n\n{links}\n\nUn paziente che scansiona questi codici potrebbe non raggiungere l'informazione. Verifichi i siti o corregga i record nel portale. Riceverà un messaggio quando tutti gli indirizzi risponderanno di nuovo.\n\nRiceve questo messaggio come amministratore; può disattivare gli avvisi in Opzioni → E-mail."
+   ],
+   "alert-safety-links-ok": [
+    "Risolto: tutti i link critici rispondono di nuovo",
+    "Gentile utente,\n\nle verifiche programmate del portale di gestione dei link hanno trovato che tutti gli indirizzi dei link critici rispondono di nuovo. L'avviso durava dal {since}.\n\nRiceve questo messaggio come amministratore; può disattivare gli avvisi in Opzioni → E-mail."
+   ],
+   "alert-recall-walkup": [
+    "Avviso: {count} richieste dello stato di richiamo servite da un record meno specifico",
+    "Gentile utente,\n\nnelle ultime 24 ore, {count} richieste dello stato di richiamo (gs1:recallStatus) di codici della sua organizzazione sono state servite da un record meno specifico di quello richiesto — per esempio, un lotto senza un record proprio servito dal link di richiamo del prodotto. Chi ha scansionato questi codici potrebbe aver ricevuto lo stato di richiamo di un altro lotto. L'avviso è iniziato il {since}:\n\n{codes}\n\nTra parentesi, quante richieste; dopo la freccia, il record che ha risposto (* un numero di serie, che il registro degli accessi non conserva). Se uno di questi lotti è richiamato, registri un record per esso con il suo link dello stato di richiamo; altrimenti, verifichi che il link del prodotto valga per tutti i lotti. La modalità rigorosa, nella scheda Risoluzione della pagina dell'organizzazione, risponde a queste richieste con 404 invece che con un altro record. Riceverà un promemoria ogni giorno finché ci saranno richieste di questo tipo, e un messaggio quando passerà un giorno senza alcuna.\n\nRiceve questo messaggio come amministratore; può disattivare gli avvisi in Opzioni → E-mail."
+   ],
+   "alert-recall-walkup-ok": [
+    "Risolto: nessuna richiesta dello stato di richiamo servita da un record meno specifico",
+    "Gentile utente,\n\nla verifica giornaliera del portale di gestione dei link non ha trovato, nelle ultime 24 ore, richieste dello stato di richiamo di codici della sua organizzazione servite da un record meno specifico. L'avviso durava dal {since}.\n\nRiceve questo messaggio come amministratore; può disattivare gli avvisi in Opzioni → E-mail."
+   ],
+   "approval-requested": [
+    "Una modifica di link critici attende la sua approvazione: {record}",
+    "Gentile utente,\n\n{by} ha modificato i link critici (stato di richiamo, informazioni di sicurezza, foglietto illustrativo, riassunto delle caratteristiche del prodotto o istruzioni per l'uso) del record {record} nel portale di gestione dei link. La sua organizzazione richiede l'approvazione di una seconda persona prima che una modifica simile abbia effetto:\n\n{changes}\n\n+ aggiunto, − rimosso, ~ modificato (prima → dopo). Per chi scansiona il codice non cambia nulla finché un altro editor o amministratore non la approva. La approvi o la rifiuti nella schermata Approvazioni; scade il {expires}:\n\n{link}\n\nRiceve questo messaggio come editor o amministratore che può approvarla."
+   ],
+   "approval-approved": [
+    "La sua modifica è stata approvata: {record}",
+    "Gentile utente,\n\nla modifica dei link critici del record {record} che ha inviato il {created} (UTC) è stata approvata da {by} il {at} (UTC) e ha effetto da ora:\n\n{changes}\n\n+ aggiunto, − rimosso, ~ modificato (prima → dopo)."
+   ],
+   "approval-rejected": [
+    "La sua modifica è stata rifiutata: {record}",
+    "Gentile utente,\n\nla modifica dei link critici del record {record} che ha inviato il {created} (UTC) è stata rifiutata da {by} il {at} (UTC). Nel record non è cambiato nulla.\n\n{changes}\n\nMotivo: {reason}\n\n+ aggiunto, − rimosso, ~ modificato (prima → dopo). Se necessario ne parli con {by} e invii di nuovo la modifica se serve ancora."
+   ],
+   "approval-expired": [
+    "La sua modifica è scaduta senza approvazione: {record}",
+    "Gentile utente,\n\nla modifica dei link critici del record {record} che ha inviato il {created} (UTC) non è stata approvata entro 7 giorni ed è scaduta il {at} (UTC). Nel record non è cambiato nulla.\n\n{changes}\n\n+ aggiunto, − rimosso, ~ modificato (prima → dopo). Invii di nuovo la modifica se serve ancora e chieda a un altro editor o amministratore di approvarla."
+   ],
+   "approval-conflict": [
+    "Non è stato possibile approvare la sua modifica: {record}",
+    "Gentile utente,\n\nla modifica dei link critici del record {record} che ha inviato il {created} (UTC) non è stata salvata quando {by} l'ha approvata il {at} (UTC): il record era cambiato da quando lei lo aveva aperto. La modifica è stata scartata e nel record non è cambiato nulla.\n\n{changes}\n\n+ aggiunto, − rimosso, ~ modificato (prima → dopo). Riapra il record nel portale e invii di nuovo la modifica se serve ancora."
    ]
   }
  },
@@ -781,6 +1005,62 @@
    "test": [
     "Bağlantı yönetim portalından deneme iletisi",
     "Merhaba,\n\nBu, portalın e-posta ayarlarını kontrol etmek için {when} (UTC) tarihinde gönderilmiş bir deneme iletisidir. Okuyabiliyorsanız aktarıcı iletiyi kabul etti ve teslim etti."
+   ],
+   "second-factor-on": [
+    "İki adımlı doğrulama açıldı",
+    "Merhaba,\n\nBağlantı yönetim portalındaki {user} kullanıcısı için iki adımlı doğrulama {when} (UTC) tarihinde açıldı. Bundan sonra parolayla girişte doğrulayıcı uygulamadan bir kod da istenecek. Hesabın diğer tüm açık oturumları kapatıldı.\n\nBunu siz yaptıysanız kurtarma kodlarını güvenli bir yerde saklayın. Siz yapmadıysanız parolanızı hemen değiştirin ve yöneticinize bildirin."
+   ],
+   "second-factor-off": [
+    "İki adımlı doğrulama kapatıldı",
+    "Merhaba,\n\nBağlantı yönetim portalındaki {user} kullanıcısı için iki adımlı doğrulama {when} (UTC) tarihinde {by} tarafından kapatıldı. Parolayla giriş artık kod istemiyor; hesabınız için zorunluysa portal bir sonraki girişinizde yeniden kurmanızı isteyecek. Bunu bir yönetici yaptığında hesabın önceden açılmış tüm oturumları kapatılır.\n\nBunu beklemiyorsanız parolanızı hemen değiştirin ve yöneticinize bildirin."
+   ],
+   "recovery-code-used": [
+    "Giriş için bir kurtarma kodu kullanıldı",
+    "Merhaba,\n\n{user} kullanıcısı {when} (UTC) tarihinde bağlantı yönetim portalına doğrulayıcı uygulamanın kodu yerine bir kurtarma koduyla giriş yaptı. Her kurtarma kodu bir kez çalışır; {left} kod kaldı.\n\nTelefonunuzu kaybettiyseniz iki adımlı doğrulamayı Seçenekler'den yeniden kurun. Siz değilseniz parolanızı hemen değiştirin ve yöneticinize bildirin."
+   ],
+   "safety-link-changed": [
+    "Güvenlik açısından kritik bir bağlantı değiştirildi: {record}",
+    "Merhaba,\n\n{at} (UTC) tarihinde {by}, bağlantı yönetim portalında {record} kaydını kaydederek kritik bağlantılarını değiştirdi (geri çağırma durumu, güvenlik bilgisi, hasta prospektüsü, ürün özellikleri özeti veya kullanım talimatı):\n\n{changes}\n\n+ eklendi, − kaldırıldı, ~ değiştirildi (önce → sonra). Değişiklik beklenmiyorsa kaydı portalda açıp kontrol edin; geçmişi her sürümü saklar.\n\nBu mesajı yönetici olarak alıyorsunuz; uyarıları Seçenekler → E-posta bölümünden kapatabilirsiniz."
+   ],
+   "safety-links-imported": [
+    "Bir içe aktarma {count} kaydın kritik bağlantılarını değiştirdi",
+    "Merhaba,\n\n{by} tarafından yapılan ve {at} (UTC) tarihinde biten bir içe aktarma, bağlantı yönetim portalında {count} kaydın kritik bağlantılarını değiştirdi:\n\n{changes}\n\n+ eklendi, − kaldırıldı, ~ değiştirildi (önce → sonra). Bu değişiklikler beklenmiyorsa kayıtları portalda kontrol edin; geçmişleri her sürümü saklar.\n\nBu mesajı yönetici olarak alıyorsunuz; uyarıları Seçenekler → E-posta bölümünden kapatabilirsiniz."
+   ],
+   "alert-safety-links": [
+    "Uyarı: {count} kritik bağlantı yanıt vermiyor",
+    "Merhaba,\n\nBağlantı yönetim portalının planlı denetimleri, kritik bağlantılara (geri çağırma durumu, güvenlik bilgisi, hasta prospektüsü, ürün özellikleri özeti veya kullanım talimatı) ait {count} adresin art arda iki kez başarısız olduğunu buldu; ilki {since} tarihinden beri:\n\n{links}\n\nBu kodları tarayan bir hasta bilgiye ulaşamayabilir. Siteleri kontrol edin veya kayıtları portalda düzeltin. Tüm adresler yeniden yanıt verdiğinde bir mesaj alacaksınız.\n\nBu mesajı yönetici olarak alıyorsunuz; uyarıları Seçenekler → E-posta bölümünden kapatabilirsiniz."
+   ],
+   "alert-safety-links-ok": [
+    "Çözüldü: tüm kritik bağlantılar yeniden yanıt veriyor",
+    "Merhaba,\n\nBağlantı yönetim portalının planlı denetimleri, kritik bağlantıların tüm adreslerinin yeniden yanıt verdiğini buldu. Uyarı {since} tarihinden beri sürüyordu.\n\nBu mesajı yönetici olarak alıyorsunuz; uyarıları Seçenekler → E-posta bölümünden kapatabilirsiniz."
+   ],
+   "alert-recall-walkup": [
+    "Uyarı: geri çağırma durumu için {count} istek daha az belirli bir kayıtla yanıtlandı",
+    "Merhaba,\n\nSon 24 saatte, kuruluşunuzun kodlarının geri çağırma durumu (gs1:recallStatus) için {count} istek, istenenden daha az belirli bir kayıtla yanıtlandı; örneğin kendi kaydı olmayan bir parti, ürünün geri çağırma bağlantısıyla yanıtlandı. Bu kodları tarayanlar başka bir partinin geri çağırma durumunu almış olabilir. Uyarı {since} tarihinde başladı:\n\n{codes}\n\nParantez içinde istek sayısı; oktan sonra yanıt veren kayıt (* seri numarası; erişim kaydı bunu saklamaz). Bu partilerden biri geri çağrıldıysa, onun için kendi geri çağırma durumu bağlantısını içeren bir kayıt oluşturun; çağrılmadıysa ürünün bağlantısının tüm partiler için geçerli olduğunu kontrol edin. Kuruluş sayfasının Çözümleme sekmesindeki katı mod, bu isteklere başka bir kayıt yerine 404 ile yanıt verir. Bu tür istekler sürdükçe her gün bir hatırlatma, hiç istek olmadan bir gün geçtiğinde de bir mesaj alacaksınız.\n\nBu mesajı yönetici olarak alıyorsunuz; uyarıları Seçenekler → E-posta bölümünden kapatabilirsiniz."
+   ],
+   "alert-recall-walkup-ok": [
+    "Çözüldü: geri çağırma durumu için daha az belirli bir kayıtla yanıtlanan istek yok",
+    "Merhaba,\n\nBağlantı yönetim portalının günlük denetimi, son 24 saatte kuruluşunuzun kodlarının geri çağırma durumu için daha az belirli bir kayıtla yanıtlanan bir istek bulmadı. Uyarı {since} tarihinden beri sürüyordu.\n\nBu mesajı yönetici olarak alıyorsunuz; uyarıları Seçenekler → E-posta bölümünden kapatabilirsiniz."
+   ],
+   "approval-requested": [
+    "Kritik bağlantılardaki bir değişiklik onayınızı bekliyor: {record}",
+    "Merhaba,\n\n{by}, bağlantı yönetim portalındaki {record} kaydının kritik bağlantılarını (geri çağırma durumu, güvenlik bilgisi, hasta prospektüsü, ürün özellikleri özeti veya kullanım talimatı) değiştirdi. Kuruluşunuz böyle bir değişikliğin geçerli olmasından önce ikinci bir kişinin onayını istiyor:\n\n{changes}\n\n+ eklendi, − kaldırıldı, ~ değiştirildi (önce → sonra). Başka bir düzenleyici veya yönetici onaylayana kadar kodu tarayanlar için hiçbir şey değişmez. Değişikliği Onaylar ekranında onaylayın veya reddedin; {expires} tarihinde süresi doluyor:\n\n{link}\n\nBu mesajı, onu onaylayabilecek bir düzenleyici veya yönetici olarak alıyorsunuz."
+   ],
+   "approval-approved": [
+    "Değişikliğiniz onaylandı: {record}",
+    "Merhaba,\n\n{created} (UTC) tarihinde gönderdiğiniz {record} kaydının kritik bağlantılarındaki değişiklik, {at} (UTC) tarihinde {by} tarafından onaylandı ve artık geçerli:\n\n{changes}\n\n+ eklendi, − kaldırıldı, ~ değiştirildi (önce → sonra)."
+   ],
+   "approval-rejected": [
+    "Değişikliğiniz reddedildi: {record}",
+    "Merhaba,\n\n{created} (UTC) tarihinde gönderdiğiniz {record} kaydının kritik bağlantılarındaki değişiklik, {at} (UTC) tarihinde {by} tarafından reddedildi. Kayıtta hiçbir şey değişmedi.\n\n{changes}\n\nGerekçe: {reason}\n\n+ eklendi, − kaldırıldı, ~ değiştirildi (önce → sonra). Gerekirse {by} ile konuşun ve hâlâ gerekliyse değişikliği yeniden gönderin."
+   ],
+   "approval-expired": [
+    "Değişikliğinizin süresi onaylanmadan doldu: {record}",
+    "Merhaba,\n\n{created} (UTC) tarihinde gönderdiğiniz {record} kaydının kritik bağlantılarındaki değişiklik 7 gün içinde onaylanmadı ve süresi {at} (UTC) tarihinde doldu. Kayıtta hiçbir şey değişmedi.\n\n{changes}\n\n+ eklendi, − kaldırıldı, ~ değiştirildi (önce → sonra). Hâlâ gerekliyse değişikliği yeniden gönderin ve başka bir düzenleyiciden veya yöneticiden onaylamasını isteyin."
+   ],
+   "approval-conflict": [
+    "Değişikliğiniz onaylanamadı: {record}",
+    "Merhaba,\n\n{created} (UTC) tarihinde gönderdiğiniz {record} kaydının kritik bağlantılarındaki değişiklik, {by} onu {at} (UTC) tarihinde onayladığında kaydedilemedi: kayıt, siz açtığınızdan beri değişmişti. Değişiklik atıldı ve kayıtta hiçbir şey değişmedi.\n\n{changes}\n\n+ eklendi, − kaldırıldı, ~ değiştirildi (önce → sonra). Hâlâ gerekliyse kaydı portalda yeniden açın ve değişikliği bir kez daha gönderin."
    ]
   }
  },
@@ -938,6 +1218,62 @@
    "test": [
     "来自链接管理门户的测试邮件",
     "您好：\n\n这是一封于{when}（UTC）发送的测试邮件，用于检查门户的电子邮件设置。如果您能阅读此邮件，说明邮件中继已接收并投递了该邮件。"
+   ],
+   "second-factor-on": [
+    "已开启两步验证",
+    "您好：\n\n链接管理门户中用户 {user} 的两步验证已于 {when}（UTC）开启。今后使用密码登录时，还需要输入身份验证器应用中的验证码。该账户的其他所有已打开会话均已结束。\n\n如果是您本人操作，请将恢复码保存在安全的地方。如果不是，请立即更改密码并告知您的管理员。"
+   ],
+   "second-factor-off": [
+    "已关闭两步验证",
+    "您好：\n\n链接管理门户中用户 {user} 的两步验证已于 {when}（UTC）由 {by} 关闭。使用密码登录将不再需要验证码；如果您的账户要求两步验证，门户会在您下次登录时要求您重新设置。由管理员关闭时，该账户此前打开的所有会话均会结束。\n\n如果这出乎您的意料，请立即更改密码并告知您的管理员。"
+   ],
+   "recovery-code-used": [
+    "有人使用恢复码登录",
+    "您好：\n\n用户 {user} 于 {when}（UTC）使用恢复码而非身份验证器应用的验证码登录了链接管理门户。每个恢复码只能使用一次；还剩 {left} 个。\n\n如果您丢失了手机，请在“选项”中重新设置两步验证。如果不是您本人，请立即更改密码并告知您的管理员。"
+   ],
+   "safety-link-changed": [
+    "安全关键链接已更改：{record}",
+    "您好：\n\n{by} 于 {at}（UTC）在链接管理门户中保存了记录 {record}，更改了其安全关键链接（召回状态、安全信息、患者说明书、产品特性摘要或使用说明）：\n\n{changes}\n\n+ 新增，− 删除，~ 更改（之前 → 之后）。如果此更改出乎意料，请在门户中打开该记录进行核对；其历史记录保存了所有版本。\n\n您以管理员身份收到此消息；可以在“选项 → 电子邮件”中关闭警报。"
+   ],
+   "safety-links-imported": [
+    "一次导入更改了 {count} 条记录的安全关键链接",
+    "您好：\n\n{by} 进行的导入于 {at}（UTC）完成，更改了链接管理门户中 {count} 条记录的安全关键链接：\n\n{changes}\n\n+ 新增，− 删除，~ 更改（之前 → 之后）。如果这些更改出乎意料，请在门户中核对这些记录；其历史记录保存了所有版本。\n\n您以管理员身份收到此消息；可以在“选项 → 电子邮件”中关闭警报。"
+   ],
+   "alert-safety-links": [
+    "警报：{count} 个安全关键链接无法访问",
+    "您好：\n\n链接管理门户的定期检查发现，有 {count} 个安全关键链接（召回状态、安全信息、患者说明书、产品特性摘要或使用说明）的地址连续两次检查失败，首次失败自 {since} 起：\n\n{links}\n\n扫描这些代码的患者可能无法获取信息。请检查这些网站，或在门户中更正记录。所有地址恢复访问后，您会收到一条消息。\n\n您以管理员身份收到此消息；可以在“选项 → 电子邮件”中关闭警报。"
+   ],
+   "alert-safety-links-ok": [
+    "已解决：所有安全关键链接已恢复访问",
+    "您好：\n\n链接管理门户的定期检查发现，所有安全关键链接的地址均已恢复访问。该警报自 {since} 起持续。\n\n您以管理员身份收到此消息；可以在“选项 → 电子邮件”中关闭警报。"
+   ],
+   "alert-recall-walkup": [
+    "告警：{count} 个召回状态请求由不够具体的记录应答",
+    "您好：\n\n在过去 24 小时内，贵组织代码的召回状态（gs1:recallStatus）请求中有 {count} 个由比所请求记录更不具体的记录应答——例如，一个没有自己记录的批次由产品的召回链接应答。扫描这些代码的人可能收到的是另一个批次的召回状态。该告警自 {since} 开始：\n\n{codes}\n\n括号内为请求数；箭头后为应答的记录（* 表示序列号，访问日志不保存序列号）。如果其中某个批次已被召回，请为它保存一条记录，并附上它自己的召回状态链接；如果没有，请确认产品的链接适用于所有批次。组织页面“解析”选项卡中的严格模式会以 404 应答此类请求，而不是由另一条记录应答。只要仍有此类请求，您每天都会收到提醒；一天内没有此类请求时，您会收到一条消息。\n\n您以管理员身份收到此消息；可以在“选项 → 电子邮件”中关闭警报。"
+   ],
+   "alert-recall-walkup-ok": [
+    "已解决：没有由不够具体的记录应答的召回状态请求",
+    "您好：\n\n链接管理门户的每日检查在过去 24 小时内没有发现贵组织代码的召回状态请求由不够具体的记录应答。该告警自 {since} 起持续。\n\n您以管理员身份收到此消息；可以在“选项 → 电子邮件”中关闭警报。"
+   ],
+   "approval-requested": [
+    "安全关键链接的更改正在等待您的批准：{record}",
+    "您好：\n\n{by} 在链接管理门户中更改了记录 {record} 的安全关键链接（召回状态、安全信息、患者说明书、产品特性摘要或使用说明）。您的组织要求此类更改在生效前须经第二个人批准：\n\n{changes}\n\n+ 新增，− 删除，~ 更改（之前 → 之后）。在另一位编辑者或管理员批准之前，扫描该代码的人看到的内容不会改变。请在“审批”页面批准或拒绝此更改；它将于 {expires} 过期：\n\n{link}\n\n您以可批准此更改的编辑者或管理员身份收到此消息。"
+   ],
+   "approval-approved": [
+    "您的更改已获批准：{record}",
+    "您好：\n\n您于 {created}（UTC）提交的记录 {record} 安全关键链接的更改已由 {by} 于 {at}（UTC）批准，现已生效：\n\n{changes}\n\n+ 新增，− 删除，~ 更改（之前 → 之后）。"
+   ],
+   "approval-rejected": [
+    "您的更改已被拒绝：{record}",
+    "您好：\n\n您于 {created}（UTC）提交的记录 {record} 安全关键链接的更改已由 {by} 于 {at}（UTC）拒绝。该记录没有任何改变。\n\n{changes}\n\n原因：{reason}\n\n+ 新增，− 删除，~ 更改（之前 → 之后）。如有需要，请与 {by} 沟通；如果仍需此更改，请重新提交。"
+   ],
+   "approval-expired": [
+    "您的更改未获批准，已过期：{record}",
+    "您好：\n\n您于 {created}（UTC）提交的记录 {record} 安全关键链接的更改在 7 天内未获批准，已于 {at}（UTC）过期。该记录没有任何改变。\n\n{changes}\n\n+ 新增，− 删除，~ 更改（之前 → 之后）。如果仍需此更改，请重新提交，并请另一位编辑者或管理员批准。"
+   ],
+   "approval-conflict": [
+    "您的更改无法被批准：{record}",
+    "您好：\n\n您于 {created}（UTC）提交的记录 {record} 安全关键链接的更改在 {by} 于 {at}（UTC）批准时无法写入：自您打开该记录以来，它已被更改。此更改已被丢弃，该记录没有任何改变。\n\n{changes}\n\n+ 新增，− 删除，~ 更改（之前 → 之后）。如果仍需此更改，请在门户中重新打开该记录并再次提交。"
    ]
   }
  },
@@ -1095,6 +1431,62 @@
    "test": [
     "リンク管理ポータルからのテストメッセージ",
     "こんにちは。\n\nこれは、ポータルのメール設定を確認するために {when}（UTC）に送信されたテストメッセージです。このメッセージが読めれば、リレーがメッセージを受け付けて配信しています。"
+   ],
+   "second-factor-on": [
+    "2段階認証がオンになりました",
+    "こんにちは。\n\nリンク管理ポータルのユーザー {user} の2段階認証が {when}（UTC）にオンになりました。今後、パスワードでのサインインでは認証アプリのコードも求められます。このアカウントの他の開いているセッションはすべて終了しました。\n\nご本人による操作であれば、リカバリーコードを安全な場所に保管してください。そうでない場合は、すぐにパスワードを変更し、管理者に連絡してください。"
+   ],
+   "second-factor-off": [
+    "2段階認証がオフになりました",
+    "こんにちは。\n\nリンク管理ポータルのユーザー {user} の2段階認証が {when}（UTC）に {by} によってオフになりました。パスワードでのサインインでコードは求められなくなります。アカウントで必須の場合は、次回のサインイン時に再設定を求められます。管理者がオフにした場合、それ以前に開かれていたアカウントのセッションはすべて終了します。\n\n心当たりがない場合は、すぐにパスワードを変更し、管理者に連絡してください。"
+   ],
+   "recovery-code-used": [
+    "リカバリーコードでサインインがありました",
+    "こんにちは。\n\nユーザー {user} が {when}（UTC）に、認証アプリのコードではなくリカバリーコードでリンク管理ポータルにサインインしました。各リカバリーコードは1回だけ使えます。残りは {left} 個です。\n\n携帯電話をなくした場合は、［オプション］で2段階認証を再設定してください。ご本人でない場合は、すぐにパスワードを変更し、管理者に連絡してください。"
+   ],
+   "safety-link-changed": [
+    "安全上重要なリンクが変更されました：{record}",
+    "こんにちは。\n\n{at}（UTC）に {by} がリンク管理ポータルでレコード {record} を保存し、安全上重要なリンク（回収状況、安全性情報、患者向け添付文書、製品特性概要または使用説明書）を変更しました：\n\n{changes}\n\n+ 追加、− 削除、~ 変更（変更前 → 変更後）。想定外の変更であれば、ポータルでレコードを開いて確認してください。履歴にはすべての版が残っています。\n\n管理者としてこのメッセージを受け取っています。［オプション］→［メール］でアラートをオフにできます。"
+   ],
+   "safety-links-imported": [
+    "インポートで {count} 件のレコードの安全上重要なリンクが変更されました",
+    "こんにちは。\n\n{by} によるインポートが {at}（UTC）に完了し、リンク管理ポータルの {count} 件のレコードの安全上重要なリンクが変更されました：\n\n{changes}\n\n+ 追加、− 削除、~ 変更（変更前 → 変更後）。想定外の変更であれば、ポータルでレコードを確認してください。履歴にはすべての版が残っています。\n\n管理者としてこのメッセージを受け取っています。［オプション］→［メール］でアラートをオフにできます。"
+   ],
+   "alert-safety-links": [
+    "アラート：安全上重要なリンク {count} 件が応答しません",
+    "こんにちは。\n\nリンク管理ポータルの定期チェックで、安全上重要なリンク（回収状況、安全性情報、患者向け添付文書、製品特性概要または使用説明書）のアドレス {count} 件が2回続けて失敗しました（最初の失敗は {since} から）：\n\n{links}\n\nこれらのコードを読み取った患者が情報にたどり着けない可能性があります。サイトを確認するか、ポータルでレコードを修正してください。すべてのアドレスが再び応答したらメッセージが届きます。\n\n管理者としてこのメッセージを受け取っています。［オプション］→［メール］でアラートをオフにできます。"
+   ],
+   "alert-safety-links-ok": [
+    "解決：安全上重要なリンクがすべて再び応答しています",
+    "こんにちは。\n\nリンク管理ポータルの定期チェックで、安全上重要なリンクのすべてのアドレスが再び応答していることを確認しました。アラートは {since} から続いていました。\n\n管理者としてこのメッセージを受け取っています。［オプション］→［メール］でアラートをオフにできます。"
+   ],
+   "alert-recall-walkup": [
+    "アラート：リコール状況のリクエスト {count} 件がより具体的でないレコードで応答されました",
+    "こんにちは。\n\n過去24時間に、貴組織のコードのリコール状況（gs1:recallStatus）のリクエスト {count} 件が、要求されたものより具体的でないレコードで応答されました。たとえば、独自のレコードがないバッチが製品のリコールリンクで応答された場合です。これらのコードを読み取った人は、別のバッチのリコール状況を受け取った可能性があります。アラートは {since} に始まりました：\n\n{codes}\n\n括弧内はリクエスト数、矢印の後は応答したレコードです（* はシリアル番号で、アクセスログには保存されません）。これらのバッチのいずれかがリコール対象であれば、そのバッチ専用のリコール状況リンクを持つレコードを保存してください。そうでなければ、製品のリンクがすべてのバッチに当てはまることを確認してください。組織ページの［解決］タブにある厳格モードは、このようなリクエストに別のレコードではなく 404 で応答します。このようなリクエストがある間は毎日リマインダーが届き、1日リクエストがなければメッセージが届きます。\n\n管理者としてこのメッセージを受け取っています。［オプション］→［メール］でアラートをオフにできます。"
+   ],
+   "alert-recall-walkup-ok": [
+    "解決：より具体的でないレコードで応答されたリコール状況のリクエストはありません",
+    "こんにちは。\n\nリンク管理ポータルの毎日のチェックで、過去24時間に貴組織のコードのリコール状況のリクエストがより具体的でないレコードで応答されたものは見つかりませんでした。アラートは {since} から続いていました。\n\n管理者としてこのメッセージを受け取っています。［オプション］→［メール］でアラートをオフにできます。"
+   ],
+   "approval-requested": [
+    "安全上重要なリンクの変更があなたの承認を待っています：{record}",
+    "こんにちは。\n\n{by} がリンク管理ポータルでレコード {record} の安全上重要なリンク（回収状況、安全性情報、患者向け添付文書、製品特性概要または使用説明書）を変更しました。あなたの組織では、このような変更が有効になる前に 2 人目の承認が必要です：\n\n{changes}\n\n+ 追加、− 削除、~ 変更（変更前 → 変更後）。別の編集者または管理者が承認するまで、コードをスキャンする人に見える内容は変わりません。［承認］画面で承認または却下してください。期限は {expires} です：\n\n{link}\n\nこの変更を承認できる編集者または管理者としてこのメッセージを受け取っています。"
+   ],
+   "approval-approved": [
+    "変更が承認されました：{record}",
+    "こんにちは。\n\n{created}（UTC）に送信したレコード {record} の安全上重要なリンクの変更は、{at}（UTC）に {by} によって承認され、有効になりました：\n\n{changes}\n\n+ 追加、− 削除、~ 変更（変更前 → 変更後）。"
+   ],
+   "approval-rejected": [
+    "変更が却下されました：{record}",
+    "こんにちは。\n\n{created}（UTC）に送信したレコード {record} の安全上重要なリンクの変更は、{at}（UTC）に {by} によって却下されました。レコードは何も変わっていません。\n\n{changes}\n\n理由：{reason}\n\n+ 追加、− 削除、~ 変更（変更前 → 変更後）。必要に応じて {by} と相談し、まだ必要であれば変更をもう一度送信してください。"
+   ],
+   "approval-expired": [
+    "変更が承認されないまま期限切れになりました：{record}",
+    "こんにちは。\n\n{created}（UTC）に送信したレコード {record} の安全上重要なリンクの変更は 7 日以内に承認されず、{at}（UTC）に期限切れになりました。レコードは何も変わっていません。\n\n{changes}\n\n+ 追加、− 削除、~ 変更（変更前 → 変更後）。まだ必要であれば変更をもう一度送信し、別の編集者または管理者に承認を依頼してください。"
+   ],
+   "approval-conflict": [
+    "変更を承認できませんでした：{record}",
+    "こんにちは。\n\n{created}（UTC）に送信したレコード {record} の安全上重要なリンクの変更は、{at}（UTC）に {by} が承認した時点で書き込めませんでした。あなたが開いた後にレコードが変更されていたためです。変更は破棄され、レコードは何も変わっていません。\n\n{changes}\n\n+ 追加、− 削除、~ 変更（変更前 → 変更後）。まだ必要であれば、ポータルでレコードを開き直して変更をもう一度送信してください。"
    ]
   }
  },
@@ -1252,6 +1644,62 @@
    "test": [
     "링크 관리 포털 테스트 메시지",
     "안녕하십니까?\n\n포털의 이메일 설정을 확인하기 위해 {when}(UTC)에 보낸 테스트 메시지입니다. 이 메시지를 읽으실 수 있다면 릴레이가 메시지를 수락하고 전달한 것입니다."
+   ],
+   "second-factor-on": [
+    "2단계 인증이 켜졌습니다",
+    "안녕하십니까.\n\n링크 관리 포털의 사용자 {user}에 대해 {when}(UTC)에 2단계 인증이 켜졌습니다. 이제 비밀번호로 로그인할 때 인증 앱의 코드도 요청됩니다. 계정의 다른 모든 열린 세션은 종료되었습니다.\n\n본인이 한 것이라면 복구 코드를 안전한 곳에 보관하십시오. 본인이 아니라면 즉시 비밀번호를 변경하고 관리자에게 알리십시오."
+   ],
+   "second-factor-off": [
+    "2단계 인증이 꺼졌습니다",
+    "안녕하십니까.\n\n링크 관리 포털의 사용자 {user}에 대한 2단계 인증이 {when}(UTC)에 {by}에 의해 꺼졌습니다. 이제 비밀번호로 로그인할 때 코드를 요청하지 않습니다. 계정에 필수인 경우 다음 로그인 때 다시 설정하라는 요청을 받게 됩니다. 관리자가 끈 경우 그 전에 열린 계정의 모든 세션이 종료됩니다.\n\n예상하지 못한 일이라면 즉시 비밀번호를 변경하고 관리자에게 알리십시오."
+   ],
+   "recovery-code-used": [
+    "복구 코드로 로그인했습니다",
+    "안녕하십니까.\n\n사용자 {user}이(가) {when}(UTC)에 인증 앱의 코드 대신 복구 코드로 링크 관리 포털에 로그인했습니다. 각 복구 코드는 한 번만 사용할 수 있으며 {left}개가 남아 있습니다.\n\n휴대전화를 잃어버렸다면 옵션에서 2단계 인증을 다시 설정하십시오. 본인이 아니라면 즉시 비밀번호를 변경하고 관리자에게 알리십시오."
+   ],
+   "safety-link-changed": [
+    "안전 관련 중요 링크가 변경되었습니다: {record}",
+    "안녕하십니까.\n\n{at}(UTC)에 {by}이(가) 링크 관리 포털에서 레코드 {record}을(를) 저장하면서 안전 관련 중요 링크(회수 상태, 안전 정보, 환자용 설명서, 제품 특성 요약 또는 사용 설명서)를 변경했습니다:\n\n{changes}\n\n+ 추가, − 삭제, ~ 변경(이전 → 이후). 예상하지 못한 변경이라면 포털에서 레코드를 열어 확인하십시오. 이력에 모든 버전이 보관됩니다.\n\n관리자로서 이 메시지를 받습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
+   ],
+   "safety-links-imported": [
+    "가져오기로 레코드 {count}개의 안전 관련 중요 링크가 변경되었습니다",
+    "안녕하십니까.\n\n{by}의 가져오기가 {at}(UTC)에 완료되면서 링크 관리 포털의 레코드 {count}개의 안전 관련 중요 링크가 변경되었습니다:\n\n{changes}\n\n+ 추가, − 삭제, ~ 변경(이전 → 이후). 예상하지 못한 변경이라면 포털에서 레코드를 확인하십시오. 이력에 모든 버전이 보관됩니다.\n\n관리자로서 이 메시지를 받습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
+   ],
+   "alert-safety-links": [
+    "알림: 안전 관련 중요 링크 {count}개가 응답하지 않습니다",
+    "안녕하십니까.\n\n링크 관리 포털의 예약 점검에서 안전 관련 중요 링크(회수 상태, 안전 정보, 환자용 설명서, 제품 특성 요약 또는 사용 설명서)의 주소 {count}개가 두 번 연속 실패했습니다. 첫 실패는 {since}부터입니다:\n\n{links}\n\n이 코드를 스캔한 환자가 정보에 도달하지 못할 수 있습니다. 사이트를 확인하거나 포털에서 레코드를 수정하십시오. 모든 주소가 다시 응답하면 메시지를 받게 됩니다.\n\n관리자로서 이 메시지를 받습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
+   ],
+   "alert-safety-links-ok": [
+    "해결됨: 모든 안전 관련 중요 링크가 다시 응답합니다",
+    "안녕하십니까.\n\n링크 관리 포털의 예약 점검에서 안전 관련 중요 링크의 모든 주소가 다시 응답하는 것을 확인했습니다. 알림은 {since}부터 계속되었습니다.\n\n관리자로서 이 메시지를 받습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
+   ],
+   "alert-recall-walkup": [
+    "알림: 리콜 상태 요청 {count}건이 덜 구체적인 레코드로 응답되었습니다",
+    "안녕하십니까.\n\n지난 24시간 동안 귀 조직 코드의 리콜 상태(gs1:recallStatus) 요청 {count}건이 요청한 것보다 덜 구체적인 레코드로 응답되었습니다. 예를 들어 자체 레코드가 없는 배치가 제품의 리콜 링크로 응답된 경우입니다. 이 코드를 스캔한 사람은 다른 배치의 리콜 상태를 받았을 수 있습니다. 알림은 {since}에 시작되었습니다:\n\n{codes}\n\n괄호 안은 요청 수이고, 화살표 뒤는 응답한 레코드입니다(*는 일련번호로, 접근 기록에 저장되지 않습니다). 이 배치 중 하나가 리콜 대상이면 해당 배치의 리콜 상태 링크를 가진 레코드를 저장하십시오. 그렇지 않으면 제품의 링크가 모든 배치에 해당하는지 확인하십시오. 조직 페이지의 해석 탭에 있는 엄격 모드는 이런 요청에 다른 레코드 대신 404로 응답합니다. 이런 요청이 있는 동안 매일 알림을 받고, 하루 동안 요청이 없으면 메시지를 받습니다.\n\n관리자로서 이 메시지를 받습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
+   ],
+   "alert-recall-walkup-ok": [
+    "해결됨: 덜 구체적인 레코드로 응답된 리콜 상태 요청이 없습니다",
+    "안녕하십니까.\n\n링크 관리 포털의 일일 점검에서 지난 24시간 동안 귀 조직 코드의 리콜 상태 요청이 덜 구체적인 레코드로 응답된 경우를 찾지 못했습니다. 알림은 {since}부터 계속되었습니다.\n\n관리자로서 이 메시지를 받습니다. 옵션 → 이메일에서 알림을 끌 수 있습니다."
+   ],
+   "approval-requested": [
+    "안전 관련 중요 링크 변경이 승인을 기다리고 있습니다: {record}",
+    "안녕하십니까.\n\n{by}이(가) 링크 관리 포털에서 레코드 {record}의 안전 관련 중요 링크(회수 상태, 안전 정보, 환자용 설명서, 제품 특성 요약 또는 사용 설명서)를 변경했습니다. 귀하의 조직은 이러한 변경이 적용되기 전에 두 번째 사람의 승인을 요구합니다:\n\n{changes}\n\n+ 추가, − 삭제, ~ 변경(이전 → 이후). 다른 편집자나 관리자가 승인할 때까지 코드를 스캔하는 사람에게는 아무것도 바뀌지 않습니다. 승인 화면에서 승인하거나 거부하십시오. {expires}에 만료됩니다:\n\n{link}\n\n이 변경을 승인할 수 있는 편집자 또는 관리자로서 이 메시지를 받습니다."
+   ],
+   "approval-approved": [
+    "변경이 승인되었습니다: {record}",
+    "안녕하십니까.\n\n{created}(UTC)에 보낸 레코드 {record}의 안전 관련 중요 링크 변경이 {at}(UTC)에 {by}에 의해 승인되어 이제 적용됩니다:\n\n{changes}\n\n+ 추가, − 삭제, ~ 변경(이전 → 이후)."
+   ],
+   "approval-rejected": [
+    "변경이 거부되었습니다: {record}",
+    "안녕하십니까.\n\n{created}(UTC)에 보낸 레코드 {record}의 안전 관련 중요 링크 변경이 {at}(UTC)에 {by}에 의해 거부되었습니다. 레코드는 바뀌지 않았습니다.\n\n{changes}\n\n사유: {reason}\n\n+ 추가, − 삭제, ~ 변경(이전 → 이후). 필요하면 {by}와(과) 이야기하고, 아직 필요한 변경이라면 다시 보내십시오."
+   ],
+   "approval-expired": [
+    "변경이 승인 없이 만료되었습니다: {record}",
+    "안녕하십니까.\n\n{created}(UTC)에 보낸 레코드 {record}의 안전 관련 중요 링크 변경이 7일 안에 승인되지 않아 {at}(UTC)에 만료되었습니다. 레코드는 바뀌지 않았습니다.\n\n{changes}\n\n+ 추가, − 삭제, ~ 변경(이전 → 이후). 아직 필요한 변경이라면 다시 보내고 다른 편집자나 관리자에게 승인을 요청하십시오."
+   ],
+   "approval-conflict": [
+    "변경을 승인할 수 없었습니다: {record}",
+    "안녕하십니까.\n\n{created}(UTC)에 보낸 레코드 {record}의 안전 관련 중요 링크 변경은 {by}이(가) {at}(UTC)에 승인했을 때 저장할 수 없었습니다. 귀하가 연 뒤에 레코드가 바뀌었기 때문입니다. 변경은 폐기되었고 레코드는 바뀌지 않았습니다.\n\n{changes}\n\n+ 추가, − 삭제, ~ 변경(이전 → 이후). 아직 필요한 변경이라면 포털에서 레코드를 다시 열고 변경을 한 번 더 보내십시오."
    ]
   }
  },
@@ -1409,6 +1857,62 @@
    "test": [
     "लिंक प्रबंधन पोर्टल से परीक्षण संदेश",
     "नमस्ते,\n\nयह पोर्टल की ईमेल सेटिंग जाँचने के लिए {when} (UTC) को भेजा गया एक परीक्षण संदेश है। यदि आप इसे पढ़ पा रहे हैं, तो रिले ने संदेश स्वीकार किया और उसे पहुँचा दिया।"
+   ],
+   "second-factor-on": [
+    "दो-चरणीय सत्यापन चालू किया गया",
+    "नमस्ते,\n\nलिंक प्रबंधन पोर्टल में उपयोगकर्ता {user} के लिए दो-चरणीय सत्यापन {when} (UTC) को चालू किया गया। अब से पासवर्ड से साइन इन करने पर ऑथेंटिकेटर ऐप का कोड भी माँगा जाएगा। खाते के अन्य सभी खुले सत्र समाप्त कर दिए गए।\n\nयदि यह आपने किया है, तो रिकवरी कोड किसी सुरक्षित स्थान पर रखें। यदि नहीं, तो तुरंत अपना पासवर्ड बदलें और अपने व्यवस्थापक को बताएँ।"
+   ],
+   "second-factor-off": [
+    "दो-चरणीय सत्यापन बंद किया गया",
+    "नमस्ते,\n\nलिंक प्रबंधन पोर्टल में उपयोगकर्ता {user} के लिए दो-चरणीय सत्यापन {when} (UTC) को {by} द्वारा बंद किया गया। अब पासवर्ड से साइन इन करने पर कोड नहीं माँगा जाएगा; यदि आपके खाते के लिए यह अनिवार्य है, तो पोर्टल अगली बार साइन इन करने पर इसे फिर से सेट करने के लिए कहेगा। जब कोई व्यवस्थापक इसे बंद करता है, तो खाते के पहले से खुले सभी सत्र समाप्त कर दिए जाते हैं।\n\nयदि आपको इसकी अपेक्षा नहीं थी, तो तुरंत अपना पासवर्ड बदलें और अपने व्यवस्थापक को बताएँ।"
+   ],
+   "recovery-code-used": [
+    "साइन इन के लिए रिकवरी कोड का उपयोग किया गया",
+    "नमस्ते,\n\nउपयोगकर्ता {user} ने {when} (UTC) को ऑथेंटिकेटर ऐप के कोड के बजाय रिकवरी कोड से लिंक प्रबंधन पोर्टल में साइन इन किया। हर रिकवरी कोड एक बार काम करता है; {left} शेष हैं।\n\nयदि आपका फ़ोन खो गया है, तो विकल्प में दो-चरणीय सत्यापन फिर से सेट करें। यदि यह आप नहीं थे, तो तुरंत अपना पासवर्ड बदलें और अपने व्यवस्थापक को बताएँ।"
+   ],
+   "safety-link-changed": [
+    "सुरक्षा-महत्वपूर्ण लिंक बदला गया: {record}",
+    "नमस्ते,\n\n{at} (UTC) को {by} ने लिंक प्रबंधन पोर्टल में रिकॉर्ड {record} सहेजा और उसके सुरक्षा-महत्वपूर्ण लिंक (रिकॉल स्थिति, सुरक्षा जानकारी, रोगी पत्रक, उत्पाद विशेषताओं का सारांश या उपयोग निर्देश) बदले:\n\n{changes}\n\n+ जोड़ा गया, − हटाया गया, ~ बदला गया (पहले → बाद में)। यदि यह बदलाव अपेक्षित नहीं था, तो पोर्टल में रिकॉर्ड खोलकर जाँचें; उसका इतिहास हर संस्करण रखता है।\n\nआपको यह संदेश व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
+   ],
+   "safety-links-imported": [
+    "एक आयात ने {count} रिकॉर्ड के सुरक्षा-महत्वपूर्ण लिंक बदले",
+    "नमस्ते,\n\n{by} द्वारा किया गया आयात {at} (UTC) को पूरा हुआ और उसने लिंक प्रबंधन पोर्टल में {count} रिकॉर्ड के सुरक्षा-महत्वपूर्ण लिंक बदले:\n\n{changes}\n\n+ जोड़ा गया, − हटाया गया, ~ बदला गया (पहले → बाद में)। यदि ये बदलाव अपेक्षित नहीं थे, तो पोर्टल में रिकॉर्ड जाँचें; उनका इतिहास हर संस्करण रखता है।\n\nआपको यह संदेश व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
+   ],
+   "alert-safety-links": [
+    "अलर्ट: {count} सुरक्षा-महत्वपूर्ण लिंक जवाब नहीं दे रहे",
+    "नमस्ते,\n\nलिंक प्रबंधन पोर्टल की निर्धारित जाँचों में सुरक्षा-महत्वपूर्ण लिंकों (रिकॉल स्थिति, सुरक्षा जानकारी, रोगी पत्रक, उत्पाद विशेषताओं का सारांश या उपयोग निर्देश) के {count} पते लगातार दो बार विफल पाए गए, पहली बार {since} से:\n\n{links}\n\nइन कोड को स्कैन करने वाला रोगी जानकारी तक नहीं पहुँच सकता। साइटें जाँचें, या पोर्टल में रिकॉर्ड ठीक करें। सभी पते फिर से जवाब देने पर आपको एक संदेश मिलेगा।\n\nआपको यह संदेश व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
+   ],
+   "alert-safety-links-ok": [
+    "हल हुआ: सभी सुरक्षा-महत्वपूर्ण लिंक फिर से जवाब दे रहे हैं",
+    "नमस्ते,\n\nलिंक प्रबंधन पोर्टल की निर्धारित जाँचों में सुरक्षा-महत्वपूर्ण लिंकों के सभी पते फिर से जवाब देते पाए गए। अलर्ट {since} से चल रहा था।\n\nआपको यह संदेश व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
+   ],
+   "alert-recall-walkup": [
+    "अलर्ट: रिकॉल की स्थिति के {count} अनुरोधों का उत्तर कम विशिष्ट रिकॉर्ड ने दिया",
+    "नमस्ते,\n\nपिछले 24 घंटों में, आपके संगठन के कोड की रिकॉल की स्थिति (gs1:recallStatus) के {count} अनुरोधों का उत्तर माँगे गए रिकॉर्ड से कम विशिष्ट रिकॉर्ड ने दिया — उदाहरण के लिए, बिना अपने रिकॉर्ड वाले बैच का उत्तर उत्पाद के रिकॉल लिंक ने दिया। इन कोड को स्कैन करने वालों को किसी दूसरे बैच की रिकॉल की स्थिति मिली हो सकती है। अलर्ट {since} को शुरू हुआ:\n\n{codes}\n\nकोष्ठक में अनुरोधों की संख्या; तीर के बाद वह रिकॉर्ड जिसने उत्तर दिया (* सीरियल नंबर, जिसे अनुरोध लॉग नहीं रखता)। यदि इनमें से कोई बैच रिकॉल हुआ है, तो उसके लिए उसके अपने रिकॉल स्थिति लिंक के साथ एक रिकॉर्ड सहेजें; यदि नहीं, तो जाँचें कि उत्पाद का लिंक सभी बैचों पर लागू होता है। संगठन के पेज के रिज़ॉल्यूशन टैब में सख़्त मोड ऐसे अनुरोधों का उत्तर किसी दूसरे रिकॉर्ड के बजाय 404 से देता है। जब तक ऐसे अनुरोध रहेंगे, आपको हर दिन एक अनुस्मारक मिलेगा, और जब एक दिन बिना किसी अनुरोध के बीतेगा तो एक संदेश मिलेगा।\n\nआपको यह संदेश व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
+   ],
+   "alert-recall-walkup-ok": [
+    "हल हुआ: रिकॉल की स्थिति का कोई अनुरोध कम विशिष्ट रिकॉर्ड से उत्तरित नहीं हुआ",
+    "नमस्ते,\n\nलिंक प्रबंधन पोर्टल की दैनिक जाँच में पिछले 24 घंटों में आपके संगठन के कोड की रिकॉल की स्थिति का ऐसा कोई अनुरोध नहीं मिला जिसका उत्तर कम विशिष्ट रिकॉर्ड ने दिया हो। अलर्ट {since} से चल रहा था।\n\nआपको यह संदेश व्यवस्थापक के रूप में मिल रहा है; आप विकल्प → ईमेल में अलर्ट बंद कर सकते हैं।"
+   ],
+   "approval-requested": [
+    "सुरक्षा-महत्वपूर्ण लिंक का एक बदलाव आपकी स्वीकृति की प्रतीक्षा में है: {record}",
+    "नमस्ते,\n\n{by} ने लिंक प्रबंधन पोर्टल में रिकॉर्ड {record} के सुरक्षा-महत्वपूर्ण लिंक (रिकॉल स्थिति, सुरक्षा जानकारी, रोगी पत्रक, उत्पाद विशेषताओं का सारांश या उपयोग निर्देश) बदले। आपका संगठन ऐसे बदलाव के लागू होने से पहले किसी दूसरे व्यक्ति की स्वीकृति माँगता है:\n\n{changes}\n\n+ जोड़ा गया, − हटाया गया, ~ बदला गया (पहले → बाद में)। जब तक कोई दूसरा संपादक या व्यवस्थापक इसे स्वीकृत नहीं करता, कोड स्कैन करने वालों के लिए कुछ नहीं बदलता। इसे स्वीकृतियाँ स्क्रीन पर स्वीकृत या अस्वीकार करें; यह {expires} को समाप्त हो जाएगा:\n\n{link}\n\nआपको यह संदेश ऐसे संपादक या व्यवस्थापक के रूप में मिल रहा है जो इसे स्वीकृत कर सकता है।"
+   ],
+   "approval-approved": [
+    "आपका बदलाव स्वीकृत हुआ: {record}",
+    "नमस्ते,\n\nरिकॉर्ड {record} के सुरक्षा-महत्वपूर्ण लिंक का जो बदलाव आपने {created} (UTC) को भेजा था, उसे {by} ने {at} (UTC) को स्वीकृत किया और अब वह लागू है:\n\n{changes}\n\n+ जोड़ा गया, − हटाया गया, ~ बदला गया (पहले → बाद में)।"
+   ],
+   "approval-rejected": [
+    "आपका बदलाव अस्वीकार किया गया: {record}",
+    "नमस्ते,\n\nरिकॉर्ड {record} के सुरक्षा-महत्वपूर्ण लिंक का जो बदलाव आपने {created} (UTC) को भेजा था, उसे {by} ने {at} (UTC) को अस्वीकार किया। रिकॉर्ड में कुछ नहीं बदला।\n\n{changes}\n\nकारण: {reason}\n\n+ जोड़ा गया, − हटाया गया, ~ बदला गया (पहले → बाद में)। ज़रूरत हो तो {by} से बात करें, और यदि बदलाव अब भी आवश्यक है तो उसे फिर से भेजें।"
+   ],
+   "approval-expired": [
+    "आपका बदलाव बिना स्वीकृति के समाप्त हो गया: {record}",
+    "नमस्ते,\n\nरिकॉर्ड {record} के सुरक्षा-महत्वपूर्ण लिंक का जो बदलाव आपने {created} (UTC) को भेजा था, वह 7 दिनों में स्वीकृत नहीं हुआ और {at} (UTC) को समाप्त हो गया। रिकॉर्ड में कुछ नहीं बदला।\n\n{changes}\n\n+ जोड़ा गया, − हटाया गया, ~ बदला गया (पहले → बाद में)। यदि बदलाव अब भी आवश्यक है तो उसे फिर से भेजें और किसी दूसरे संपादक या व्यवस्थापक से उसे स्वीकृत करने को कहें।"
+   ],
+   "approval-conflict": [
+    "आपका बदलाव स्वीकृत नहीं किया जा सका: {record}",
+    "नमस्ते,\n\nरिकॉर्ड {record} के सुरक्षा-महत्वपूर्ण लिंक का जो बदलाव आपने {created} (UTC) को भेजा था, वह तब सहेजा नहीं जा सका जब {by} ने उसे {at} (UTC) को स्वीकृत किया: आपके खोलने के बाद रिकॉर्ड बदल चुका था। बदलाव रद्द कर दिया गया और रिकॉर्ड में कुछ नहीं बदला।\n\n{changes}\n\n+ जोड़ा गया, − हटाया गया, ~ बदला गया (पहले → बाद में)। यदि बदलाव अब भी आवश्यक है तो पोर्टल में रिकॉर्ड फिर से खोलें और बदलाव एक बार और भेजें।"
    ]
   }
  },
@@ -1566,6 +2070,62 @@
    "test": [
     "رسالة اختبار من بوابة إدارة الروابط",
     "مرحبًا،\n\nهذه رسالة اختبار أُرسلت في {when} ‏(UTC) للتحقق من إعدادات البريد الإلكتروني للبوابة. إذا كنت تستطيع قراءتها، فقد قبل خادم الترحيل الرسالة وسلّمها."
+   ],
+   "second-factor-on": [
+    "تم تشغيل التحقق بخطوتين",
+    "مرحبًا،\n\nتم تشغيل التحقق بخطوتين للمستخدم {user} في بوابة إدارة الروابط في {when} (UTC). من الآن فصاعدًا، سيطلب تسجيل الدخول بكلمة المرور أيضًا رمزًا من تطبيق المصادقة. تم إنهاء جميع الجلسات المفتوحة الأخرى للحساب.\n\nإذا كنت أنت من فعل ذلك، فاحفظ رموز الاسترداد في مكان آمن. وإن لم تكن أنت، فغيّر كلمة المرور فورًا وأبلغ المسؤول."
+   ],
+   "second-factor-off": [
+    "تم إيقاف التحقق بخطوتين",
+    "مرحبًا،\n\nتم إيقاف التحقق بخطوتين للمستخدم {user} في بوابة إدارة الروابط في {when} (UTC) بواسطة {by}. لم يعد تسجيل الدخول بكلمة المرور يطلب رمزًا؛ وإذا كان مطلوبًا لحسابك، فستطلب منك البوابة إعداده من جديد عند تسجيل دخولك التالي. عندما يوقفه أحد المسؤولين، تُنهى جميع جلسات الحساب المفتوحة قبل ذلك.\n\nإذا لم تكن تتوقع ذلك، فغيّر كلمة المرور فورًا وأبلغ المسؤول."
+   ],
+   "recovery-code-used": [
+    "تم استخدام رمز استرداد لتسجيل الدخول",
+    "مرحبًا،\n\nسجّل المستخدم {user} الدخول إلى بوابة إدارة الروابط في {when} (UTC) برمز استرداد بدلًا من رمز تطبيق المصادقة. كل رمز استرداد يعمل مرة واحدة؛ ويتبقى {left}.\n\nإذا فقدت هاتفك، فأعد إعداد التحقق بخطوتين من الخيارات. وإن لم تكن أنت، فغيّر كلمة المرور فورًا وأبلغ المسؤول."
+   ],
+   "safety-link-changed": [
+    "تم تغيير رابط بالغ الأهمية للسلامة: {record}",
+    "مرحبًا،\n\nفي {at} (UTC) حفظ {by} السجل {record} في بوابة إدارة الروابط وغيّر روابطه البالغة الأهمية للسلامة (حالة الاستدعاء أو معلومات السلامة أو نشرة المريض أو ملخص خصائص المنتج أو تعليمات الاستخدام):\n\n{changes}\n\n+ مضاف، − محذوف، ~ مغيَّر (قبل → بعد). إذا لم يكن التغيير متوقعًا، فافتح السجل في البوابة وتحقق منه؛ يحتفظ سجلّه بكل الإصدارات.\n\nتتلقى هذه الرسالة بصفتك مسؤولًا؛ يمكنك إيقاف التنبيهات من الخيارات ← البريد الإلكتروني."
+   ],
+   "safety-links-imported": [
+    "غيّرت عملية استيراد الروابط البالغة الأهمية للسلامة في {count} من السجلات",
+    "مرحبًا،\n\nغيّرت عملية استيراد أجراها {by} واكتملت في {at} (UTC) الروابط البالغة الأهمية للسلامة في {count} من السجلات في بوابة إدارة الروابط:\n\n{changes}\n\n+ مضاف، − محذوف، ~ مغيَّر (قبل → بعد). إذا لم تكن هذه التغييرات متوقعة، فتحقق من السجلات في البوابة؛ يحتفظ سجلّها بكل الإصدارات.\n\nتتلقى هذه الرسالة بصفتك مسؤولًا؛ يمكنك إيقاف التنبيهات من الخيارات ← البريد الإلكتروني."
+   ],
+   "alert-safety-links": [
+    "تنبيه: {count} من الروابط البالغة الأهمية للسلامة لا تستجيب",
+    "مرحبًا،\n\nوجدت الفحوص المجدولة لبوابة إدارة الروابط {count} من عناوين الروابط البالغة الأهمية للسلامة (حالة الاستدعاء أو معلومات السلامة أو نشرة المريض أو ملخص خصائص المنتج أو تعليمات الاستخدام) فشلت مرتين متتاليتين، أولاها منذ {since}:\n\n{links}\n\nقد لا يصل المريض الذي يمسح هذه الرموز إلى المعلومات. تحقق من المواقع، أو صحّح السجلات في البوابة. ستصلك رسالة عندما تستجيب جميع العناوين من جديد.\n\nتتلقى هذه الرسالة بصفتك مسؤولًا؛ يمكنك إيقاف التنبيهات من الخيارات ← البريد الإلكتروني."
+   ],
+   "alert-safety-links-ok": [
+    "تم الحل: جميع الروابط البالغة الأهمية للسلامة تستجيب من جديد",
+    "مرحبًا،\n\nوجدت الفحوص المجدولة لبوابة إدارة الروابط أن جميع عناوين الروابط البالغة الأهمية للسلامة تستجيب من جديد. استمر التنبيه منذ {since}.\n\nتتلقى هذه الرسالة بصفتك مسؤولًا؛ يمكنك إيقاف التنبيهات من الخيارات ← البريد الإلكتروني."
+   ],
+   "alert-recall-walkup": [
+    "تنبيه: أُجيب عن {count} من طلبات حالة الاستدعاء بسجل أقل تحديدًا",
+    "مرحبًا،\n\nخلال الساعات الأربع والعشرين الماضية، أُجيب عن {count} من طلبات حالة الاستدعاء (gs1:recallStatus) لرموز مؤسستك بسجل أقل تحديدًا من السجل المطلوب — مثل دفعة ليس لها سجل خاص بها أُجيب عنها برابط الاستدعاء الخاص بالمنتج. ربما تلقّى من مسح هذه الرموز حالة الاستدعاء لدفعة أخرى. بدأ التنبيه في {since}:\n\n{codes}\n\nبين القوسين عدد الطلبات؛ وبعد السهم السجل الذي أجاب (* رقم تسلسلي لا يحتفظ به سجل الطلبات). إذا كانت إحدى هذه الدفعات مستدعاة، فاحفظ لها سجلًا برابط حالة استدعاء خاص بها؛ وإلا فتحقق من أن رابط المنتج يصلح لجميع الدفعات. يجيب الوضع الصارم، في علامة التبويب الحلّ من صفحة المؤسسة، عن هذه الطلبات بالرمز 404 بدلًا من سجل آخر. ستصلك رسالة تذكير كل يوم ما دامت هناك طلبات كهذه، ورسالة عندما يمر يوم من دون أي منها.\n\nتتلقى هذه الرسالة بصفتك مسؤولًا؛ يمكنك إيقاف التنبيهات من الخيارات ← البريد الإلكتروني."
+   ],
+   "alert-recall-walkup-ok": [
+    "تم الحل: لم يُجب عن أي طلب لحالة الاستدعاء بسجل أقل تحديدًا",
+    "مرحبًا،\n\nلم يجد الفحص اليومي لبوابة إدارة الروابط، خلال الساعات الأربع والعشرين الماضية، أي طلب لحالة الاستدعاء لرموز مؤسستك أُجيب عنه بسجل أقل تحديدًا. استمر التنبيه منذ {since}.\n\nتتلقى هذه الرسالة بصفتك مسؤولًا؛ يمكنك إيقاف التنبيهات من الخيارات ← البريد الإلكتروني."
+   ],
+   "approval-requested": [
+    "تغيير في روابط بالغة الأهمية للسلامة ينتظر موافقتك: {record}",
+    "مرحبًا،\n\nغيّر {by} الروابط البالغة الأهمية للسلامة (حالة الاستدعاء أو معلومات السلامة أو نشرة المريض أو ملخص خصائص المنتج أو تعليمات الاستخدام) للسجل {record} في بوابة إدارة الروابط. تطلب مؤسستك موافقة شخص ثانٍ قبل أن يسري مثل هذا التغيير:\n\n{changes}\n\n+ مضاف، − محذوف، ~ مغيَّر (قبل → بعد). لا يتغير شيء لمن يمسح الرمز حتى يوافق عليه محرِّر أو مسؤول آخر. وافق عليه أو ارفضه في شاشة الموافقات؛ تنتهي صلاحيته في {expires}:\n\n{link}\n\nتتلقى هذه الرسالة بصفتك محرِّرًا أو مسؤولًا يمكنه الموافقة عليه."
+   ],
+   "approval-approved": [
+    "تمت الموافقة على تغييرك: {record}",
+    "مرحبًا،\n\nوافق {by} في {at} (UTC) على تغيير الروابط البالغة الأهمية للسلامة للسجل {record} الذي أرسلته في {created} (UTC)، وأصبح ساريًا الآن:\n\n{changes}\n\n+ مضاف، − محذوف، ~ مغيَّر (قبل → بعد)."
+   ],
+   "approval-rejected": [
+    "تم رفض تغييرك: {record}",
+    "مرحبًا،\n\nرفض {by} في {at} (UTC) تغيير الروابط البالغة الأهمية للسلامة للسجل {record} الذي أرسلته في {created} (UTC). لم يتغير شيء في السجل.\n\n{changes}\n\nالسبب: {reason}\n\n+ مضاف، − محذوف، ~ مغيَّر (قبل → بعد). تحدّث مع {by} إذا لزم الأمر، وأرسل التغيير مرة أخرى إذا كان لا يزال مطلوبًا."
+   ],
+   "approval-expired": [
+    "انتهت صلاحية تغييرك دون موافقة: {record}",
+    "مرحبًا،\n\nلم تتم الموافقة خلال 7 أيام على تغيير الروابط البالغة الأهمية للسلامة للسجل {record} الذي أرسلته في {created} (UTC)، وانتهت صلاحيته في {at} (UTC). لم يتغير شيء في السجل.\n\n{changes}\n\n+ مضاف، − محذوف، ~ مغيَّر (قبل → بعد). أرسل التغيير مرة أخرى إذا كان لا يزال مطلوبًا، واطلب من محرِّر أو مسؤول آخر الموافقة عليه."
+   ],
+   "approval-conflict": [
+    "تعذّرت الموافقة على تغييرك: {record}",
+    "مرحبًا،\n\nتعذّر حفظ تغيير الروابط البالغة الأهمية للسلامة للسجل {record} الذي أرسلته في {created} (UTC) عندما وافق عليه {by} في {at} (UTC): كان السجل قد تغيّر منذ أن فتحته. تم تجاهل التغيير ولم يتغير شيء في السجل.\n\n{changes}\n\n+ مضاف، − محذوف، ~ مغيَّر (قبل → بعد). افتح السجل مرة أخرى في البوابة وأرسل التغيير مرة أخرى إذا كان لا يزال مطلوبًا."
    ]
   }
  }

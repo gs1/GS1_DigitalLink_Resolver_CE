@@ -51,6 +51,7 @@ acme = tenants.create("Acme Foods", ["7891234"], "root")            # an organis
 gamma = tenants.create("Gamma Teas", ["7896666"], "root")           # …one that already has limits of its own
 store.col("tenants").update_one({"_id": gamma["id"]}, {"$set": {"exportLimits": {"editor": 7}}})
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 import api_v1  # noqa: E402,F401
 import apikeys  # noqa: E402
 import exportlimits  # noqa: E402

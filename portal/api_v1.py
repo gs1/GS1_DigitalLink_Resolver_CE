@@ -20,6 +20,7 @@ from flask import Response, g, jsonify, request
 
 import apikeys
 import app as portal
+import approvals
 import gs1
 import overview
 import requestlog
@@ -44,7 +45,8 @@ def _refuse(code: str, status: int, headers: dict | None = None, **params):
 def require_key(scope: str | None = None):
     """Authenticates the request by its API key, counts it against the key's limit, checks the scope and gives the
     request the key's scope. 401 api.keyMissing / api.keyInvalid (unknown, revoked, expired, or of a disabled
-    organisation), 429 api.rateLimit with Retry-After, 403 api.scope."""
+    organisation), 403 api.addressNotAllowed (a call from an address the key does not name, ADR 0076 §3), 429
+    api.rateLimit with Retry-After, 403 api.scope."""
     def decorator(view):
         @wraps(view)
         def wrapper(*args, **kwargs):
@@ -56,6 +58,8 @@ def require_key(scope: str | None = None):
             if not key or portal.tenant_blocked({"tenant": key.get("tenant")}):
                 return _refuse("api.keyInvalid", 401, challenge)
             g.api_key_seen = key                          # for the log of calls, even when refused below
+            if not apikeys.allowed(key, portal.client_address()):     # the key's addresses (ADR 0076 §3)
+                return _refuse("api.addressNotAllowed", 403)
             allowed, wait = apikeys.count_request(key["_id"])
             if not allowed:
                 return _refuse("api.rateLimit", 429, {"Retry-After": str(wait)}, seconds=wait)
@@ -205,6 +209,7 @@ def v1_put_record(key, value):
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
         raise ValidationError("request.jsonRequired")
+    portal.take_reason(body.get("reason"))              # a reason for change (ADR 0075 §2.2)
     data = {"key": key, "value": value, "qualifiers": request.args.get("qualifiers", ""),
             "description": body.get("description"), "links": body.get("links") if isinstance(body.get("links"), list) else [],
             "defaultLinkType": body.get("defaultLinkType"), "landingPage": bool(body.get("landingPage"))}
@@ -225,6 +230,7 @@ def v1_put_record(key, value):
 @require_key("records:write")
 def v1_delete_record(key, value):
     """Deletes one record, keeping the key's others; If-Match makes it conditional on the record as read (ADR 0058)."""
+    portal.take_reason(request.args.get("reason"))      # a reason for change (ADR 0075 §2.2)
     anchor = _anchor(key, value)
     pairs, _ = portal.request_record(request.args, anchor)
     try:
@@ -234,6 +240,24 @@ def v1_delete_record(key, value):
             return _refuse("record.notFound", 404)
         raise
     return portal.message("delete.done")
+
+
+@portal.app.get(PREFIX + "/pending/<pending_id>")
+@require_key("records:read")
+def v1_get_pending(pending_id):
+    """A change held for a second person's approval (a save or delete answered 202, ADR 0073 §4.8): its state
+    (pending, approved, rejected, withdrawn, expired, conflict) for 30 days after it was closed; 404 approval.unknown
+    for another organisation's, or one no longer kept."""
+    pending = approvals.get(pending_id)
+    if not pending or pending.get("tenant") != g.tenant:
+        return _refuse("approval.unknown", 404)
+    out = approvals.public(pending)
+    if out["state"] == "pending" and not approvals.is_open(pending):
+        out["state"] = "expired"                          # past its expiry, before the hourly task closed it
+    if out["state"] == "approving":
+        out["state"] = "pending"
+    out.pop("own", None)
+    return jsonify(out)
 
 
 @portal.app.get(PREFIX + "/labels/<key>/<path:value>")

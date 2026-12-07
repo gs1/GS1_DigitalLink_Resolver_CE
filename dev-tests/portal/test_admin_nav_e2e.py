@@ -41,6 +41,7 @@ import users  # noqa: E402
 import tenants  # noqa: E402
 import monitor  # noqa: E402
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 import exportlimits  # noqa: E402
 
 users.create("root", "root-password-long", "admin", must_change=False)
@@ -124,7 +125,7 @@ with sync_playwright() as p:
 
     # ------------------------------------------------------------ the sidebar
     check("wide screen: the sidebar, with the user menu's screens", page.is_visible("#sidebar")
-          and page.locator(".sidebar-item").count() == page.locator(".menu-panel a.nav-item").count() == 18)
+          and page.locator(".sidebar-item").count() == page.locator(".menu-panel a.nav-item").count() == 19)
     check("…the current screen marked", page.get_attribute(".sidebar-item[href='#overview']", "aria-current") == "page"
           and page.get_attribute(".sidebar-item[href='#records']", "aria-current") is None)
     page.click(".sidebar-item[href='#records']"); page.wait_for_timeout(500)
@@ -183,7 +184,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(900)
     check("an organisation opened from the list: its page", page.is_visible("#organisation-view")
           and page.inner_text("#org-name") == "Beta Drinks" and page.url.endswith("#organisation?id=" + beta["id"]))
-    check("…its tabs, prefixes first", page.locator("#org-tabs [role=tab]").count() == 10
+    check("…its tabs, prefixes first", page.locator("#org-tabs [role=tab]").count() == 11
           and page.get_attribute("#org-tab-prefixes", "aria-selected") == "true")
     org_rows = page.locator("#org-panel .prefix-row")
     page.click("#org-panel .prefix-add"); org_rows.nth(1).locator("input").fill("78912345")

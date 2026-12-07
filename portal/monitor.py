@@ -84,7 +84,6 @@ HOSTNAME_REMIND_DAYS = 7
 FORGED_HOST = "made-up-name.invalid"  # a name nobody can own (RFC 2606), sent as the Host of the hostname check
 HISTORY = "alert_history"
 HISTORY_DAYS = 400
-KINDS = CHECKS + ("404",)
 
 
 # ----------------------------------------------------------------------------------------------- settings
@@ -482,8 +481,17 @@ def _update(doc_id: str, state: str, detail: dict, now: datetime, templates: tup
     return sent
 
 
+# checks kept per scope: "<kind>:<tenant id>", or "<kind>:*" for the installation's own; the failing safety-critical
+# links (ADR 0073, safetylinks.py) and the recall walk-ups (ADR 0074 section 3, recallwalk.py) are set by their modules
+SCOPED = ("404", "safety", "recallwalk")
+KINDS = CHECKS + SCOPED             # the kinds the Alerts screen filters by
+
+
 def _kind(doc_id: str) -> str:
-    return "404" if doc_id.startswith("404:") else doc_id
+    """The kind of a check: "404", "safety" (ADR 0073) and "recallwalk" (ADR 0074) are kept per scope, the others
+    once."""
+    prefix = doc_id.split(":", 1)[0]
+    return prefix if prefix in SCOPED and ":" in doc_id else doc_id
 
 
 def _remember(doc_id: str, was: str | None, state: str, now: datetime, detail: dict, tenant: str | None) -> None:
@@ -600,8 +608,8 @@ def states(tenant: str | None, server_admin: bool) -> dict:
         return {"checks": {}, "active": []}
     out = {"checks": {}, "active": []}
     for doc in docs:
-        kind = "404" if doc["_id"].startswith("404:") else doc["_id"]
-        mine = server_admin if (kind != "404" or doc["_id"] == "404:*") else (
+        kind = _kind(doc["_id"])
+        mine = server_admin if (kind not in SCOPED or doc["_id"].endswith(":*")) else (
             server_admin or doc.get("tenant") == tenant)
         if not mine:
             continue
@@ -618,7 +626,8 @@ def states(tenant: str | None, server_admin: bool) -> dict:
 def history(tenant: str | None, server_admin: bool, only_tenant: str | None = None, kind: str | None = None,
             since: datetime | None = None, until: datetime | None = None, limit: int = 500) -> list[dict]:
     """The alerts raised, newest first: a server administrator's every alert (or one organisation's: only_tenant, "-"
-    for the installation's own); an organisation's administrator their organisation's spikes of 404."""
+    for the installation's own); an organisation's administrator their organisation's spikes of 404, failing
+    safety-critical links (ADR 0073) and recall walk-ups (ADR 0074)."""
     query: dict = {}
     if not server_admin:
         query["tenant"] = tenant or "-none-"

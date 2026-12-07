@@ -44,6 +44,7 @@ import store  # noqa: E402
 import users  # noqa: E402
 users.create("root", "root-password-long", "admin", must_change=False)
 import app as portal  # noqa: E402
+import second_factor_off  # noqa: E402,F401 — server administrators without a second factor (ADR 0072)
 import apikeys  # noqa: E402
 import monitor  # noqa: E402
 import requestlog  # noqa: E402
@@ -235,16 +236,20 @@ missing = sorted(c for c in codes if i18n.count(f'"{c}"') != 2)
 check(f"every new text in both languages ({len(codes)})", len(codes) > 60 and not missing, missing)
 code_only = re.sub(r"//.*", "", re.sub(r"/\*.*?\*/", "", script, flags=re.S))
 check("no confirmation through the browser's dialog left", "confirm(" not in code_only
-      and script.count("await ask(") == 21, script.count("await ask("))   # the fourteen, the organisation's prefixes,
+      and script.count("await ask(") == 24, script.count("await ask("))   # the fourteen, the organisation's prefixes,
                                                                             # an older GCP length table (item 9.9),
                                                                             # a version of the privacy notice (ADR 0017),
                                                                             # a single sign-on binding (ADR 0025)
                                                                             # a forwarding rule removed (ADR 0018)
                                                                             # the original appearance (ADR 0019)
-                                                                            # and the strict mode switched on (ADR 0022)
+                                                                            # the strict mode switched on (ADR 0022)
+                                                                            # a second factor reset (ADR 0072)
+                                                                            # and a change approved or withdrawn
+                                                                            # (ADR 0073)
 check("the sidebar is built from the user menu's screens (one list)", script.count('".menu-panel a.nav-item"') == 1
-      and index.count("nav-item") == 18, index.count("nav-item"))     # with the privacy notice, forwarding,
-                                                                        # the appearance and About (ADR 0024)
+      and index.count("nav-item") == 19, index.count("nav-item"))     # with the privacy notice, forwarding,
+                                                                        # the appearance and About (ADR 0024),
+                                                                        # Approvals (ADR 0073)
 
 print(f"\n{len(failures)} failure(s)")
 sys.exit(1 if failures else 0)

@@ -12,6 +12,7 @@ Responses carry message *codes* (e.g. "save.updated", "gtin.checkDigit") instead
 the front end renders them in the user's language from static/i18n.js.
 """
 import base64
+import copy
 import csv
 import io
 import itertools
@@ -28,10 +29,12 @@ from functools import wraps
 from urllib.parse import urlsplit
 
 import requests
+import segno
 from flask import Flask, Response, g, jsonify, redirect, request, send_from_directory, session
 from pymongo.errors import OperationFailure, PyMongoError
 
 import gs1
+import approvals
 import jobs
 import journal
 import label
@@ -57,19 +60,26 @@ import forwarding
 import overview
 import privacy
 import about
+import breached
+import reasons
+import signatures
+import recallwalk
 import requestlog
 import revision
 import resolution
 import safety
+import safetylinks
 import sheet
 import sessions
 import sealed
+import secondfactor
 import sso
 import store
 import syntax
 import targets
 import tenants
 import tokens
+import totp
 import users
 import worker
 from gs1 import ValidationError
@@ -178,6 +188,10 @@ def _bootstrap_admin() -> None:
     if len(password) < users.MIN_PASSWORD_LENGTH:
         log.warning("PORTAL_ADMIN_PASSWORD is shorter than %d characters: first user not created.",
                     users.MIN_PASSWORD_LENGTH)
+        return
+    if breached.found(password):                        # ADR 0076 §2: one of the passwords attackers try first
+        log.warning("PORTAL_ADMIN_PASSWORD is in the list of breached passwords: first user not created; set a "
+                    "password of your own in .env (Documentation/adr/0076-breached-passwords-and-api-key-addresses.md).")
         return
     if not example_secrets.development() and example_secrets.in_use(["PORTAL_ADMIN_PASSWORD"]):
         # the example of .env.example is known to everyone (ADR 0062): the installer writes a password of its own
@@ -387,15 +401,22 @@ def current_user() -> str | None:
         session["was_logged_in"] = True     # the sign-in page explains that the session has ended
         audit.info("user=%s action=session-limit", username)
         return None
-    ended = session.get("was_logged_in")
+    ended, pending = session.get("was_logged_in"), session.get("second")
     session.clear()
     if ended:
         session["was_logged_in"] = True     # keeps the reason for the sign-in page
+    if pending:
+        session["second"] = pending         # a password given, waiting for its second factor (ADR 0072)
     return None
 
 
 # Calls allowed while the account must set a new password (temporary password)
 MUST_CHANGE_ALLOWED = ("/portal/api/config", "/portal/api/password", "/portal/api/logout", "/portal/api/session")
+# Calls allowed while the account must set up a second factor (Documentation/adr/0072-second-factor.md, section 2.4)
+SETUP_ALLOWED = MUST_CHANGE_ALLOWED + ("/portal/api/second-factor", "/portal/api/second-factor/setup",
+                                       "/portal/api/second-factor/confirm")
+SECOND_STEP_SECONDS = 300       # how long a correct password waits for its second factor (ADR 0072, section 2.3)
+MAX_CODE_FAILURES = 5           # wrong codes of one user name in the window before the password is asked again
 
 
 def set_scope(username: str, account: dict, support: str | None = None) -> None:
@@ -438,6 +459,12 @@ def require_login(view):
         g.must_change = bool(account.get("mustChange")) and session.get("via") != "sso"
         if g.must_change and request.path.startswith("/portal/api/") and request.path not in MUST_CHANGE_ALLOWED:
             return message("password.mustChange", 403)
+        # a second factor required and not set up: only its set-up (ADR 0072, section 2.4); single sign-on keeps the
+        # provider's factors
+        g.must_setup = (session.get("via") != "sso" and secondfactor.required(account)
+                        and not secondfactor.enabled(account))
+        if g.must_setup and request.path.startswith("/portal/api/") and request.path not in SETUP_ALLOWED:
+            return message("secondFactor.setupRequired", 403)
         return view(*args, **kwargs)
     return wrapper
 
@@ -562,8 +589,14 @@ def journal_first(anchor: str, pairs: list, doc: dict | None, action: str):
     when it cannot be; a failure inside adds change-failed naming the attempt; a success updates the record's "last
     change" metadata, which never makes a save fail."""
     qpath = gs1.qualifier_path(pairs, encode=False)
+    # a change written by its approval (ADR 0073 §4.5): the pending change's id and author in the event's detail
+    extra = {"detail": g.approval_detail} if g.get("approval_detail") else {}
+    if g.get("change_reason"):                         # the reason for change given with the write (ADR 0075 §2.4)
+        extra["reason"] = g.change_reason
+    if g.get("signatures"):                            # its electronic signatures (ADR 0075 §3.2)
+        extra["signatures"] = g.signatures
     try:
-        ref = write_event(action, anchor=anchor, qpath=qpath, doc=doc)
+        ref = write_event(action, anchor=anchor, qpath=qpath, doc=doc, **extra)
     except (OSError, PyMongoError, store.LockTimeout) as exc:
         log.error("Journal not written, %s of %s refused: %s", action, meta.key(anchor, qpath), exc)
         raise JournalUnavailable() from exc
@@ -829,18 +862,29 @@ def landing_link(anchor: str, pairs) -> dict:
             "title": "Item page", "type": "text/html", "hreflang": ["und"]}
 
 
-def target_hosts(anchor: str) -> list[str]:
-    """The hosts a record's targets may point to (Documentation/adr/0037-target-addresses.md, section 2.2): the list
-    of the organisation holding the key, the operator's for keys no organisation holds; empty for any public host."""
+def target_hosts(anchor: str) -> tuple[list[str], str]:
+    """The hosts a record's targets may point to (Documentation/adr/0037-target-addresses.md, section 2.2) and the
+    links the list applies to ("all" or "safety", ADR 0074 §2.1): the list of the organisation holding the key, the
+    operator's for keys no organisation holds; empty for any public host."""
     tenant_list = getattr(g, "tenants", None)
     if tenant_list is None:
         tenant_list = tenants.load()
     owner = tenants.owner(anchor, tenant_list)
     if owner is None:
         if g.get("operator_target_hosts") is None:     # read once per request (an import saves many records)
-            g.operator_target_hosts = targets.hosts(None)["hosts"]
+            view = targets.hosts(None)
+            g.operator_target_hosts = (view["hosts"], view["scope"])
         return g.operator_target_hosts
-    return next((t.get("targetHosts") or [] for t in tenant_list if t["id"] == owner), [])
+    tenant = next((t for t in tenant_list if t["id"] == owner), {})
+    return list(tenant.get("targetHosts") or []), tenant.get("targetHostsScope") or "all"
+
+
+def safety_list_required() -> bool:
+    """Whether the installation requires a list of hosts before safety-critical links are saved (ADR 0074 §2.2), read
+    once per request."""
+    if g.get("target_list_required") is None:
+        g.target_list_required = targets.required()
+    return g.target_list_required
 
 
 def own_page(link_type: str, href: str) -> bool:
@@ -856,7 +900,10 @@ def build_document(data: dict) -> tuple[str, str | None, dict]:
     """
     anchor = request_key(data)
     pairs, informative = request_record(data, anchor)
-    listed = target_hosts(anchor)
+    # the owner's list and the installation's requirement only for a key the request may write: a refusal for another
+    # organisation's key comes from the access check, and never tells whether that organisation has a list (ADR 0074)
+    reachable = allowed(anchor)
+    listed, scope = target_hosts(anchor) if reachable else ([], "all")
 
     description = gs1.clean_text(data.get("description"))
     if not description:
@@ -877,8 +924,10 @@ def build_document(data: dict) -> tuple[str, str | None, dict]:
         if link_type not in gs1.LINK_TYPE_CODES and link_type != gs1.LANDING_TYPE:
             raise ValidationError("link.typeRequired", position=position)
         href = gs1.normalise_url(row.get("url"), position)
-        if listed and not own_page(link_type, href):
-            targets.check(href, listed, position)
+        if listed and targets.applies(link_type, scope) and not own_page(link_type, href):
+            targets.check(href, listed, position, scope)
+        elif reachable and not listed and safetylinks.is_critical(link_type) and safety_list_required():
+            raise ValidationError("link.safetyListRequired", position=position)     # ADR 0074 §2.2
         hreflang = [gs1.normalise_language(h) for h in (row.get("hreflang") or []) if isinstance(h, str) and h]
         if not hreflang or not all(hreflang):
             raise ValidationError("link.languageRequired", position=position)
@@ -1300,8 +1349,66 @@ def login():
                   tenant=tenant, actor_tenant=tenant)
         return message("auth.ssoRequired", 403)
     throttle.clear(pair, by_user)
+    if breached.found(password) and account.get("mustChangeReason") != "breached":
+        # a password in the list of breached passwords (ADR 0076 §2.3): signed in, but it must be changed first
+        users.mark_breached(username)
+        audit.info("user=%s action=password-breached addr=%s", username, client_address())
+        log_event("password-breached", user=username, tenant=tenant, actor_tenant=tenant)
+    if secondfactor.enabled(account):
+        # the password was right; the session opens only with the second factor (ADR 0072, section 2.3)
+        session.clear()
+        session["second"] = {"user": username, "fp": users.fingerprint(username), "at": int(time.time()),
+                             "language": str(data.get("language") or "")[:16]}
+        audit.info("user=%s action=login-password-ok addr=%s", username, client_address())
+        return message("secondFactor.codeNeeded", 200, user=username, secondStep=True)
     open_session(username, data.get("language"), client_address(), "password")
     return message("auth.welcome", 200, user=username, mustChange=bool((users.get(username) or {}).get("mustChange")))
+
+
+@app.post("/portal/api/login/code")
+def login_code():
+    """{code}: the second step of a sign-in (Documentation/adr/0072-second-factor.md, section 2.3): a code of the
+    authenticator app, or a recovery code, for the user whose password this browser has just given. The pending
+    sign-in lasts SECOND_STEP_SECONDS and ends with the password's fingerprint (a password changed meanwhile); after
+    MAX_CODE_FAILURES wrong codes of the user name in the window the password must be typed again, and the account's
+    owner is told."""
+    pending = session.get("second") or {}
+    username = pending.get("user")
+    if (not username or time.time() - int(pending.get("at") or 0) > SECOND_STEP_SECONDS
+            or not users.fingerprint_matches(username, pending.get("fp"))):
+        session.pop("second", None)
+        return message("secondFactor.expired", 401)
+    by_addr, by_code = f"addr:{client_address()}", f"code-user:{username.lower()}"
+    wait = throttle.retry_after(by_addr, limit=MAX_ADDRESS_FAILURES)
+    if wait:
+        return wait_answer(wait)
+    account = users.get(username)
+    tenant = (account or {}).get("tenant")
+    if tenant_blocked(account):
+        session.pop("second", None)
+        return message("auth.tenantDisabled", 403)
+    data = request.get_json(silent=True) or {}
+    kind, left = secondfactor.verify(username, data.get("code"))
+    if not kind:
+        throttle.fail(by_addr, by_code)
+        audit.info("user=%s action=login-failed addr=%s reason=second-factor", username, client_address())
+        log_event("login-failed", user=username, detail=f"{client_address()} second factor", tenant=tenant,
+                  actor_tenant=tenant)
+        time.sleep(FAILURE_PAUSE)
+        if throttle.count(by_code) >= MAX_CODE_FAILURES:
+            session.pop("second", None)
+            if throttle.count(by_code) == MAX_CODE_FAILURES:    # tell the owner, once in the window
+                notify.send(username, "sign-in-failures", when=notify.now_text(), minutes=LOCKOUT_SECONDS // 60)
+            return message("secondFactor.tooMany", 401)
+        return message("secondFactor.codeWrong", 401)
+    throttle.clear(by_code)
+    language = pending.get("language") or None
+    detail = f"{client_address()} {'recovery code' if kind == 'recovery' else 'second factor'}"
+    open_session(username, language, detail, "password")
+    if kind == "recovery":
+        notify.send(username, "recovery-code-used", when=notify.now_text(), left=left)
+    return message("auth.welcome", 200, user=username, mustChange=bool((account or {}).get("mustChange")),
+                   recoveryLeft=left if kind == "recovery" else None)
 
 
 def new_session_id(username: str, via: str) -> str:
@@ -1359,6 +1466,8 @@ def change_password():
         raise ValidationError("password.currentWrong")
     if len(new) < users.MIN_PASSWORD_LENGTH:
         raise ValidationError("password.tooShort", min=users.MIN_PASSWORD_LENGTH)
+    if breached.found(new):                             # in a list of breached passwords (ADR 0076 §2)
+        raise ValidationError("password.breached")
     if new == current:
         raise ValidationError("password.sameAsCurrent")
     try:
@@ -1410,6 +1519,149 @@ def end_other_sessions():
     audit.info("user=%s action=sessions-end count=%d", g.user, count)
     log_event("sessions-end", tenant=g.account_tenant, detail=str(count))
     return message("sessions.endedOthers", 200, params={"count": count}, count=count)
+
+
+# --------------------------------------------------------------------------- the second factor (ADR 0072)
+@app.errorhandler(secondfactor.SecondFactorError)
+def on_second_factor_error(err):
+    """A second factor request refused: 422 with the message code."""
+    return message(err.code, 422, params=err.params)
+
+
+def second_factor_view() -> dict:
+    """The signed-in user's second factor as the Options show it."""
+    account = users.get(g.user) or {}
+    return {**secondfactor.state(account), "required": secondfactor.required(account),
+            "sso": session.get("via") == "sso"}
+
+
+@app.get("/portal/api/second-factor")
+@require_login
+def second_factor():
+    """The signed-in user's second factor: on, since, recovery codes left, whether it is required."""
+    return jsonify(second_factor_view())
+
+
+@app.post("/portal/api/second-factor/setup")
+@require_login
+def second_factor_setup():
+    """A new secret, pending until confirmed (secondfactor.begin): its otpauth address, its QR code (SVG) and the
+    secret in groups of four for typing."""
+    secret = secondfactor.begin(g.user)
+    address = totp.uri(secret, g.user, appearance.title_of(appearance.current()))
+    svg = io.BytesIO()
+    segno.make(address, error="m").save(svg, kind="svg", scale=5, border=2, xmldecl=False, svgns=True)
+    return jsonify(secret=totp.grouped(secret), uri=address,
+                   qr="data:image/svg+xml;base64," + base64.b64encode(svg.getvalue()).decode("ascii"),
+                   minutes=secondfactor.PENDING_MINUTES)
+
+
+@app.post("/portal/api/second-factor/confirm")
+@require_login
+def second_factor_confirm():
+    """{code}: confirms the pending secret; answers the recovery codes, once. The user's other sessions end (as after a
+    password change), the journal records it and the user is told by e-mail."""
+    data = request.get_json(silent=True) or {}
+    had = secondfactor.enabled(users.get(g.user))
+    codes = secondfactor.confirm(g.user, data.get("code"))
+    count = sessions.end_user(g.user, keep=session.get(sessions.COOKIE_KEY))
+    audit.info("user=%s action=second-factor-on again=%s", g.user, str(had).lower())
+    log_event("second-factor-on", tenant=g.account_tenant, detail="again" if had else None)
+    notify.send(g.user, "second-factor-on", when=notify.now_text())
+    return message("secondFactor.on", 200, recovery=codes, ended=count, secondFactor=second_factor_view())
+
+
+def password_confirmed(password) -> None:
+    """The signed-in user's current password, checked with the password change's own throttle
+    (password.currentWrong, auth.locked)."""
+    keys = (f"password-user:{g.user.lower()}",)
+    if throttle.retry_after(*keys):
+        raise ValidationError("auth.locked", minutes=LOCKOUT_SECONDS // 60)
+    if not users.verify(g.user, str(password or "")):
+        throttle.fail(*keys)
+        raise ValidationError("password.currentWrong")
+
+
+@app.post("/portal/api/second-factor/recovery")
+@require_login
+def second_factor_recovery():
+    """{password}: new recovery codes, answered once; the old ones stop working."""
+    data = request.get_json(silent=True) or {}
+    password_confirmed(data.get("password"))
+    codes = secondfactor.new_recovery_codes(g.user)
+    audit.info("user=%s action=second-factor-codes", g.user)
+    log_event("second-factor-codes", tenant=g.account_tenant)
+    return message("secondFactor.newCodes", 200, recovery=codes, secondFactor=second_factor_view())
+
+
+@app.delete("/portal/api/second-factor")
+@require_login
+def second_factor_off():
+    """{password, code}: turns the signed-in user's second factor off, with the current password and a code (or a
+    recovery code); refused while it is required of the account."""
+    account = users.get(g.user) or {}
+    if not secondfactor.enabled(account):
+        raise secondfactor.SecondFactorError("secondFactor.notOn")
+    if secondfactor.required(account):
+        raise secondfactor.SecondFactorError("secondFactor.isRequired")
+    data = request.get_json(silent=True) or {}
+    password_confirmed(data.get("password"))
+    kind, _ = secondfactor.verify(g.user, data.get("code"))
+    if not kind:
+        throttle.fail(f"code-user:{g.user.lower()}")
+        raise secondfactor.SecondFactorError("secondFactor.codeWrong")
+    secondfactor.remove(g.user)
+    audit.info("user=%s action=second-factor-off", g.user)
+    log_event("second-factor-off", tenant=g.account_tenant)
+    notify.send(g.user, "second-factor-off", when=notify.now_text(), by=g.user)
+    return message("secondFactor.off", 200, secondFactor=second_factor_view())
+
+
+@app.delete("/portal/api/users/<username>/second-factor")
+@require_login
+@admin_required
+def reset_second_factor(username):
+    """An administrator removes a user's second factor (lost phone and recovery codes): an organisation's administrator
+    for its users, a server administrator for anyone, never in support access. The user's sessions end; at the next
+    sign-in by password the user sets it up again when it is required."""
+    if g.support:
+        return message("secondFactor.readOnly", 403)
+    if username == g.user:
+        raise users.UserError("users.notSelf")
+    target = managed_account(username)
+    if not secondfactor.remove(username):
+        raise secondfactor.SecondFactorError("secondFactor.notOnUser", user=username)
+    sessions.end_user(username)
+    audit.info("user=%s action=second-factor-reset target=%s", g.user, username)
+    log_event("second-factor-reset", tenant=target.get("tenant"), detail=username)
+    notify.send(username, "second-factor-off", when=notify.now_text(), by=g.user)
+    return message("secondFactor.reset", 200, params={"user": username})
+
+
+@app.put("/portal/api/second-factor/required")
+@require_login
+@admin_required
+def set_second_factor_required():
+    """{"tenant": id or "operator", "enabled": bool}: whether the organisation requires a second factor of its editors
+    and administrators (ADR 0072, section 2.4). An organisation's administrators set their own; a server administrator
+    any, and the operator's scope, outside support access. Journalled."""
+    data = request.get_json(silent=True) or {}
+    if g.support:
+        return message("secondFactor.readOnly", 403)
+    chosen = str(data.get("tenant") or "").strip()
+    if not g.server_admin:
+        if chosen != g.account_tenant:                 # another organisation's: as if it did not exist
+            return message("tenants.unknown", 404)
+    elif chosen != "operator" and not any(t["id"] == chosen for t in g.tenants):
+        return message("tenants.unknown", 404)
+    tenant_id = None if chosen == "operator" else chosen
+    kept, changed = secondfactor.set_required(tenant_id, data.get("enabled"), g.user)
+    if changed:
+        detail = f"required={'on' if kept['required'] else 'off'}"
+        audit.info("user=%s action=second-factor-required tenant=%s %s", g.user, tenant_id or "-", detail)
+        log_event("second-factor-required", tenant=tenant_id, detail=detail)
+    return message("secondFactor.requiredOn" if kept["required"] else "secondFactor.requiredOff", 200,
+                   secondFactor={**kept, "editable": True, "missing": secondfactor.missing(tenant_id)})
 
 
 # --------------------------------------------------------------------------- e-mail: recovery and links
@@ -1497,6 +1749,8 @@ def set_password_by_link():
         return _bad_link(key)
     if len(new) < users.MIN_PASSWORD_LENGTH:
         raise ValidationError("password.tooShort", min=users.MIN_PASSWORD_LENGTH)
+    if breached.found(new):                             # in a list of breached passwords (ADR 0076 §2): the link kept
+        raise ValidationError("password.breached")
     used = tokens.consume(token)                        # atomically: a link works once
     account = users.get(used["user"]) if used else None
     if not used or not notify.reachable(account):
@@ -1543,7 +1797,8 @@ def config():
     with their qualifiers and allowed qualifier shapes, languages, import limits and the data attributes on offer.
     """
     return jsonify(
-        user=g.user, role=g.role, prefixes=g.prefixes, mustChange=g.must_change,
+        user=g.user, role=g.role, prefixes=g.prefixes, mustChange=g.must_change, secondFactorSetup=g.must_setup,
+        mustChangeReason=(users.get(g.user) or {}).get("mustChangeReason"),      # ADR 0076 §2.3
         accountRole=g.account_role, serverAdmin=g.server_admin,
         tenant=tenant_summary(g.account_tenant), support=tenant_summary(g.support),
         resolver=RESOLVER_PUBLIC_URL,
@@ -1569,6 +1824,7 @@ def config():
                               for d in domains.verified(g.tenant)]},
         preferences=preferences_of(users.get(g.user) or {}),
         exportLimit=export_limit(),
+        approvals=approvals_shown(),
         gcpTable=gcp_summary(),
         # the keys with an EPC and what a record needs before it has one (portal/epc.py; ADR 0010, section 8)
         epc={ai: epc.MINIMUM.get(ai, {}) for ai in epc.KEY_SCHEMES},
@@ -1702,6 +1958,8 @@ def get_record():
         "description": "", "links": [], "landingPage": False,
         # the record's revision (ADR 0058): sent back with the save and the delete as If-Match
         "revision": revision.of(target),
+        # a change of its safety-critical links waiting for a second person (ADR 0073 §4.8)
+        "pendingApproval": pending_view(anchor, pairs),
     }
     if target:
         shown, landing, own_default = gs1.record_view(target.get("links") or [], default)
@@ -1717,6 +1975,17 @@ def get_record():
     return with_etag(jsonify(result), 200, result["revision"])
 
 
+def pending_view(anchor: str, pairs: list) -> dict | None:
+    """The record's pending change still open, as the editor shows it; None without one (or when the portal's database
+    cannot say)."""
+    try:
+        pending = approvals.find_open(anchor, gs1.qualifier_path(pairs, encode=False))
+    except PyMongoError as exc:
+        log.warning("Pending change of %s not read: %s", anchor, exc)
+        return None
+    return approvals.public(pending, g.user) if pending else None
+
+
 @app.post("/portal/api/record")
 @require_login
 @role_required("editor")
@@ -1725,15 +1994,22 @@ def save_record():
     If-None-Match: * make the save conditional on the record as the editor read it (ADR 0058); the answer gives the
     record's new revision."""
     data = request.get_json(silent=True) or {}
+    take_reason(data.get("reason"))
     anchor, pairs, doc = build_document(data)
+    take_signature(data.get("signature"))              # an electronic signature, when asked for (ADR 0075 §3.2)
     check_access(anchor)
     precondition = request_precondition()
     uri = gs1.digital_link(link_base(anchor), anchor,
                            gs1.join_informative(pairs, gs1.pairs_from(doc.get("informativeQualifiers"))))
     key_doc = key_record_document(anchor, pairs, doc, data.get("keyRecord"))
-    if key_doc and precondition:         # out of date: refused before the key's own record is written
+    if key_doc:
         entries, _ = read_entries(anchor)
-        check_precondition(precondition, find_entry(entries, doc.get("qualifiers", [])))
+        target = find_entry(entries, doc.get("qualifiers", []))
+        check_precondition(precondition, target)         # out of date: refused before the key's own record is written
+        # a reason when the organisation asks for one (ADR 0075 §2.3); both records wait together for a second person
+        # when either changes safety-critical links (ADR 0073 §4)
+        require_reason(anchor, pairs, "save", doc, target, key_doc)
+        hold_for_approval(anchor, pairs, "save", doc, target, key_doc)
     if key_doc:
         store_record(anchor, [], key_doc)        # first, so the qualified record is never without a default above it
     saved = {}
@@ -1831,13 +2107,19 @@ def store_record(anchor: str, pairs: list, doc: dict, precondition=None, saved: 
     # Explicit default links (ADR 0011, amendment): a key whose records use them takes this record's default target
     # as its own links of type gs1:defaultLink; a record that uses its page turns the key's other records to them
     # first, each keeping its own default target. Otherwise the default link type is shared (section 2.5.9 model).
-    if others and current_default == gs1.LANDING_TYPE and doc["defaultLinktype"] != gs1.LANDING_TYPE:
+    take_explicit = bool(others and current_default == gs1.LANDING_TYPE and doc["defaultLinktype"] != gs1.LANDING_TYPE)
+    turn_others = bool(others and doc["defaultLinktype"] == gs1.LANDING_TYPE and current_default != gs1.LANDING_TYPE)
+    if others and not take_explicit and not turn_others and doc["defaultLinktype"] != current_default:
+        raise ValidationError("default.sharedMismatch", linkType=current_default, entries=describe_entries(others))
+    # a change of safety-critical links needs a reason (ADR 0075 §2.3) and waits for a second person (ADR 0073 §4)
+    # when the organisation asks for them: change.reasonRequired, approvals.Held, nothing written
+    require_reason(anchor, pairs, "save", doc, target)
+    hold_for_approval(anchor, pairs, "save", doc, target)
+    if take_explicit:
         doc["links"] = doc["links"] + gs1.explicit_default_links(doc["links"], doc["defaultLinktype"])
         doc["defaultLinktype"] = gs1.LANDING_TYPE
-    if others and doc["defaultLinktype"] == gs1.LANDING_TYPE and current_default != gs1.LANDING_TYPE:
+    if turn_others:
         turn_to_explicit_defaults(anchor, others, current_default)
-    elif others and doc["defaultLinktype"] != current_default:
-        raise ValidationError("default.sharedMismatch", linkType=current_default, entries=describe_entries(others))
 
     # Case 1: new key, or new batch/lot on an existing GTIN → POST /new (upsert appends the entry)
     if target is None:
@@ -1848,6 +2130,7 @@ def store_record(anchor: str, pairs: list, doc: dict, precondition=None, saved: 
             note_revision(saved, body)
         audit.info("user=%s action=create anchor=%s%s links=%d",
                    g.user, anchor, gs1.qualifier_path(pairs), len(doc["links"]))
+        tell_safety_changes(anchor, pairs, [], doc["links"])
         return True
 
     # Case 2: existing entry → one PUT: the links sent merged on linktype+hreflang+context, the links the user removed
@@ -1868,7 +2151,166 @@ def store_record(anchor: str, pairs: list, doc: dict, precondition=None, saved: 
 
     audit.info("user=%s action=update anchor=%s%s links=%d removed=%d",
                g.user, anchor, gs1.qualifier_path(pairs), len(doc["links"]), len(removed))
+    tell_safety_changes(anchor, pairs, target.get("links") or [], doc["links"])
     return False
+
+
+def tell_safety_changes(anchor: str, pairs: list, before: list, after: list) -> None:
+    """A record just written changed safety-critical links (ADR 0073, section 2): its organisation's administrators
+    are told at once, or, during an import (g.safety_batch), once when it ends. Never fails the write."""
+    found = safetylinks.changes(before, after)
+    if not found:
+        return
+    try:
+        owner = tenants.owner(anchor, getattr(g, "tenants", None) or tenants.load())
+    except PyMongoError as exc:
+        log.warning("Safety-critical change of %s not told: %s", anchor, exc)
+        return
+    record = safetylinks.record_text(anchor, pairs)
+    batch = g.get("safety_batch")
+    if batch is not None:
+        batch.append({"tenant": owner, "record": record, "changes": found})
+        return
+    safetylinks.tell(owner, record, found, g.get("user") or "-")
+
+
+def write_via() -> str:
+    """How a write reached the portal: "import" (an import's worker), "api:<key id>" (the tenant API) or "editor"."""
+    if g.get("safety_batch") is not None:
+        return "import"
+    if g.get("api_key"):
+        return f"api:{g.api_key['_id']}"
+    return "editor"
+
+
+def take_signature(value, meaning: str = "authorship", **asked) -> dict | None:
+    """The electronic signature a person gives with a write or an approval (ADR 0075 §3.2): {"password", "code"?}
+    checked by signatures.sign() for the signed-in user, with the throttles of a password confirmation and of a code
+    (a wrong one counts, as at sign-in: auth.locked when too many); the signature, or None when none is given. Kept in
+    g.signatures for the journal events of the request. 422 signature.invalid for a wrong password or code (asked:
+    the parameters of the refusal, so that the dialog can ask again), signature.unavailable without a password."""
+    g.signatures = None
+    if value is None or g.get("api_key"):              # an API key cannot sign: it is never asked to
+        return None
+    user = g.get("user")
+    keys = (f"password-user:{(user or '').lower()}", f"code-user:{(user or '').lower()}")
+    if any(throttle.retry_after(k) for k in keys):
+        raise ValidationError("auth.locked", minutes=LOCKOUT_SECONDS // 60)
+    try:
+        signature = signatures.sign(user, value, meaning)
+    except signatures.SignatureError as exc:
+        if exc.wrong:
+            throttle.fail(keys[0] if exc.wrong == "password" else keys[1])
+            audit.info("user=%s action=signature-failed meaning=%s", user, meaning)
+        exc.params = {**asked, **signatures.ask(user), **exc.params}
+        raise
+    g.signatures = [signature]
+    return signature
+
+
+def take_reason(value) -> None:
+    """The reason for change a request gives with a record write (ADR 0075 §2.2), cleaned, for the journal event and a
+    held change; reasons.ReasonError (422) for one that is not text or too long."""
+    g.change_reason = reasons.clean(value)
+
+
+def require_reason(anchor: str, pairs: list, kind: str, doc: dict | None, target: dict | None,
+                   key_doc: dict | None = None) -> None:
+    """A reason for change (ADR 0075 §2.3) and an electronic signature (§3): a save (kind "save", with the key's own
+    record key_doc from the editor) or a delete (kind "delete") that changes safety-critical links of a record whose
+    organisation requires a reason is refused without one (422 change.reasonRequired, the record and the changes
+    named), before anything is written or held. Where it requires a signature (which implies the reason), a person
+    who has not signed is asked to (422 change.signatureRequired, with whether a code is asked; 422
+    signature.unavailable for an account without a password); an API key, which cannot sign, is refused (403
+    signature.required) unless the organisation also requires approval, when the change is held and its approver
+    signs; an import signed at its last step carries its signature. Nothing while an approval writes a held change,
+    which kept its author's reason and signature."""
+    if g.get("approving"):
+        return
+    found = safetylinks.changes((target or {}).get("links") or [], doc["links"] if kind == "save" else [])
+    if key_doc:
+        found += safetylinks.changes([], key_doc["links"])
+    if not found:
+        return
+    owner = tenants.owner(anchor, getattr(g, "tenants", None) or tenants.load())
+    params = {"record": safetylinks.record_text(anchor, pairs), "changes": [safetylinks.line(c) for c in found]}
+    if signatures.required(owner) and not g.get("signatures"):
+        if g.get("api_key"):
+            if not approvals.required(owner):
+                raise signatures.SignatureError("signature.required", 403, **params)
+        elif g.get("safety_batch") is not None:        # an import applied before the requirement, not signed
+            raise signatures.SignatureError("signature.required", 403, **params)
+        elif not signatures.can_sign(g.get("user")):
+            raise signatures.SignatureError("signature.unavailable", **params)
+        else:
+            raise signatures.SignatureError("change.signatureRequired", **params, **signatures.ask(g.get("user")))
+    if not g.get("change_reason") and (reasons.required(owner) or signatures.required(owner)):
+        raise ValidationError("change.reasonRequired", **params)
+
+
+def hold_for_approval(anchor: str, pairs: list, kind: str, doc: dict | None, target: dict | None,
+                      key_doc: dict | None = None) -> None:
+    """Approval by a second person (ADR 0073 §4): a save (kind "save", the record doc and, from the editor, the key's
+    own record key_doc created with it) or a delete (kind "delete") that changes safety-critical links of a record
+    whose organisation requires approval is kept as a pending change, its approvers told, and approvals.Held raised:
+    nothing is written. 409 approval.pendingExists when the record already has one. Nothing happens for a write
+    that changes no safety-critical link, without the setting, or while an approval writes its change."""
+    if g.get("approving"):
+        return
+    found = safetylinks.changes((target or {}).get("links") or [], doc["links"] if kind == "save" else [])
+    key_record = safetylinks.record_text(anchor, [])
+    if key_doc:
+        found += [{**c, "on": key_record} for c in safetylinks.changes([], key_doc["links"])]
+    if not found:
+        return
+    owner = tenants.owner(anchor, getattr(g, "tenants", None) or tenants.load())
+    if not approvals.required(owner):
+        return
+    qpath = gs1.qualifier_path(pairs, encode=False)
+    existing = approvals.find_open(anchor, qpath)
+    if existing:
+        raise approvals.ApprovalError("approval.pendingExists", 409, author=existing["author"],
+                                      at=store.iso(existing["created"]), id=existing["_id"])
+    record = safetylinks.record_text(anchor, pairs)
+    via = write_via()
+    pending = approvals.create(owner, anchor, pairs, qpath, record, kind, copy.deepcopy(doc), revision.of(target),
+                               g.get("user") or "-", via, found, copy.deepcopy(key_doc), g.get("change_reason"),
+                               (g.get("signatures") or [None])[0])
+    detail = f"id={pending['_id']} record={record} kind={kind} via={via} changes={len(found)}"
+    audit.info("user=%s action=approval-requested %s", g.get("user"), detail)
+    log_event("approval-requested", tenant=owner, detail=detail)
+    tell_approvers(pending)
+    raise approvals.Held(pending)
+
+
+def approval_lines(pending: dict) -> str:
+    """The changes of a pending change as the messages show them, one per line."""
+    return "\n".join((c["on"] + ": " if c.get("on") else "") + safetylinks.line(c) for c in pending.get("changes") or [])
+
+
+def tell_approvers(pending: dict) -> int:
+    """approval-requested to the organisation's editors and administrators whose prefixes cover the record, but its
+    author (alerts). Never raises."""
+    try:
+        return sum(bool(notify.send(name, "approval-requested", record=pending["record"], by=pending["author"],
+                                    changes=approval_lines(pending), expires=store.iso(pending["expiresAt"])[:10],
+                                    link=notify.link_base() + "/portal/#approvals"))
+                   for name in approvals.approvers(pending["tenant"], pending["anchor"]) if name != pending["author"])
+    except PyMongoError as exc:
+        log.warning("Approvers of %s not told: %s", pending["_id"], exc)
+        return 0
+
+
+def tell_author(pending: dict, template: str, **params) -> None:
+    """One of approval-approved, -rejected, -expired, -conflict to the pending change's author (security); nothing
+    for a change made through the tenant API (no account). Never raises."""
+    if pending["author"].startswith("api:"):
+        return
+    try:
+        notify.send(pending["author"], template, record=pending["record"], changes=approval_lines(pending),
+                    at=notify.now_text(), created=store.iso(pending["created"]).replace("T", " ")[:16], **params)
+    except PyMongoError as exc:
+        log.warning("Author of %s not told: %s", pending["_id"], exc)
 
 
 def note_revision(saved: dict | None, body) -> None:
@@ -1911,8 +2353,11 @@ def turn_to_explicit_defaults(anchor: str, entries: list[dict], key_default: str
 def delete_record():
     """Deletes one record; the key's other records are not touched (ADR 0023). If-Match makes the delete conditional
     on the record as the editor read it (ADR 0058)."""
+    take_reason(request.args.get("reason"))
     anchor = request_key(request.args)
     check_access(anchor)
+    body = request.get_json(silent=True)               # the signature in the body, never in the address (ADR 0075 §3)
+    take_signature(body.get("signature") if isinstance(body, dict) else None)
     pairs, _ = request_record(request.args, anchor)
     remove_record(anchor, pairs, request_precondition())
     return message("delete.done")
@@ -1929,10 +2374,13 @@ def remove_record(anchor: str, pairs: list, precondition=None) -> None:
     check_precondition(precondition, target)
     if target is None:
         raise ValidationError("record.notFound")
+    require_reason(anchor, pairs, "delete", None, target)            # ADR 0075 §2.3: change.reasonRequired
+    hold_for_approval(anchor, pairs, "delete", None, target)         # ADR 0073 §4: approvals.Held, nothing removed
     with journal_first(anchor, pairs, target, "delete"):
         delete_one_record(anchor, target.get("qualifiers") or [], precondition)
 
     audit.info("user=%s action=delete anchor=%s%s", g.user, anchor, gs1.qualifier_path(pairs))
+    tell_safety_changes(anchor, pairs, target.get("links") or [], [])
 
 
 def delete_one_record(anchor: str, qualifiers: list, precondition=None) -> None:
@@ -2492,10 +2940,13 @@ def run_import_job(job: dict, reporter: "jobs.Reporter") -> None:
     results = list(job.get("results") or [])[:job.get("done", 0)]
 
     def logged(**more) -> dict:
-        counts = {a: sum(1 for r in results if r["action"] == a) for a in ("created", "updated", "failed")}
+        # records held for a second person (ADR 0073 §4.8) counted only when there are some, so the entry stays as it was
+        actions = ("created", "updated", "pending", "failed") if any(r["action"] == "pending" for r in results) \
+            else ("created", "updated", "failed")
+        counts = {a: sum(1 for r in results if r["action"] == a) for a in actions}
         detail = " ".join(f"{k}={v}" for k, v in {**counts, **more}.items())
         audit.info("user=%s action=import %s", user, detail)
-        log_event("import", detail=detail)
+        log_event("import", detail=detail, reason=job.get("reason"), signatures=job.get("signatures"))
         return counts
 
     def refused(reason: str, account: dict | None) -> None:
@@ -2510,37 +2961,46 @@ def run_import_job(job: dict, reporter: "jobs.Reporter") -> None:
             notify.send(user, "import-stopped", **counts, left=len(plan) - len(results))
 
     with app.test_request_context():
-        for index in range(len(results), len(plan)):
-            reporter.check_stop()                       # between records: a stopping worker hands the job back
-            # read again before each record: the role, organisation and prefixes a request would see now
-            account = users.get(user)
-            reason = import_refusal(job, account)
-            if reason:
-                refused(reason, account)
-                return
-            set_scope(user, account)                    # store_record logs and records who changed it
-            item = plan[index]
-            pairs = [tuple(p) for p in item["pairs"]]
-            ai, value = gs1.split_anchor(item["anchor"])
-            result = {"key": ai, "value": value, "qualifiers": [list(p) for p in pairs], "rows": item["rows"],
-                      "description": item["doc"]["itemDescription"]}
-            try:
-                # checked again here: a prefix may have changed hands, or the user lost it, since the preview
-                if not allowed(item["anchor"]):
-                    raise ValidationError("access.prefix")
-                result["action"] = "created" if store_record(item["anchor"], pairs, item["doc"]) else "updated"
-            except (ValidationError, UpstreamError) as exc:
-                result.update(action="failed", code=exc.code, params=exc.params)
-            results.append(result)
-            try:
-                reporter.record(index + 1, result)
-            except jobs.Cancelled:
-                if len(results) == len(plan):           # asked to stop as the last record was written: finished
-                    continue
-                # stopped by the user after this record: the records written stay; cancelled = those not written
-                logged(cancelled=len(plan) - len(results))
-                raise
-        counts = logged()
+        g.safety_batch = []                             # safety-critical changes told once, at the end (ADR 0073)
+        g.change_reason = job.get("reason")             # the import's reason for change, with each record (ADR 0075)
+        g.signatures = job.get("signatures")            # its signature, given once at its last step (ADR 0075 §3.3)
+        try:
+            for index in range(len(results), len(plan)):
+                reporter.check_stop()                       # between records: a stopping worker hands the job back
+                # read again before each record: the role, organisation and prefixes a request would see now
+                account = users.get(user)
+                reason = import_refusal(job, account)
+                if reason:
+                    refused(reason, account)
+                    return
+                set_scope(user, account)                    # store_record logs and records who changed it
+                item = plan[index]
+                pairs = [tuple(p) for p in item["pairs"]]
+                ai, value = gs1.split_anchor(item["anchor"])
+                result = {"key": ai, "value": value, "qualifiers": [list(p) for p in pairs], "rows": item["rows"],
+                          "description": item["doc"]["itemDescription"]}
+                try:
+                    # checked again here: a prefix may have changed hands, or the user lost it, since the preview
+                    if not allowed(item["anchor"]):
+                        raise ValidationError("access.prefix")
+                    result["action"] = "created" if store_record(item["anchor"], pairs, item["doc"]) else "updated"
+                except approvals.Held as held:           # waits for a second person (ADR 0073 §4.8)
+                    result.update(action="pending", pending=held.pending["_id"], changes=held.pending["changes"])
+                except (ValidationError, UpstreamError, approvals.ApprovalError, signatures.SignatureError) as exc:
+                    result.update(action="failed", code=exc.code, params=exc.params)
+                results.append(result)
+                try:
+                    reporter.record(index + 1, result)
+                except jobs.Cancelled:
+                    if len(results) == len(plan):           # asked to stop as the last record was written: finished
+                        continue
+                    # stopped by the user after this record: the records written stay; cancelled = those not written
+                    logged(cancelled=len(plan) - len(results))
+                    raise
+            counts = logged()
+        finally:
+            if g.safety_batch:
+                safetylinks.tell_import(g.safety_batch, user)
     reporter.finish()
     notify.send(user, "import-finished", **counts)     # when the user switched "My background jobs" on
 
@@ -2551,6 +3011,7 @@ def run_import_job(job: dict, reporter: "jobs.Reporter") -> None:
 def import_apply():
     """Queues a previewed import (by its token) for the worker; the browser then polls /import/status."""
     data = request.get_json(silent=True) or {}
+    reason = reasons.clean(data.get("reason"))          # one for every record of the import (ADR 0075 §2.2)
     token = data.get("token", "")
     job = jobs.get(token, g.user, "import")
     if not job:
@@ -2561,14 +3022,30 @@ def import_apply():
     if data.get("createKeyRecords") and job.get("keyRecords"):
         # the keys' own records go first (section 2.5.9: a default link above every qualified record)
         plan = job["keyRecords"] + plan
+    # signed once, here, for every record it writes, when an organisation of its records requires a signature (ADR
+    # 0075 §3.3): the signature kept on the job (never the password) and written with each record's event
+    signed = take_signature(data.get("signature"), importing=True)
+    if not signed and import_needs_signature(plan):
+        if not signatures.can_sign(g.user):
+            raise signatures.SignatureError("signature.unavailable", importing=True)
+        raise signatures.SignatureError("change.signatureRequired", importing=True, **signatures.ask(g.user))
+    extra = {**({"reason": reason} if reason else {}), **({"signatures": [signed]} if signed else {})}
     # the session that applied it: ended other than by signing out, the import stops (ADR 0041 §2.4)
     sid = session.get(sessions.COOKIE_KEY)
     queued = jobs.queue_prepared(token, g.user, plan=plan, total=len(plan), session=sessions.digest(sid) if sid else None,
-                                 appliedAt=store.now())
+                                 appliedAt=store.now(), **extra)
     if not queued:                                      # applied (or expired) by another request meanwhile
         raise ValidationError("import.alreadyApplied" if jobs.get(token, g.user, "import") else "import.expired")
     worker.wake()
     return jsonify({"token": token, "total": queued["total"]}), 202
+
+
+def import_needs_signature(plan: list[dict]) -> bool:
+    """Whether an import is signed at its last step (ADR 0075 §3.3): the organisation of one of its records (the
+    operator, for codes no organisation holds) requires an electronic signature. Whether a record changes its
+    safety-critical links is known only when it is written: an import into such an organisation is always signed."""
+    known = getattr(g, "tenants", None) or tenants.load()
+    return any(signatures.required(owner) for owner in {tenants.owner(item["anchor"], known) for item in plan})
 
 
 @app.get("/portal/api/import/status")
@@ -2801,7 +3278,10 @@ def list_users():
     accounts = sorted(users.load().items())
     if not g.server_admin:
         accounts = [(n, a) for n, a in accounts if a.get("tenant") == g.account_tenant]
-    return jsonify({"users": [{**users.public(name, account), "tenantName": tenant_name(account.get("tenant"))}
+    settings = {t["id"]: secondfactor.required_setting(t["id"])["required"] for t in g.tenants}
+    settings[None] = secondfactor.required_setting(None)["required"]
+    return jsonify({"users": [{**users.public(name, account), "tenantName": tenant_name(account.get("tenant")),
+                               "secondFactorRequired": secondfactor.required(account, settings)}
                               for name, account in accounts],
                     "roles": list(users.ROLES),
                     "tenants": [{"id": t["id"], "name": t["name"], "prefixes": t["prefixes"]} for t in g.tenants]
@@ -2992,16 +3472,30 @@ def create_api_key():
     (Documentation/adr/0005-tenant-api.md)."""
     data = request.get_json(silent=True) or {}
     key, doc = apikeys.create(data.get("name"), data.get("scopes"), data.get("days"), data.get("prefixes"),
-                              g.account_tenant, g.user)
+                              g.account_tenant, g.user, data.get("addresses"))
     audit.info("user=%s action=api-key-create key=%s tenant=%s", g.user, doc["_id"], g.account_tenant or "-")
     log_event("api-key-create", tenant=g.account_tenant,
               detail=f'{doc["_id"]} {doc["name"]} scopes={",".join(doc["scopes"])} prefixes={",".join(doc["prefixes"])} '
-                     f'expires={store.iso(doc["expiresAt"])[:10]}')
+                     f'expires={store.iso(doc["expiresAt"])[:10]} addresses={len(doc.get("addresses") or [])}')
     language = (users.get(g.user) or {}).get("language")
     notify.send(g.user, "api-key-created", name=doc["name"], id=doc["_id"], scope=scope_label(g.account_tenant, language),
                 scopes=", ".join(doc["scopes"]), when=notify.now_text(),
                 expires=store.iso(doc["expiresAt"]).replace("T", " ")[:16])
     return message("apikeys.created", 201, params={"name": doc["name"]}, key=key, item=apikeys.public(doc))
+
+
+@app.put("/portal/api/keys/<key_id>/addresses")
+@require_login
+@admin_required
+def set_api_key_addresses(key_id):
+    """{"addresses": [...]}: the addresses an active key of the administrator's own scope may be used from (ADR 0076
+    §3; empty: any); journalled with the counts before and after."""
+    data = request.get_json(silent=True) or {}
+    doc, before = apikeys.set_addresses(key_id, g.account_tenant, data.get("addresses"), g.user)
+    detail = f'{doc["_id"]} {doc["name"]} addresses={len(before)}->{len(doc["addresses"])}'
+    audit.info("user=%s action=apikey-addresses %s", g.user, detail)
+    log_event("apikey-addresses", tenant=g.account_tenant, detail=detail)
+    return message("apikeys.addressesSaved", 200, params={"name": doc["name"]}, item=apikeys.public(doc))
 
 
 @app.delete("/portal/api/keys/<key_id>")
@@ -3123,7 +3617,9 @@ def list_tenants():
     return jsonify({"tenants": [{**t, "users": members.get(t["id"], 0), "prefixChecks": prefix_checks(t["prefixes"]),
                                  "records": None if owners is None else owners.get(t["id"], 0)} for t in g.tenants],
                     "operatorRecords": None if owners is None else owners.get(None, 0),
-                    "exportMaximum": exportlimits.maximum(), "gcpTable": gcp_summary(), "support": g.support})
+                    "exportMaximum": exportlimits.maximum(), "gcpTable": gcp_summary(), "support": g.support,
+                    # the installation's requirement of a list for safety-critical links (ADR 0074 §2.2)
+                    "targetsRequired": {**targets.required_setting(), **targets.without_list(g.tenants)}})
 
 
 @app.post("/portal/api/tenants")
@@ -3205,7 +3701,14 @@ def organisation_page():
         "alerts": monitor.history(chosen, False, limit=20) if chosen else monitor.history(None, True, "-", limit=20),
         "exports": {**exportlimits.describe(tenant), "editable": not g.support},
         "resolution": {**resolution.strict(chosen), "editable": not g.support, "lacking": lacking_safety(chosen)},
-        "targets": {**targets.hosts(chosen), "editable": not g.support},
+        "safetyChecks": {**safetylinks.view(chosen), "editable": not g.support},
+        "recallWalkups": recallwalk.view(chosen, g.tenants),
+        "targets": {**targets.hosts(chosen), "editable": not g.support, "required": targets.required()},
+        "secondFactor": {**secondfactor.required_setting(chosen), "editable": not g.support,
+                         "missing": secondfactor.missing(chosen)},
+        "approval": {**approvals.view(chosen), "editable": not g.support},
+        "reason": {**reasons.setting(chosen), "editable": not g.support},
+        "signature": {**signatures.setting(chosen), "editable": not g.support},
         "prefixChecks": prefix_checks(tenant["prefixes"] if tenant else []),
         "gcpTable": gcp_summary(),
         "canEditPrefixes": bool(g.server_admin and not g.support and tenant),
@@ -3290,6 +3793,305 @@ def set_resolution_strict():
     return message("resolution.strictOn" if kept["strict"] else "resolution.strictOff", 200, resolution=kept)
 
 
+@app.errorhandler(safetylinks.SafetyError)
+def on_safety_error(err):
+    """A setting of the safety-critical links refused: 422 with the message code."""
+    return message(err.code, 422, params=err.params)
+
+
+@app.put("/portal/api/safety/checks")
+@require_login
+@admin_required
+def set_safety_checks():
+    """{"tenant": id or "operator", "frequency": "daily" | "weekly" | "off"}: how often the organisation's safety-critical
+    links are checked by the portal itself (Documentation/adr/0073-safety-critical-links.md, section 3). An
+    organisation's administrators set their own; a server administrator any, and the operator's scope, outside support
+    access. Journalled."""
+    data = request.get_json(silent=True) or {}
+    if g.support:
+        return message("safety.readOnly", 403)
+    chosen = str(data.get("tenant") or "").strip()
+    if not g.server_admin:
+        if chosen != g.account_tenant:                 # another organisation's: as if it did not exist
+            return message("tenants.unknown", 404)
+    elif chosen != "operator" and not any(t["id"] == chosen for t in g.tenants):
+        return message("tenants.unknown", 404)
+    tenant_id = None if chosen == "operator" else chosen
+    kept, changed = safetylinks.set_frequency(tenant_id, data.get("frequency"), g.user)
+    if changed:
+        detail = f"frequency={kept['frequency']}"
+        audit.info("user=%s action=safety-checks tenant=%s %s", g.user, tenant_id or "-", detail)
+        log_event("safety-checks", tenant=tenant_id, detail=detail)
+    return message("safety.checksSaved", 200, safetyChecks={**safetylinks.view(tenant_id), "editable": True})
+
+
+# --------------------------------------------------------------------------- approval by a second person (ADR 0073 §4)
+@app.errorhandler(approvals.ApprovalError)
+def on_approval_error(err):
+    """A request about approvals refused (or a write refused while its record waits for one): its status and code."""
+    return message(err.code, err.status, params=err.params)
+
+
+@app.errorhandler(approvals.Held)
+def on_held(err):
+    """A write kept as a pending change: 202 approval.pending with its id, its expiry and where the tenant API reads
+    its state."""
+    pending = err.pending
+    return message("approval.pending", 202, pending=pending["_id"], expiresAt=store.iso(pending["expiresAt"]),
+                   url=f"/portal/api/v1/pending/{pending['_id']}", changes=pending["changes"],
+                   params={"expires": store.iso(pending["expiresAt"]), "count": len(pending["changes"])})
+
+
+@app.put("/portal/api/approval/required")
+@require_login
+@admin_required
+def set_approval_required():
+    """{"tenant": id or "operator", "enabled": bool}: whether changes of the organisation's safety-critical links wait
+    for a second person (ADR 0073 §4.1). An organisation's administrators set their own; a server administrator any,
+    and the operator's scope, outside support access. 422 approval.tooFew while fewer than two editors or
+    administrators could approve. Journalled."""
+    data = request.get_json(silent=True) or {}
+    if g.support:
+        return message("approval.readOnly", 403)
+    chosen = str(data.get("tenant") or "").strip()
+    if not g.server_admin:
+        if chosen != g.account_tenant:                 # another organisation's: as if it did not exist
+            return message("tenants.unknown", 404)
+    elif chosen != "operator" and not any(t["id"] == chosen for t in g.tenants):
+        return message("tenants.unknown", 404)
+    tenant_id = None if chosen == "operator" else chosen
+    kept, changed = approvals.set_required(tenant_id, data.get("enabled"), g.user)
+    if changed:
+        detail = f"required={'on' if kept['required'] else 'off'}"
+        audit.info("user=%s action=approval-setting tenant=%s %s", g.user, tenant_id or "-", detail)
+        log_event("approval-setting", tenant=tenant_id, detail=detail)
+    return message("approval.requiredOn" if kept["required"] else "approval.requiredOff", 200,
+                   approval={**approvals.view(tenant_id), "editable": True})
+
+
+@app.errorhandler(reasons.ReasonError)
+def on_reason_error(err):
+    """A reason for change, or its setting, refused: 422 with the message code."""
+    return message(err.code, 422, params=err.params)
+
+
+@app.put("/portal/api/reason/required")
+@require_login
+@admin_required
+def set_reason_required():
+    """{"tenant": id or "operator", "enabled": bool}: whether changes of the organisation's safety-critical links need a
+    reason for change (ADR 0075 §2.1). An organisation's administrators set their own; a server administrator any, and
+    the operator's scope, outside support access. Journalled."""
+    data = request.get_json(silent=True) or {}
+    if g.support:
+        return message("reason.readOnly", 403)
+    chosen = str(data.get("tenant") or "").strip()
+    if not g.server_admin:
+        if chosen != g.account_tenant:                 # another organisation's: as if it did not exist
+            return message("tenants.unknown", 404)
+    elif chosen != "operator" and not any(t["id"] == chosen for t in g.tenants):
+        return message("tenants.unknown", 404)
+    tenant_id = None if chosen == "operator" else chosen
+    kept, changed = reasons.set_required(tenant_id, data.get("enabled"), g.user)
+    if changed:
+        detail = f"required={'on' if kept['required'] else 'off'}"
+        audit.info("user=%s action=reason-required tenant=%s %s", g.user, tenant_id or "-", detail)
+        log_event("reason-required", tenant=tenant_id, detail=detail)
+    return message("reason.requiredOn" if kept["required"] else "reason.requiredOff", 200,
+                   reason={**kept, "editable": True})
+
+
+@app.errorhandler(signatures.SignatureError)
+def on_signature_error(err):
+    """A signature, or its setting, refused: 422 (403 signature.required: an API key cannot sign) with the code."""
+    return message(err.code, err.status, params=err.params)
+
+
+@app.put("/portal/api/signature/required")
+@require_login
+@admin_required
+def set_signature_required():
+    """{"tenant": id or "operator", "enabled": bool}: whether changes of the organisation's safety-critical links, and
+    their approval, need an electronic signature (ADR 0075 §3.1; it implies the reason for change). An organisation's
+    administrators set their own; a server administrator any, and the operator's scope, outside support access.
+    Journalled."""
+    data = request.get_json(silent=True) or {}
+    if g.support:
+        return message("signature.readOnly", 403)
+    chosen = str(data.get("tenant") or "").strip()
+    if not g.server_admin:
+        if chosen != g.account_tenant:                 # another organisation's: as if it did not exist
+            return message("tenants.unknown", 404)
+    elif chosen != "operator" and not any(t["id"] == chosen for t in g.tenants):
+        return message("tenants.unknown", 404)
+    tenant_id = None if chosen == "operator" else chosen
+    kept, changed = signatures.set_required(tenant_id, data.get("enabled"), g.user)
+    if changed:
+        detail = f"required={'on' if kept['required'] else 'off'}"
+        audit.info("user=%s action=signature-required tenant=%s %s", g.user, tenant_id or "-", detail)
+        log_event("signature-required", tenant=tenant_id, detail=detail)
+    return message("signature.requiredOn" if kept["required"] else "signature.requiredOff", 200,
+                   signature={**kept, "editable": True})
+
+
+def approvals_shown() -> bool:
+    """Whether the Approvals screen is offered: to the editors and administrators of a scope that requires approval or
+    has pending changes (server administrators: the operator's), outside support access."""
+    if g.support or g.role not in approvals.APPROVER_ROLES:
+        return False
+    try:
+        return approvals.required(g.tenant) or approvals.count_open(g.tenant) > 0
+    except PyMongoError as exc:
+        log.warning("Approvals not read: %s", exc)
+        return False
+
+
+@app.get("/portal/api/approvals")
+@require_login
+@role_required("editor")
+def list_approvals():
+    """The pending changes of the request's scope, newest first (its editors and administrators; not in support
+    access, a reader's), with the setting and how many people can approve."""
+    return jsonify(required=approvals.required(g.tenant), approvers=len(approvals.approvers(g.tenant)),
+                   days=approvals.DAYS, pending=[approvals.public(p, g.user) for p in approvals.list_open(g.tenant)])
+
+
+def pending_for_action(pending_id: str) -> dict:
+    """A pending change of the request's scope still open: 404 approval.unknown for another scope's (as if it did not
+    exist), 409 approval.closed when it was already approved, rejected, withdrawn, or has expired."""
+    pending = approvals.get(pending_id)
+    if not pending or pending.get("tenant") != g.tenant:
+        raise approvals.ApprovalError("approval.unknown", 404)
+    if not approvals.is_open(pending):
+        raise approvals.ApprovalError("approval.closed", 409, state=pending.get("state"))
+    return pending
+
+
+@app.post("/portal/api/approvals/<pending_id>/approve")
+@require_login
+@role_required("editor")
+def approve_change(pending_id):
+    """Writes a pending change by the normal path, with the record's revision when it was read as precondition (ADR
+    0073 §4.5): another editor or administrator of the organisation, never its author, never in support access
+    (role_required: a reader then). 409 approval.recordChanged (the pending change discarded, its author told) when the
+    record changed since; any other refusal leaves it pending."""
+    pending = pending_for_action(pending_id)
+    if pending["author"] == g.user:
+        raise approvals.ApprovalError("approval.ownChange", 403)
+    check_access(pending["anchor"])                     # within the approver's own prefixes
+    # an electronic signature of the approval when the organisation requires one (ADR 0075 §3.2), checked before the
+    # change is claimed; the author's own signature, kept with the change, comes first in the events
+    authored = [pending["signature"]] if pending.get("signature") else []
+    if signatures.required(pending["tenant"]):
+        asked = {"record": pending["record"], "changes": [safetylinks.line(c) for c in pending.get("changes") or []],
+                 "approval": True}
+        if not signatures.can_sign(g.user):
+            raise signatures.SignatureError("signature.unavailable", **asked)
+        data = request.get_json(silent=True)
+        signature = take_signature(data.get("signature") if isinstance(data, dict) else None, "approval", **asked)
+        if not signature:
+            raise signatures.SignatureError("change.signatureRequired", **asked, **signatures.ask(g.user))
+        authored.append(signature)
+    if not approvals.claim(pending):                    # another approver, or its author, was quicker
+        raise approvals.ApprovalError("approval.closed", 409, state="approving")
+    anchor, pairs = pending["anchor"], [tuple(p) for p in pending.get("pairs") or []]
+    precondition = ([pending["revision"]], None) if pending.get("revision") else (None, ["*"])
+    g.approving, g.approval_detail = True, f"approval={pending['_id']} author={pending['author']}"
+    g.change_reason = pending.get("changeReason")      # the author's reason for change, kept with it (ADR 0075 §2.4)
+    g.signatures = authored or None
+    try:
+        if pending["kind"] == "delete":
+            remove_record(anchor, pairs, precondition)
+        else:
+            doc = copy.deepcopy(pending["doc"])
+            if pending.get("keyDoc"):
+                entries, _ = read_entries(anchor)
+                check_precondition(precondition, find_entry(entries, doc.get("qualifiers", [])))
+                if not any(not e.get("qualifiers") for e in entries):
+                    store_record(anchor, [], copy.deepcopy(pending["keyDoc"]))
+            store_record(anchor, pairs, doc, precondition)
+    except (ValidationError, UpstreamError) as exc:
+        if exc.code not in ("record.changed", "record.notFound"):
+            approvals.release(pending)
+            raise
+        if approvals.close(pending, "conflict", g.user):
+            detail = f"id={pending['_id']} record={pending['record']} author={pending['author']}"
+            audit.info("user=%s action=approval-conflict %s", g.user, detail)
+            log_event("approval-conflict", tenant=pending["tenant"], detail=detail)
+            tell_author(pending, "approval-conflict", by=g.user)
+        raise approvals.ApprovalError("approval.recordChanged", 409) from None
+    except Exception:
+        approvals.release(pending)
+        raise
+    finally:
+        g.approving, g.approval_detail, g.change_reason, g.signatures = False, None, None, None
+    closed = approvals.close(pending, "approved", g.user) or pending
+    detail = f"id={pending['_id']} record={pending['record']} author={pending['author']}"
+    audit.info("user=%s action=approval-approved %s", g.user, detail)
+    log_event("approval-approved", tenant=pending["tenant"], detail=detail)
+    tell_author(pending, "approval-approved", by=g.user)
+    return message("approval.approved", 200, approval=approvals.public(closed, g.user),
+                   params={"record": pending["record"]})
+
+
+@app.post("/portal/api/approvals/<pending_id>/reject")
+@require_login
+@role_required("editor")
+def reject_change(pending_id):
+    """{"reason": text, optional}: discards a pending change (another editor or administrator of the organisation,
+    never its author, never in support access); its author told."""
+    data = request.get_json(silent=True) or {}
+    pending = pending_for_action(pending_id)
+    if pending["author"] == g.user:
+        raise approvals.ApprovalError("approval.ownChange", 403)
+    reason = str(data.get("reason") or "").strip()[:approvals.MAX_REASON]
+    closed = approvals.close(pending, "rejected", g.user, reason or None)
+    if not closed:
+        raise approvals.ApprovalError("approval.closed", 409, state="approving")
+    detail = f"id={pending['_id']} record={pending['record']} author={pending['author']}"
+    audit.info("user=%s action=approval-rejected %s", g.user, detail)
+    log_event("approval-rejected", tenant=pending["tenant"], detail=detail)
+    tell_author(pending, "approval-rejected", by=g.user, reason=reason or "-")
+    return message("approval.rejected", 200, approval=approvals.public(closed, g.user),
+                   params={"record": pending["record"]})
+
+
+@app.delete("/portal/api/approvals/<pending_id>")
+@require_login
+@role_required("editor")
+def withdraw_change(pending_id):
+    """Withdraws one's own pending change (its author only)."""
+    pending = pending_for_action(pending_id)
+    if pending["author"] != g.user:
+        raise approvals.ApprovalError("approval.notOwn", 403)
+    closed = approvals.close(pending, "withdrawn", g.user)
+    if not closed:
+        raise approvals.ApprovalError("approval.closed", 409, state="approving")
+    detail = f"id={pending['_id']} record={pending['record']}"
+    audit.info("user=%s action=approval-withdrawn %s", g.user, detail)
+    log_event("approval-withdrawn", tenant=pending["tenant"], detail=detail)
+    return message("approval.withdrawn", 200, approval=approvals.public(closed, g.user),
+                   params={"record": pending["record"]})
+
+
+def expire_approvals() -> int:
+    """The housekeeping task: the pending changes past their expiry (7 days) discarded, their authors told and the
+    expiry journalled (ADR 0073 §4.7); how many."""
+    count = 0
+    for pending in approvals.due_to_expire():
+        if not approvals.close(pending, "expired", "-"):
+            continue
+        count += 1
+        detail = f"id={pending['_id']} record={pending['record']} author={pending['author']}"
+        audit.info("user=- action=approval-expired %s", detail)
+        with app.test_request_context():
+            g.tenants = tenants.load()
+            log_event("approval-expired", tenant=pending["tenant"], actor_tenant=pending["tenant"], user="-",
+                      detail=detail)
+            tell_author(pending, "approval-expired")
+    return count
+
+
 @app.errorhandler(targets.TargetsError)
 def on_targets_error(err):
     """A list of target hosts refused: 422 with the message code."""
@@ -3300,8 +4102,9 @@ def on_targets_error(err):
 @require_login
 @admin_required
 def set_target_hosts():
-    """{"tenant": id or "operator", "hosts": [name, ...] or text}: the hosts the organisation's targets may point to
-    (Documentation/adr/0037-target-addresses.md, section 2.2); empty for any public host. An organisation's
+    """{"tenant": id or "operator", "hosts": [name, ...] or text, "scope": "all" | "safety" (optional, kept when absent)}:
+    the hosts the organisation's targets may point to (Documentation/adr/0037-target-addresses.md, section 2.2; the
+    scope: ADR 0074 §2.1); empty for any public host. An organisation's
     administrators set their own; a server administrator any, and the operator's scope, outside support access.
     Journalled."""
     data = request.get_json(silent=True) or {}
@@ -3314,12 +4117,34 @@ def set_target_hosts():
     elif chosen != "operator" and not any(t["id"] == chosen for t in g.tenants):
         return message("tenants.unknown", 404)
     tenant_id = None if chosen == "operator" else chosen
-    kept, changed = targets.set_hosts(tenant_id, data.get("hosts"), g.user)
+    scope_before = targets.hosts(tenant_id)["scope"]
+    kept, changed = targets.set_hosts(tenant_id, data.get("hosts"), g.user, data.get("scope"))
     if changed:
         detail = "hosts=" + (",".join(kept["hosts"]) or "-")
+        if kept["scope"] != "all" or scope_before != "all":     # the scope named once it is not the default
+            detail += f" scope={kept['scope']}"
         audit.info("user=%s action=target-hosts tenant=%s %s", g.user, tenant_id or "-", detail)
         log_event("target-hosts", tenant=tenant_id, detail=detail[:500])
-    return message("targets.saved" if kept["hosts"] else "targets.savedAny", 200, targets=kept)
+    return message("targets.saved" if kept["hosts"] else "targets.savedAny", 200,
+                   targets={**kept, "required": targets.required()})
+
+
+@app.put("/portal/api/targets/required")
+@require_login
+@server_admin_required
+def set_targets_required():
+    """{"enabled": bool}: whether the installation requires a list of hosts before an organisation (or the operator)
+    saves safety-critical links (ADR 0074 §2.2); server administrators, outside support access. Journalled."""
+    data = request.get_json(silent=True) or {}
+    if g.support:
+        return message("targets.readOnly", 403)
+    kept, changed = targets.set_required(data.get("enabled"), g.user)
+    if changed:
+        detail = f"required={'on' if kept['enabled'] else 'off'}"
+        audit.info("user=%s action=target-hosts-required %s", g.user, detail)
+        log_event("target-hosts-required", tenant=None, detail=detail)
+    return message("targets.requiredOn" if kept["enabled"] else "targets.requiredOff", 200,
+                   targetsRequired={**kept, **targets.without_list(g.tenants)})
 
 
 @app.errorhandler(gcp.GcpError)
@@ -3384,7 +4209,8 @@ def legacy_records():
         raise UpstreamError("upstream.readFailed", 502, body)
     else:
         lines = body.get("data") or []
-    found = legacy.rows(lines, tenants.load(), targets.hosts(None)["hosts"])
+    operator = targets.hosts(None)
+    found = legacy.rows(lines, tenants.load(), operator["hosts"], operator["scope"], targets.required())
     numbers = legacy.counts(found)
     if fmt == "json":
         return jsonify({**numbers, "rows": found[:legacy.SCREEN_ROWS]})
@@ -3541,6 +4367,13 @@ def audit_verify():
     return jsonify({"chains": results, "keyed": bool(journal.key())})
 
 
+def signature_cells(signed) -> list[str]:
+    """The audit CSV's four signature columns (ADR 0075 §3.4): who, meaning, method and time, the author's first and
+    the approver's after, joined by ", " when there are two."""
+    signed = [s for s in signed or [] if isinstance(s, dict)]
+    return [sheet.protect(", ".join(str(s.get(k) or "") for s in signed)) for k in ("by", "meaning", "method", "at")]
+
+
 @app.get("/portal/api/audit.csv")
 @require_login
 @admin_required
@@ -3548,11 +4381,13 @@ def audit_csv():
     """The audit trail as CSV for Excel (UTF-8 with BOM, ';', cells protected against formulas)."""
     out = io.StringIO()
     writer = csv.writer(out, delimiter=";", lineterminator="\r\n")
-    writer.writerow(["at", "user", "action", "anchor", "qualifiers", "detail", "organisation", "by_operator"])
+    writer.writerow(["at", "user", "action", "anchor", "qualifiers", "detail", "organisation", "by_operator", "reason",
+                     "signed_by", "signature_meaning", "signature_method", "signed_at"])
     for event in _audit_events():                  # user names of failed sign-ins are typed by anyone
         writer.writerow([sheet.protect(event.get(k, "")) for k in ("at", "user", "action", "anchor", "qpath", "detail",
                                                                    "tenantName")]
-                        + ["yes" if event.get("byOperator") else ""])
+                        + ["yes" if event.get("byOperator") else "", sheet.protect(event.get("reason", ""))]
+                        + signature_cells(event.get("signatures")))
     stamp = time.strftime("%Y%m%d-%H%M")
     return Response(("\ufeff" + out.getvalue()).encode("utf-8"), mimetype="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="portal-audit-{stamp}.csv"'})
@@ -4463,10 +5298,22 @@ def label_response(anchor: str, args) -> Response:
 # them inside this process; otherwise the portal-worker service does.
 JOB_RUNNERS = {"import": run_import_job, "linkcheck": run_link_job, "mail": notify.run_mail_job}
 # What the worker runs about once an hour, outside any job (worker.HOUSEKEEPING_SECONDS)
+def safety_checks() -> dict:
+    """The scheduled checks of the safety-critical links (ADR 0073, section 3), a housekeeping task; the resolver not
+    answering its summary skips this hour."""
+    try:
+        return safetylinks.scheduled_checks(summary_with_links)
+    except UpstreamError as exc:
+        log.warning("Scheduled checks of safety-critical links skipped: %s", exc.code)
+        return {}
+
+
 HOUSEKEEPING = [notify_expiring_keys, requestlog.aggregate, requestlog.fold_noise, requestlog.apply_retention,
-                requestlog.apply_size_limit, recheck_domains, retire_refused_stems, journal.checkpoint, failcount.journal_closed_hours]
+                requestlog.apply_size_limit, recheck_domains, retire_refused_stems, journal.checkpoint, failcount.journal_closed_hours,
+                safety_checks, expire_approvals]
 # What the worker runs every PORTAL_MONITOR_MINUTES (Documentation/adr/0008-monitoring-and-alerts.md)
-MONITORING = [monitor.run]
+# and the daily check of recall walk-ups (ADR 0074, section 3)
+MONITORING = [monitor.run, recallwalk.run]
 MONITOR_SECONDS = monitor.minutes() * 60
 EMBEDDED_WORKER = (worker.start_embedded(JOB_RUNNERS, HOUSEKEEPING, MONITORING, MONITOR_SECONDS)
                    if worker.mode() == "embedded" and not worker.IN_WORKER_PROCESS else None)
