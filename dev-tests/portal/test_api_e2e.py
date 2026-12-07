@@ -112,8 +112,31 @@ with sync_playwright() as p:
     check("leaving the screen removes the key from the page", page.inner_text("#apikey-value") == ""
           and key not in page.content())
     check("the new key is not shown again; the list has its last use",
-          not page.is_visible("#apikey-new") and "—" not in page.inner_text("#apikeys-body tr:first-child td:nth-child(6)"),
+          not page.is_visible("#apikey-new") and "—" not in page.inner_text("#apikeys-body tr:first-child td:nth-child(7)"),
           (page.is_visible("#apikey-new"), page.inner_text("#apikeys-body tr:first-child")))
+
+    # the addresses the key may be used from (ADR 0076 §3)
+    check("the form offers the allowed addresses; the list says any address",
+          page.is_visible("#new-apikey-addresses") and "Endereços permitidos" in page.inner_text("label[for=new-apikey-addresses]")
+          and "qualquer endereço" in page.inner_text("#apikeys-body tr:first-child td:nth-child(4)"),
+          page.inner_text("#apikeys-body tr:first-child"))
+    page.click("#apikeys-body tr:first-child button.apikey-addresses-edit"); page.wait_for_timeout(300)
+    page.fill("#apikey-addresses-input", "203.0.113.10\nnot-an-address"); page.click("#apikey-addresses-save")
+    page.wait_for_timeout(600)
+    check("the Addresses dialog: a value refused is named, the dialog stays open", page.is_visible("#apikey-addresses-dialog")
+          and "not-an-address" in page.inner_text("#apikey-addresses-error"), page.inner_text("#apikey-addresses-error"))
+    page.fill("#apikey-addresses-input", "203.0.113.10\n2001:db8::/48"); page.click("#apikey-addresses-save")
+    page.wait_for_timeout(900)
+    check("…saved: the list shows the networks", not page.is_visible("#apikey-addresses-dialog")
+          and "203.0.113.10/32, 2001:db8::/48" in page.inner_text("#apikeys-body tr:first-child td:nth-child(4)"),
+          page.inner_text("#apikeys-body tr:first-child"))
+    r = requests.get(f"{BASE}api/v1/records", headers=headers, timeout=10)
+    check("…and a call from this computer is refused (403 api.addressNotAllowed)", r.status_code == 403
+          and r.json()["code"] == "api.addressNotAllowed", r.text)
+    page.click("#apikeys-body tr:first-child button.apikey-addresses-edit"); page.wait_for_timeout(300)
+    page.fill("#apikey-addresses-input", "127.0.0.1"); page.click("#apikey-addresses-save"); page.wait_for_timeout(900)
+    r = requests.get(f"{BASE}api/v1/records", headers=headers, timeout=10)
+    check("…with this computer's address named, answered again", r.status_code == 200, r.text)
 
     asked = []
     page.click("#apikeys-body tr:first-child button.btn-danger-ghost"); page.wait_for_timeout(300)
@@ -129,8 +152,17 @@ with sync_playwright() as p:
     audit = page.inner_text("#audit-body")
     check("the audit trail shows the key created and revoked", "Chave de API criada" in audit and "Chave de API revogada" in audit)
 
+    page.goto(BASE + "#apikeys"); page.wait_for_timeout(800)
+    page.fill("#new-apikey-name", "Etiquetas da fábrica")
+    page.fill("#new-apikey-addresses", "198.51.100.0/24, 203.0.113.7")
+    page.click("#apikeys-create button[type=submit]"); page.wait_for_timeout(900)
+    check("a key created with addresses typed in the form: the list shows them as networks",
+          "198.51.100.0/24, 203.0.113.7/32" in page.inner_text("#apikeys-body tr:first-child td:nth-child(4)")
+          and page.input_value("#new-apikey-addresses") == "", page.inner_text("#apikeys-body tr:first-child"))
+    page.goto(BASE + "#audit"); page.wait_for_timeout(600)     # elsewhere, so that the language's change draws the list anew
     page.select_option("#locale", "en-GB"); page.goto(BASE + "#apikeys"); page.wait_for_timeout(800)
-    check("in English", page.inner_text("#apikeys-view h2") == "New API key" and "Revoked by ana" in page.inner_text("#apikeys-body"))
+    check("in English", page.inner_text("#apikeys-view h2") == "New API key" and "Revoked by ana" in page.inner_text("#apikeys-body"),
+          (page.inner_text("#apikeys-view h2"), page.inner_text("#apikeys-body")[:400]))
     page.set_viewport_size({"width": 390, "height": 844}); page.wait_for_timeout(300)
     check("phone width: no sideways scroll", page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
     ctx.close()

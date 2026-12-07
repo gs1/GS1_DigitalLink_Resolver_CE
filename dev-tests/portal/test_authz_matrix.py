@@ -406,6 +406,7 @@ ROUTES = [
     Route("GET", "/portal/api/keys", AD, "/portal/api/keys"),
     Route("POST", "/portal/api/keys", AD, "/portal/api/keys", {}),
     Route("DELETE", "/portal/api/keys/<key_id>", AD, "/portal/api/keys/{key}", other="key"),
+    Route("PUT", "/portal/api/keys/<key_id>/addresses", AD, "/portal/api/keys/{key}/addresses", {}, other="key"),
     # ---------------------------------------------------------------- the organisation's settings
     Route("GET", "/portal/api/organisation", AD, "/portal/api/organisation?id={tenant}", other="tenant",
           expect="ignored", server="reach"),

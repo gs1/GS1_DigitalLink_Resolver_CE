@@ -3270,6 +3270,7 @@ function apiKeyRow(k) {
   cell("apikeys.name", name);
   cell("apikeys.scopes", k.scopes.map(s => t("apikeys.scopeShort." + s)).join(", "));
   cell("users.prefixes", k.prefixes.length ? k.prefixes.join(", ") : t("users.allPrefixes"));
+  cell("apikeys.addressesColumn", (k.addresses || []).length ? k.addresses.join(", ") : t("apikeys.anyAddress"));
   cell("apikeys.createdAt", `${formatWhen(k.created)} · ${k.createdBy || "—"}`);
   cell("apikeys.expires", formatWhen(k.expiresAt));
   cell("apikeys.lastUsed", formatWhen(k.lastUsed));
@@ -3278,6 +3279,11 @@ function apiKeyRow(k) {
   const actions = document.createElement("div");
   actions.className = "user-actions";
   if (k.state === "active") {
+    const edit = document.createElement("button");            // the addresses it may be used from (ADR 0076 §3)
+    edit.type = "button"; edit.className = "btn btn-ghost apikey-addresses-edit";
+    I18N.set(edit, "apikeys.editAddresses");
+    edit.addEventListener("click", () => editApiKeyAddresses(k));
+    actions.append(edit);
     const b = document.createElement("button");
     b.type = "button"; b.className = "btn btn-danger-ghost";
     I18N.set(b, "apikeys.revoke");
@@ -3296,6 +3302,7 @@ async function createApiKey(event) {
     const result = await api("POST", "keys", {
       name: $("#new-apikey-name").value.trim(), scopes, days: Number($("#new-apikey-days").value),
       prefixes: prefixesFrom($("#new-apikey-prefixes").value),
+      addresses: addressesFrom($("#new-apikey-addresses").value),
     });
     apikeysStatus("ok", result.code, result.params);
     $("#apikey-value").textContent = result.key;
@@ -3306,10 +3313,39 @@ async function createApiKey(event) {
     $("#apikey-new").hidden = false;
     $("#new-apikey-name").value = "";
     $("#new-apikey-prefixes").value = "";
+    $("#new-apikey-addresses").value = "";
     loadApiKeys();
   } catch (e) {
     apikeysStatus("error", e.code, e.params);
   }
+}
+
+/* The addresses typed one per line (or separated by spaces or commas). */
+function addressesFrom(text) {
+  return String(text || "").split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);
+}
+
+/* Changes the addresses an active key may be used from (ADR 0076, section 3); an address refused is shown in the
+   dialog, which stays open. */
+function editApiKeyAddresses(k) {
+  const dialog = $("#apikey-addresses-dialog"), input = $("#apikey-addresses-input"), error = $("#apikey-addresses-error");
+  I18N.set($("#apikey-addresses-title"), "apikeys.addressesTitle", { name: k.name });
+  input.value = (k.addresses || []).join("\n");
+  error.hidden = true;
+  $("#apikey-addresses-cancel").onclick = () => dialog.close();
+  $("#apikey-addresses-save").onclick = async () => {
+    try {
+      const result = await api("PUT", "keys/" + encodeURIComponent(k.id) + "/addresses", { addresses: addressesFrom(input.value) });
+      dialog.close();
+      apikeysStatus("ok", result.code, result.params);
+      loadApiKeys();
+    } catch (e) {
+      I18N.set(error, e.code, e.params);
+      error.hidden = false;
+    }
+  };
+  dialog.showModal();
+  input.focus();
 }
 
 async function revokeApiKey(k) {

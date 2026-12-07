@@ -119,6 +119,7 @@ PROGRAMS = [
     Program("reasons", "portal", "portal/test_reasons.py"),
     Program("signatures", "portal", "portal/test_signatures.py"),
     Program("breached", "portal", "portal/test_breached.py"),
+    Program("api_addresses", "portal", "portal/test_api_addresses.py"),
     Program("approvals", "portal", "portal/test_approvals.py"),
     Program("safety_warnings", "portal", "portal/test_safety_warnings.py"),
     Program("appearance", "portal", "portal/test_appearance.py"),

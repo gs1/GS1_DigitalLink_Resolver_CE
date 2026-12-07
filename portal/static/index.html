@@ -586,6 +586,24 @@
     </div>
   </dialog>
 
+  <!-- The addresses an API key may be used from (ADR 0076, section 3) -->
+  <dialog id="apikey-addresses-dialog" class="session-dialog ask-dialog" aria-labelledby="apikey-addresses-title">
+    <div class="dialog-head">
+      <h2 id="apikey-addresses-title"></h2>
+    </div>
+    <div class="dialog-body">
+      <p data-i18n="apikeys.addressesIntro"></p>
+      <label for="apikey-addresses-input" data-i18n="apikeys.addressesLabel"></label>
+      <textarea id="apikey-addresses-input" rows="4" spellcheck="false"></textarea>
+      <p class="field-msg" data-i18n="apikeys.addressesHint" data-i18n-params='{"max":20}'></p>
+      <p class="field-msg error" id="apikey-addresses-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="apikey-addresses-cancel" data-i18n="options.cancel"></button>
+        <button type="button" class="btn btn-primary" id="apikey-addresses-save" data-i18n="apikeys.addressesSave"></button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- The reason for a change of safety-critical links, asked when the organisation requires one (ADR 0075, section 2.5) -->
   <dialog id="reason-dialog" class="session-dialog ask-dialog" aria-labelledby="reason-title" aria-describedby="reason-text">
     <div class="dialog-head">
@@ -945,6 +963,12 @@
           <label for="new-apikey-prefixes" data-i18n="users.prefixes"></label>
           <input id="new-apikey-prefixes" autocomplete="off" data-i18n-attr="placeholder:apikeys.prefixesPlaceholder">
         </div>
+        <!-- the addresses the key may be used from (ADR 0076, section 3) -->
+        <div class="apikeys-addresses">
+          <label for="new-apikey-addresses" data-i18n="apikeys.addresses"></label>
+          <textarea id="new-apikey-addresses" rows="3" autocomplete="off" spellcheck="false" aria-describedby="new-apikey-addresses-hint"></textarea>
+          <p class="field-msg" id="new-apikey-addresses-hint" data-i18n="apikeys.addressesHint" data-i18n-params='{"max":20}'></p>
+        </div>
         <button type="submit" class="btn btn-primary" data-i18n="apikeys.create"></button>
       </form>
       <div class="status" id="apikeys-status" role="status" aria-live="polite" hidden></div>
@@ -964,6 +988,7 @@
               <th scope="col" data-i18n="apikeys.name"></th>
               <th scope="col" data-i18n="apikeys.scopes"></th>
               <th scope="col" data-i18n="users.prefixes"></th>
+              <th scope="col" data-i18n="apikeys.addressesColumn"></th>
               <th scope="col" data-i18n="apikeys.createdAt"></th>
               <th scope="col" data-i18n="apikeys.expires"></th>
               <th scope="col" data-i18n="apikeys.lastUsed"></th>

@@ -3472,16 +3472,30 @@ def create_api_key():
     (Documentation/adr/0005-tenant-api.md)."""
     data = request.get_json(silent=True) or {}
     key, doc = apikeys.create(data.get("name"), data.get("scopes"), data.get("days"), data.get("prefixes"),
-                              g.account_tenant, g.user)
+                              g.account_tenant, g.user, data.get("addresses"))
     audit.info("user=%s action=api-key-create key=%s tenant=%s", g.user, doc["_id"], g.account_tenant or "-")
     log_event("api-key-create", tenant=g.account_tenant,
               detail=f'{doc["_id"]} {doc["name"]} scopes={",".join(doc["scopes"])} prefixes={",".join(doc["prefixes"])} '
-                     f'expires={store.iso(doc["expiresAt"])[:10]}')
+                     f'expires={store.iso(doc["expiresAt"])[:10]} addresses={len(doc.get("addresses") or [])}')
     language = (users.get(g.user) or {}).get("language")
     notify.send(g.user, "api-key-created", name=doc["name"], id=doc["_id"], scope=scope_label(g.account_tenant, language),
                 scopes=", ".join(doc["scopes"]), when=notify.now_text(),
                 expires=store.iso(doc["expiresAt"]).replace("T", " ")[:16])
     return message("apikeys.created", 201, params={"name": doc["name"]}, key=key, item=apikeys.public(doc))
+
+
+@app.put("/portal/api/keys/<key_id>/addresses")
+@require_login
+@admin_required
+def set_api_key_addresses(key_id):
+    """{"addresses": [...]}: the addresses an active key of the administrator's own scope may be used from (ADR 0076
+    §3; empty: any); journalled with the counts before and after."""
+    data = request.get_json(silent=True) or {}
+    doc, before = apikeys.set_addresses(key_id, g.account_tenant, data.get("addresses"), g.user)
+    detail = f'{doc["_id"]} {doc["name"]} addresses={len(before)}->{len(doc["addresses"])}'
+    audit.info("user=%s action=apikey-addresses %s", g.user, detail)
+    log_event("apikey-addresses", tenant=g.account_tenant, detail=detail)
+    return message("apikeys.addressesSaved", 200, params={"name": doc["name"]}, item=apikeys.public(doc))
 
 
 @app.delete("/portal/api/keys/<key_id>")

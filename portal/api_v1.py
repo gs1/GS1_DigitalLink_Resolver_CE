@@ -45,7 +45,8 @@ def _refuse(code: str, status: int, headers: dict | None = None, **params):
 def require_key(scope: str | None = None):
     """Authenticates the request by its API key, counts it against the key's limit, checks the scope and gives the
     request the key's scope. 401 api.keyMissing / api.keyInvalid (unknown, revoked, expired, or of a disabled
-    organisation), 429 api.rateLimit with Retry-After, 403 api.scope."""
+    organisation), 403 api.addressNotAllowed (a call from an address the key does not name, ADR 0076 §3), 429
+    api.rateLimit with Retry-After, 403 api.scope."""
     def decorator(view):
         @wraps(view)
         def wrapper(*args, **kwargs):
@@ -57,6 +58,8 @@ def require_key(scope: str | None = None):
             if not key or portal.tenant_blocked({"tenant": key.get("tenant")}):
                 return _refuse("api.keyInvalid", 401, challenge)
             g.api_key_seen = key                          # for the log of calls, even when refused below
+            if not apikeys.allowed(key, portal.client_address()):     # the key's addresses (ADR 0076 §3)
+                return _refuse("api.addressNotAllowed", 403)
             allowed, wait = apikeys.count_request(key["_id"])
             if not allowed:
                 return _refuse("api.rateLimit", 429, {"Retry-After": str(wait)}, seconds=wait)

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** (7 December 2026): §2 and §3 decided; §2 delivered on 7 December with its mock-ups (the password refused in *Options*, the note after a sign-in with a breached password), §3 next |
+| Status | **Accepted** (7 December 2026): §2 and §3 decided; §2 delivered on 7 December with its mock-ups (the password refused in *Options*, the note after a sign-in with a breached password); §3 delivered on 7 December with its mock-ups (the creation form, the list, the *Addresses* dialog) |
 | Backlog item | 10.3, controls for healthcare chosen by the owner; gap G-26 of the [threat model](../threat-model.md) (threats T-A1 and T-A7) |
 | Decided by | the owner's standing decision of 7 December 2026 (the recommended option on every question): (1) **passwords found in public lists of breached passwords refused** wherever a person chooses one, checked against a **list kept with the portal** (no network, no third party), and a password found there at sign-in **must be changed**; (2) **addresses an API key may be used from**, optional per key, set when it is created and changed later; (3) **one ADR, two deliveries**: the passwords first, the addresses next, each with its mock-ups. Not taken: asking an online service whether a password was breached (Have I Been Pwned's range query sends five characters of the password's SHA-1 to a third party and needs the network; it may come later as an option); a check of the temporary passwords the portal makes (random, 16 characters); a list of shorter passwords (refused already by the length); a list of addresses for every key of an organisation (each integration differs; it may come later); a list required for every key (most installations call from one server, and an empty list keeps today's behaviour) |
 | Related | [ADR 0005](0005-tenant-api.md) (the tenant API and its keys), [ADR 0021](0021-data-entry-api-closed.md) §3 (the client's address behind the trusted proxies), [ADR 0072](0072-second-factor.md) (two-step verification), [ADR 0004](0004-e-mail.md) (the invitation and recovery links that set a password) |
@@ -46,13 +46,19 @@ leaked from a log, a repository or a backup useless elsewhere.
    most **20** — kept on the key (`addresses`). An empty list (the default, and every existing key) allows any address.
    A network that allows every address (`0.0.0.0/0`, `::/0`) is refused as meaningless (`apikeys.addressInvalid`).
 2. **Set and changed**: on the *API keys* screen, **Allowed addresses** (one per line) when a key is created, and
-   **Addresses** on an active key to change them (`PUT /portal/api/apikeys/<id>/addresses` `{addresses}`), by whoever
+   **Addresses** on an active key to change them (`PUT /portal/api/keys/<id>/addresses` `{addresses}`), by whoever
    may create keys in that scope; journalled (`apikey-addresses`, the old and the new count).
 3. **Checked on every call**: after the key is authenticated and before its rate is counted, a call from an address
    outside the list is refused with **403 `api.addressNotAllowed`**, nothing done; the call log keeps it (key, route,
    status) like any other refusal.
 4. **The address**: the client's as the trusted proxies give it (`client_address()`, ADR 0021 §3), the same the sign-in
    throttle and the audit trail use.
+5. **Settled in the delivery**: the networks are kept in CIDR notation (an address as `/32` or `/128`), each once, in
+   the order given; a text of addresses is split on white space, and the screen also accepts commas; an IPv4 address
+   written as IPv6 (`::ffff:203.0.113.10`) is read as IPv4; an address that cannot be read is in no network. The key's
+   creation event says how many addresses it names, and `apikey-addresses` the counts before and after. A revoked or
+   expired key's addresses cannot be changed (`apikeys.notActive`). The route is `/portal/api/keys/<id>/addresses`, beside
+   the keys' other routes.
 
 ## 4. Consequences
 

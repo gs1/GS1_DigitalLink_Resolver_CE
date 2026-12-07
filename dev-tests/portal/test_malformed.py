@@ -152,6 +152,7 @@ SEEDS = {
     ("PUT", "/portal/api/signature/required"): {"enabled": False, "tenant": T},
     ("PUT", "/portal/api/appearance"): {"accent": "#e8b100", "action": "#8a1538", "colour": "#1a3d2b", "logo": "",
                                         "icon": "", "title": "Acme Resolver"},
+    ("PUT", "/portal/api/keys/<key_id>/addresses"): {"addresses": ["203.0.113.10", "2001:db8::/48"]},
     ("PUT", "/portal/api/branding/<prefix>"): {"name": "Gamma", "colour": "#1a3d2b", "logo": "", "verified": False},
     ("PUT", "/portal/api/domains/<name>"): {"mode": "redirect", "stem": "/id", "defaultFor": ["7895555"]},
     ("PUT", "/portal/api/exports/limits"): {"limits": {"api": "1", "editor": None, "reader": 5}, "tenant": T},

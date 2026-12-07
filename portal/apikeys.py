@@ -7,16 +7,22 @@ One document per key in the "api_keys" collection of the portal's database:
     {"_id": "3f9a1c0b2e7d", "hash": "<sha256 hex of the secret>", "name": "ERP integration",
      "tenant": "t-…" (absent for the operator), "scopes": ["records:read"], "prefixes": [],
      "created": <date>, "createdBy": "maria", "expiresAt": <date>, "lastUsed": <date>,
-     "revoked": <date>, "revokedBy": "ana", "expiryNotice": <date>}
+     "revoked": <date>, "revokedBy": "ana", "expiryNotice": <date>,
+     "addresses": ["203.0.113.10/32", "2001:db8::/48"] (absent or empty: any address)}
 
 The key handed out once is "rk_<id>.<secret>": 12 hexadecimal digits that name it, and a 256-bit random secret of
 which only the SHA-256 is kept. Revoked and expired keys stay in the collection for the audit trail.
+
+A key may name the addresses it may be used from (Documentation/adr/0076-breached-passwords-and-api-key-addresses.md,
+section 3): IPv4 or IPv6 addresses or networks, at most MAX_ADDRESSES, kept as networks; allowed() checks a call's
+address against them.
 
 Requests are limited per key and minute ("api_rate" collection, {_id: "<id>:<minute>", n, at}, TTL), the same
 counter for every replica of the portal.
 """
 import hashlib
 import hmac
+import ipaddress
 import os
 import re
 import secrets
@@ -32,6 +38,7 @@ DEFAULT_DAYS = 90
 KEY_FORMAT = re.compile(r"^rk_([0-9a-f]{12})\.([A-Za-z0-9_-]{43})$")
 EXPIRY_NOTICE_DAYS = 7
 RATE_WINDOW_SECONDS = 60
+MAX_ADDRESSES = 20
 
 
 def _col():
@@ -71,7 +78,8 @@ def public(doc: dict) -> dict:
     return {"id": doc["_id"], "name": doc["name"], "scopes": doc["scopes"], "prefixes": doc.get("prefixes") or [],
             "created": store.iso(doc.get("created")), "createdBy": doc.get("createdBy"),
             "expiresAt": store.iso(doc["expiresAt"]), "lastUsed": store.iso(doc.get("lastUsed")),
-            "revoked": store.iso(doc.get("revoked")), "revokedBy": doc.get("revokedBy"), "state": state(doc)}
+            "revoked": store.iso(doc.get("revoked")), "revokedBy": doc.get("revokedBy"), "state": state(doc),
+            "addresses": doc.get("addresses") or []}
 
 
 def load(tenant: str | None) -> list[dict]:
@@ -108,9 +116,69 @@ def clean_days(value) -> int:
     return days
 
 
-def create(name, scopes, days, prefixes, tenant: str | None, created_by: str) -> tuple[str, dict]:
-    """A new key for a scope; returns (the full key, shown once, and its document)."""
+def clean_addresses(values) -> list[str]:
+    """The addresses a key may be used from, as networks in CIDR notation ("203.0.113.10/32", "2001:db8::/48"), each
+    once, in the order given; empty: any address. UserError apikeys.addressInvalid {value} for a value that is neither
+    an address nor a network, or one that allows every address (/0); apikeys.addressTooMany beyond MAX_ADDRESSES."""
+    if values is None:
+        return []
+    if isinstance(values, str):
+        values = values.split()
+    if not isinstance(values, list):
+        raise users.UserError("apikeys.addressInvalid", value=str(values)[:60])
+    kept = []
+    for value in values:
+        text = str(value).strip() if isinstance(value, (str, int)) else ""
+        if not text:
+            continue
+        try:
+            network = ipaddress.ip_network(text, strict=False)
+        except ValueError:
+            raise users.UserError("apikeys.addressInvalid", value=text[:60]) from None
+        if network.prefixlen == 0:
+            raise users.UserError("apikeys.addressInvalid", value=text[:60])
+        if str(network) not in kept:
+            kept.append(str(network))
+    if len(kept) > MAX_ADDRESSES:
+        raise users.UserError("apikeys.addressTooMany", max=MAX_ADDRESSES)
+    return kept
+
+
+def allowed(doc: dict, address: str | None) -> bool:
+    """Whether a call from an address may use the key: any address when the key names none; otherwise the address must
+    be in one of its networks (an address that cannot be read is in none)."""
+    networks = doc.get("addresses") or []
+    if not networks:
+        return True
+    try:
+        ip = ipaddress.ip_address(str(address or "").strip())
+    except ValueError:
+        return False
+    if getattr(ip, "ipv4_mapped", None):               # ::ffff:203.0.113.10 is 203.0.113.10
+        ip = ip.ipv4_mapped
+    return any(ip in ipaddress.ip_network(n) for n in networks if ipaddress.ip_network(n).version == ip.version)
+
+
+def set_addresses(key_id: str, tenant: str | None, values, by: str) -> tuple[dict, list[str]]:
+    """Changes the addresses of an active key of the scope; (the key now, its addresses before). apikeys.unknown for an
+    unknown key or another scope's, apikeys.notActive for a revoked or expired one."""
+    addresses = clean_addresses(values)
+    doc = _col().find_one({"_id": str(key_id or ""), **_scope_query(tenant)})
+    if not doc:
+        raise users.UserError("apikeys.unknown")
+    if state(doc) != "active":
+        raise users.UserError("apikeys.notActive")
+    before = doc.get("addresses") or []
+    _col().update_one({"_id": doc["_id"]}, {"$set": {"addresses": addresses, "addressesUpdated": store.now(),
+                                                     "addressesBy": by}})
+    return {**doc, "addresses": addresses}, before
+
+
+def create(name, scopes, days, prefixes, tenant: str | None, created_by: str, addresses=None) -> tuple[str, dict]:
+    """A new key for a scope, with the addresses it may be used from (none: any); returns (the full key, shown once,
+    and its document)."""
     name, scopes, days = clean_name(name), clean_scopes(scopes), clean_days(days)
+    addresses = clean_addresses(addresses)
     prefixes = users.clean_prefixes(prefixes or [])
     now = store.now()
     with users.locked():
@@ -123,6 +191,8 @@ def create(name, scopes, days, prefixes, tenant: str | None, created_by: str) ->
         key_id, secret = secrets.token_hex(6), secrets.token_urlsafe(32)
         doc = {"_id": key_id, "hash": _hash(secret), "name": name, "scopes": scopes, "prefixes": prefixes,
                "created": now, "createdBy": created_by, "expiresAt": now + timedelta(days=days)}
+        if addresses:
+            doc["addresses"] = addresses
         if tenant:
             doc["tenant"] = tenant
         _col().insert_one(doc)
