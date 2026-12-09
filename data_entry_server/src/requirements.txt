@@ -8,3 +8,4 @@ flask-pymongo==3.0.1
 pymongo==4.16.0
 psycopg[binary]==3.3.6
 psycopg-pool==3.3.3
+pymongo==4.18.3
